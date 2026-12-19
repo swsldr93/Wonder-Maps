@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Relief Studio for Google Maps",
+  "version": "1.1.0",
+  "description": "Colour-grade Google Maps: relief contrast, tints, presets. Settings stick between visits.",
+  "permissions": ["storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Relief Studio",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "toggle-grade": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "Turn the map grade on or off"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.google.com/maps*",
+        "https://www.google.com.au/maps*",
+        "https://www.google.co.nz/maps*",
+        "https://www.google.co.uk/maps*",
+        "https://maps.google.com/*"
+      ],
+      "js": ["shared.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

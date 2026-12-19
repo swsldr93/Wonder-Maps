@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Relief Studio</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <svg class="contours" viewBox="0 0 360 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="1">
+        <path d="M-10 95 C 40 70, 90 110, 140 80 S 240 40, 300 70 S 370 90, 380 60"/>
+        <path d="M-10 80 C 45 55, 95 95, 145 65 S 235 25, 300 55 S 370 70, 380 45"/>
+        <path d="M-10 65 C 50 40, 100 80, 150 50 S 230 12, 300 40 S 370 52, 380 30"/>
+        <path d="M-10 50 C 55 25, 105 65, 155 36 S 228 2, 300 26 S 370 36, 380 16"/>
+        <path d="M60 40 C 90 20, 130 38, 150 24 S 210 -4, 250 14"/>
+        <path d="M-10 110 C 35 88, 85 125, 135 96 S 245 60, 300 86 S 370 108, 380 78"/>
+        <ellipse cx="228" cy="20" rx="22" ry="8"/>
+        <ellipse cx="228" cy="21" rx="10" ry="3.5"/>
+      </g>
+    </svg>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 19 L9 7 L13 13 L16 9 L22 19 Z" fill="url(#lg)"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs></svg>
+      </div>
+      <div>
+        <h1>Relief Studio</h1>
+        <p class="sub">Colour grading for Google Maps</p>
+      </div>
+    </div>
+    <label class="switch" title="On / off (Alt+Shift+G)">
+      <input type="checkbox" id="enabled">
+      <span class="track"><span class="thumb"></span></span>
+    </label>
+  </header>
+
+  <main id="main">
+    <section>
+      <h2>Presets</h2>
+      <div class="presets" id="presets"></div>
+    </section>
+
+    <section>
+      <h2>Light</h2>
+      <div class="ctrl" data-key="brightness" data-min="40" data-max="160" data-unit="%" data-label="Brightness"></div>
+      <div class="ctrl" data-key="contrast" data-min="50" data-max="200" data-unit="%" data-label="Contrast"></div>
+      <div class="ctrl" data-key="whites" data-min="-50" data-max="50" data-unit="" data-label="Whites"></div>
+      <div class="ctrl" data-key="midtones" data-min="-100" data-max="100" data-unit="" data-label="Midtones"></div>
+      <div class="ctrl" data-key="blacks" data-min="-50" data-max="50" data-unit="" data-label="Blacks"></div>
+    </section>
+
+    <section>
+      <h2>Colour</h2>
+      <div class="ctrl" data-key="saturate" data-min="0" data-max="250" data-unit="%" data-label="Saturation"></div>
+      <div class="ctrl" data-key="hue" data-min="-180" data-max="180" data-unit="°" data-label="Hue shift"></div>
+      <div class="ctrl" data-key="sepia" data-min="0" data-max="100" data-unit="%" data-label="Sepia"></div>
+      <div class="ctrl" data-key="grayscale" data-min="0" data-max="100" data-unit="%" data-label="Greyscale"></div>
+      <div class="ctrl" data-key="invert" data-min="0" data-max="100" data-unit="%" data-label="Invert"></div>
+    </section>
+
+    <section>
+      <h2>Recolour <span class="heavy">heavier</span></h2>
+      <p class="hint">Swap Google's own colours. Shading is kept.</p>
+      <div class="ctrl" data-key="waterStrength" data-color="waterColor" data-min="0" data-max="100" data-unit="%" data-label="Water"></div>
+      <div class="ctrl" data-key="greenStrength" data-color="greenColor" data-min="0" data-max="100" data-unit="%" data-label="Parks &amp; forest"></div>
+      <div class="ctrl" data-key="landStrength" data-color="landColor" data-min="0" data-max="100" data-unit="%" data-label="Land &amp; roads"></div>
+    </section>
+
+    <section>
+      <h2>Tone <span class="heavy">heavier</span></h2>
+      <div class="tonerow">
+        <label class="color labelled"><input type="color" data-colorkey="shadowColor"><span class="chip"></span><span class="cap">Darks</span></label>
+        <div class="ramp" id="ramp"></div>
+        <label class="color labelled"><input type="color" data-colorkey="highlightColor"><span class="chip"></span><span class="cap">Lights</span></label>
+      </div>
+      <div class="seg" id="toneMode">
+        <button data-mode="split">Split tone</button>
+        <button data-mode="gradient">Gradient map</button>
+      </div>
+      <div class="ctrl" data-key="toneStrength" data-min="0" data-max="100" data-unit="%" data-label="Strength"></div>
+    </section>
+
+    <section>
+      <h2>Tint</h2>
+      <div class="tintrow">
+        <label class="color">
+          <input type="color" data-colorkey="tintColor">
+          <span class="chip"></span>
+        </label>
+        <select id="tintBlend">
+          <option value="soft-light">Soft light</option>
+          <option value="overlay">Overlay</option>
+          <option value="multiply">Multiply</option>
+          <option value="screen">Screen</option>
+          <option value="color">Colour</option>
+          <option value="hue">Hue</option>
+          <option value="hard-light">Hard light</option>
+        </select>
+      </div>
+      <div class="ctrl" data-key="tintStrength" data-min="0" data-max="100" data-unit="%" data-label="Strength"></div>
+    </section>
+
+    <section>
+      <h2>Effects <span class="heavy">heavier</span></h2>
+      <div class="ctrl" data-key="lightStrength" data-min="0" data-max="100" data-unit="%" data-label="Relief light"></div>
+      <div class="ctrl" data-key="lightAngle" data-min="0" data-max="359" data-format="compass" data-label="Light direction"></div>
+      <div class="ctrl" data-key="sharpen" data-min="0" data-max="100" data-unit="" data-label="Relief sharpen"></div>
+      <div class="ctrl" data-key="posterize" data-min="0" data-max="12" data-format="steps" data-label="Posterize"></div>
+      <div class="ctrl" data-key="grain" data-min="0" data-max="100" data-unit="%" data-label="Paper grain"></div>
+      <div class="ctrl" data-key="vignette" data-min="0" data-max="80" data-unit="%" data-label="Vignette"></div>
+    </section>
+  </main>
+
+  <footer>
+    <button id="compare" class="ghost" title="Hold to see the original map">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 3v18M4 6h6v12H4zM14 6h6v12h-6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      Hold to compare
+    </button>
+    <button id="reset" class="ghost">Reset</button>
+  </footer>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
