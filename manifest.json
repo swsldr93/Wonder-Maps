@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Relief Studio for Google Maps",
-  "version": "1.1.0",
-  "description": "Colour-grade Google Maps: relief contrast, tints, presets. Settings stick between visits.",
-  "permissions": ["storage"],
+  "version": "1.2.0",
+  "description": "Colour-grade Google Maps: relief, colour by height, recolour, presets. Settings stick between visits.",
+  "permissions": [
+    "storage"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Relief Studio",
@@ -23,7 +25,9 @@
   },
   "commands": {
     "toggle-grade": {
-      "suggested_key": { "default": "Alt+Shift+G" },
+      "suggested_key": {
+        "default": "Alt+Shift+G"
+      },
       "description": "Turn the map grade on or off"
     }
   },
@@ -36,8 +40,14 @@
         "https://www.google.co.uk/maps*",
         "https://maps.google.com/*"
       ],
-      "js": ["shared.js", "content.js"],
+      "js": [
+        "shared.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
+  ],
+  "host_permissions": [
+    "https://s3.amazonaws.com/elevation-tiles-prod/*"
   ]
 }

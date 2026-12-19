@@ -17,6 +17,21 @@ var RS_DEFAULTS = {
   waterColor: "#1d3557",  waterStrength: 0,
   greenColor: "#6a994e",  greenStrength: 0,
   landColor: "#f1e3c6",   landStrength: 0,
+  // Colour by height (real elevation data, AWS Terrain Tiles)
+  heightStrength: 0,
+  heightRamp: "atlas",    // atlas | earth | arctic | spectral | magma | custom
+  heightLow: "#1f4d3a",
+  heightHigh: "#f5efe6",
+  heightBlend: "multiply",
+  heightAuto: true,       // stretch colours to this view's lowest and highest ground
+  heightMin: 0,           // metres, when not auto
+  heightMax: 1500,
+  heightBands: 0,         // 0 = smooth, else number of bands
+  // Hide map elements
+  hideLabels: 0,          // 0 off, 1-3 size
+  hideRoads: 0,           // 0 off, 1-4 width
+  // While panning/zooming
+  moveMode: "light",      // full | light | off
   // Split tone / gradient map
   shadowColor: "#1b2a49",
   highlightColor: "#ffcf8a",
@@ -52,6 +67,10 @@ var RS_PRESETS = [
     values: { shadowColor: "#2b3a67", highlightColor: "#ffc078", toneMode: "split", toneStrength: 70, contrast: 112, blacks: -10, vignette: 30 } },
   { id: "tealorange", name: "Teal & Orange", swatch: "linear-gradient(135deg,#0f4c5c,#5f9ea0 45%,#f4a261)",
     values: { shadowColor: "#0f4c5c", highlightColor: "#f4a261", toneMode: "split", toneStrength: 75, contrast: 118, saturate: 110 } },
+  { id: "hypso", name: "Hypsometric", swatch: "linear-gradient(135deg,#2e7d32,#f2d16b 45%,#b9783f 75%,#fff)",
+    values: { heightStrength: 85, heightRamp: "atlas", lightStrength: 30, contrast: 108 } },
+  { id: "alpine", name: "Alpine", swatch: "linear-gradient(135deg,#1b3a4b,#9ad1d4 55%,#ffffff)",
+    values: { heightStrength: 80, heightRamp: "arctic", lightStrength: 40, saturate: 80, waterColor: "#16324f", waterStrength: 80 } },
   { id: "night", name: "Night Ops", swatch: "linear-gradient(135deg,#0d1b2a,#1b263b 50%,#3a86ff)",
     values: { invert: 100, hue: 180, contrast: 92, brightness: 90, saturate: 60, vignette: 20 } },
   { id: "blueprint", name: "Blueprint", swatch: "linear-gradient(135deg,#0b2a6b,#2f6bff 60%,#cfe0ff)",
@@ -72,4 +91,22 @@ function rsLoad(cb) {
   chrome.storage.local.get({ rs_settings: RS_DEFAULTS }, function (r) {
     cb(Object.assign({}, RS_DEFAULTS, r.rs_settings));
   });
+}
+
+var RS_RAMPS = {
+  atlas:    { name: "Atlas",    stops: ["#7fbf6a", "#c5dd8a", "#f3e3a1", "#dcb27f", "#b98d6e", "#ffffff"] },
+  earth:    { name: "Earth",    stops: ["#8fae8a", "#c3cc97", "#e3d5ad", "#c9ad8c", "#f2ede6"] },
+  arctic:   { name: "Arctic",   stops: ["#1b3a4b", "#3f7c8c", "#9ad1d4", "#e6f4f1", "#ffffff"] },
+  spectral: { name: "Spectral", stops: ["#5e4fa2", "#3288bd", "#66c2a5", "#e6f598", "#fee08b", "#f46d43", "#9e0142"] },
+  magma:    { name: "Magma",    stops: ["#1c1044", "#5d177f", "#b5367a", "#fb8761", "#fcfdbf"] },
+  custom:   { name: "Custom",   stops: null }
+};
+function rsRampStops(s) {
+  return s.heightRamp === "custom" ? [s.heightLow, s.heightHigh] : RS_RAMPS[s.heightRamp].stops;
+}
+function rsRampCss(stops) { return "linear-gradient(90deg," + stops.join(",") + ")"; }
+
+// Saved presets (stored separately from the current settings)
+function rsLoadCustom(cb) {
+  chrome.storage.local.get({ rs_custom: [] }, function (r) { cb(r.rs_custom || []); });
 }
