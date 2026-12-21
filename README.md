@@ -22,6 +22,10 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Survey** | Classic grey shaded relief |
 | **Shikisai** | Japanese survey-style colour relief |
 | **Vintage Atlas** | Warm paper, brown shadows, grain |
+| **Wall Map** | Retro physical wall map: rich greens to tan uplands, faded print |
+| **Rainforest** | Deep emerald lowlands, moss ranges, misty valleys |
+| **Highland** | Cool greens to grey-green tops, blue-grey haze |
+| **Tropics** | Vivid greens, golden light, turquoise sea |
 | **Red Centre** | Desert ochres: sand plains, red ranges, purple shadows |
 | **Snowfield** | Winter alpine: white land, blue shadows |
 | **Cyanotype** | Prussian-blue relief, like an old sun print |
