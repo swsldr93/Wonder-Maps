@@ -16,11 +16,11 @@
   style.textContent =
     ".rs-target{filter:var(--rs-filter,none)!important;}" +
     ".rs-layer{position:absolute;pointer-events:none!important;z-index:0;}" +
-    ".rs-tint{background:var(--rs-tint-color);mix-blend-mode:var(--rs-tint-blend);opacity:var(--rs-tint-op);}" +
+    ".rs-tint{background:var(--rs-tint-color);mix-blend-mode:var(--rs-tint-blend);opacity:var(--rs-tint-op);display:var(--rs-tint-d,none);}" +
     ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;image-rendering:auto;}" +
     ".rs-height.rs-show{opacity:var(--rs-h-op);}" +
-    ".rs-grain{mix-blend-mode:overlay;opacity:var(--rs-grain);background-size:256px 256px;}" +
-    ".rs-vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,var(--rs-vig)) 100%);}";
+    ".rs-grain{mix-blend-mode:overlay;opacity:var(--rs-grain);background-size:256px 256px;display:var(--rs-grain-d,none);}" +
+    ".rs-vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,var(--rs-vig)) 100%);display:var(--rs-vig-d,none);}";
   (document.head || document.documentElement).appendChild(style);
 
   // ---- SVG filter host ----
@@ -275,6 +275,10 @@
     root.setProperty("--rs-tint-op", on ? String(s.tintStrength / 100) : "0");
     root.setProperty("--rs-vig", on ? String(s.vignette / 100) : "0");
     root.setProperty("--rs-grain", on ? String(s.grain / 100 * 0.5) : "0");
+    // unused overlays are removed entirely: blend modes cost a full re-blend of the map every frame
+    root.setProperty("--rs-tint-d", on && s.tintStrength > 0 ? "block" : "none");
+    root.setProperty("--rs-grain-d", on && s.grain > 0 ? "block" : "none");
+    root.setProperty("--rs-vig-d", on && s.vignette > 0 ? "block" : "none");
     root.setProperty("--rs-h-blend", s.heightBlend);
     root.setProperty("--rs-h-op", String(s.heightStrength / 100));
     Height.update();
@@ -303,13 +307,10 @@
     var b = mapBox(canvas);
     var z = getComputedStyle(canvas).zIndex;
     layers.forEach(function (l) {
-      var m = l.__margin || 0;
-      l.style.left = (b.dx - m) + "px";
-      l.style.top = (b.dy - m) + "px";
-      l.style.width = (b.w + 2 * m) + "px";
-      l.style.height = (b.h + 2 * m) + "px";
-      // same stacking level as Google's canvas; we come after it in the page, so we paint on top
-      l.style.zIndex = z === "auto" ? "" : z;
+      if (l.classList.contains("rs-height")) { l.style.zIndex = z === "auto" ? "" : z; return; } // placed by its renderer
+      l.style.left = "0px"; l.style.top = "0px";
+      l.style.width = b.w + "px"; l.style.height = b.h + "px";
+      l.style.zIndex = "1"; // above the map wrapper inside the container
     });
   }
 
@@ -350,10 +351,14 @@
         var grain = document.createElement("div");
         grain.className = "rs-layer rs-grain";
         grain.style.backgroundImage = "url(" + grainTexture() + ")";
-        c.insertAdjacentElement("afterend", vig);
-        c.insertAdjacentElement("afterend", grain);
-        c.insertAdjacentElement("afterend", tint);
         c.insertAdjacentElement("afterend", hc);
+        // tint, grain and vignette stay fixed to the screen: put them in the container
+        // that doesn't move when Google pans (the first ancestor with a real size)
+        var box = c.parentElement;
+        while (box && (box.clientWidth === 0 || box.clientHeight === 0)) box = box.parentElement;
+        (box || c.parentElement).appendChild(tint);
+        (box || c.parentElement).appendChild(grain);
+        (box || c.parentElement).appendChild(vig);
         c.__rsLayers = [hc, tint, grain, vig];
         Height.attach(c, hc);
         resizeObs.observe(c);
@@ -378,7 +383,7 @@
   var Height = (function () {
     var mapCanvas = null, layer = null;
     var cache = new Map(), inflight = new Map();
-    var drawnKey = null, token = 0, lastHref = location.href, stillTimer = null;
+    var token = 0;
     var SCALE = 0.5; // overlay resolution relative to CSS pixels
 
     function status(text) { chrome.storage.local.set({ rs_height_status: text }); }
@@ -475,20 +480,65 @@
         s.seaColor, s.seaStrength].join("|");
     }
 
-    var gpu = undefined, MARGIN = 128;
+    var gpu = undefined, MARGIN = 256;
     function margin() { return state.terrainRelief > 0 ? MARGIN : 0; }
+
+    // ---- Where is the map right now? ----
+    // Google updates the address bar only after the map settles, but while you pan it moves
+    // a wrapper element by CSS transform. base = last address-bar view + the wrapper offset
+    // at that moment, so current view = base shifted by how far the wrapper has moved since.
+    var base = null;
+    function wrapXY() {
+      var w = mapCanvas && mapCanvas.parentElement;
+      if (!w) return [0, 0];
+      var t = getComputedStyle(w).transform;
+      if (!t || t === "none") return [0, 0];
+      var m = new DOMMatrixReadOnly(t);
+      return [m.e, m.f];
+    }
+    function toWorld(v) {
+      var S = 256 * Math.pow(2, v.z), r = v.lat * Math.PI / 180;
+      return [(v.lng + 180) / 360 * S, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * S];
+    }
+    function fromWorld(x, y, z) {
+      var S = 256 * Math.pow(2, z), n = Math.PI - 2 * Math.PI * y / S;
+      return { lat: 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lng: x / S * 360 - 180, z: z };
+    }
+    function rebase() {
+      var v = parseView();
+      base = v ? { view: v, world: toWorld(v), wrap: wrapXY() } : null;
+    }
+    function currentView() {
+      if (!base) return null;
+      var w = wrapXY();
+      var x = base.world[0] - (w[0] - base.wrap[0]), y = base.world[1] - (w[1] - base.wrap[1]);
+      return { lat: fromWorld(x, y, base.view.z).lat, lng: fromWorld(x, y, base.view.z).lng, z: base.view.z, wx: x, wy: y };
+    }
+
+    var drawn = null; // { wx, wy, z, key } of what the layer currently shows
+    var busy = false, again = false;
 
     function draw() {
       var s = state;
       if (!layer || !mapCanvas) return;
       if (!s.enabled || comparing || s.heightStrength <= 0) { hide(); return; }
-      if (moving) return; // keep following the drag; redraw once the map settles
-      var v = parseView();
-      if (!v) { hide(); drawnKey = null; status("Needs the flat map view (not 3D, tilted or satellite globe)"); return; }
+      if (!base) rebase();
+      var v = currentView();
+      if (!v) { hide(); drawn = null; status("Needs the flat map view (not 3D, tilted or satellite globe)"); return; }
       var box = mapBox(mapCanvas), W = box.w, H = box.h;
       if (!W || !H) return;
-      var key = location.href + "|" + W + "x" + H + "|" + settingsKey(s);
-      if (key === drawnKey) { layer.style.transform = ""; layer.classList.add("rs-show"); return; }
+      var key = W + "x" + H + "|" + v.z + "|" + settingsKey(s);
+      var quickNow = moving && dragging;
+      if (drawn && drawn.key === key) {
+        var dxv = Math.abs(drawn.wx - v.wx), dyv = Math.abs(drawn.wy - v.wy);
+        // still covered: no redraw while moving; once stopped, only to sharpen a draft or re-centre
+        if (quickNow ? dxv < (layer.__margin || 0) * 0.6 && dyv < (layer.__margin || 0) * 0.6
+                     : !drawn.quick && dxv < 1 && dyv < 1) {
+          layer.classList.add("rs-show"); return;
+        }
+      }
+      if (busy) { again = true; return; } // one render at a time; redo with the latest view after
+      busy = true;
 
       var my = ++token, t0 = performance.now();
       var shaded = s.terrainRelief > 0, M = margin();
@@ -496,19 +546,32 @@
       var useGpu = !!gpu;
       var dpr = window.devicePixelRatio || 1;
       var area = (W + 2 * M) * (H + 2 * M);
-      var scale = useGpu ? Math.min(dpr, Math.sqrt(6e6 / area)) : !shaded ? 0.5 : Math.min(1, Math.sqrt(1.6e6 / area));
+      var scale = useGpu ? Math.min(dpr, 1.5, Math.sqrt(4e6 / area)) : !shaded ? 0.5 : Math.min(1, Math.sqrt(1.6e6 / area));
+      var quick = moving && dragging; // mid-drag redraws: lower resolution, sharpened when the map stops
+      if (quick) scale = Math.min(scale, 0.5);
       var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, 1);
-      if (plan.tiles.length > 160) { hide(); status("View too large"); return; }
+      if (plan.tiles.length > 200) { busy = false; hide(); status("View too large"); return; }
+      // where the layer must sit (in wrapper coordinates) for this view, fixed now
+      var posX = box.dx - M, posY = box.dy - M;
 
       Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function (tiles) {
-        if (my !== token || moving) return;
+        busy = false;
+        if (my !== token) { if (again) { again = false; draw(); } return; }
         var t1 = performance.now();
-        var entries = {};
-        plan.tiles.forEach(function (t, i) { if (tiles[i]) entries[t.x + "," + t.y] = tiles[i]; });
+        var entries = {}, list = [];
+        plan.tiles.forEach(function (t, i) {
+          if (!tiles[i]) return;
+          entries[t.x + "," + t.y] = tiles[i];
+          list.push({ x: t.x, y: t.y, key: t.z + "/" + t.wx + "/" + t.y, bmp: tiles[i].bmp });
+        });
         var lo = s.heightMin, hi = s.heightMax;
-        if (s.heightAuto) { var r = viewRange(plan, entries, Math.round(M * scale)); lo = r[0]; hi = r[1]; }
+        if (s.heightAuto) {
+          // keep the colour range steady while panning; only re-fit when the zoom changes or on settle
+          if (drawn && drawn.z === v.z && drawn.range && moving) { lo = drawn.range[0]; hi = drawn.range[1]; }
+          else { var r = viewRange(plan, entries, Math.round(M * scale)); lo = r[0]; hi = r[1]; }
+        }
         if (hi - lo < 20) hi = lo + 20;
-        var fade = v.z <= 14 ? 1 : Math.max(0.4, 1 - (v.z - 14) * 0.2); // shading softens at street level
+        var fade = v.z <= 14 ? 1 : Math.max(0.4, 1 - (v.z - 14) * 0.2);
         var cs = contourSpec(s, v.z);
         var opts = {
           stops: rsRampStops(s), lo: lo, hi: hi,
@@ -520,82 +583,97 @@
           contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
           seaColor: s.seaColor, seaStrength: s.seaStrength / 100
         };
-        var ok = false;
-        if (useGpu) {
-          var bmps = {};
-          Object.keys(entries).forEach(function (k) { bmps[k] = entries[k].bmp; });
-          ok = gpu.render(plan, bmps, opts);
-        }
+        var ok = useGpu && gpu.render(plan, list, opts);
         if (!ok && useGpu) { hide(); status("View too large to draw"); return; }
         if (!ok) {
           var data = {};
           Object.keys(entries).forEach(function (k) { data[k] = tileFloats(entries[k]); });
           var g = RSTerrain.grid(plan, data);
           if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, RSTerrain.smoothRadius(plan.pxSize), 2);
-          var o2 = Object.assign({}, opts, { relief: opts.relief * fade });
-          var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, o2);
+          var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, Object.assign({}, opts, { relief: opts.relief * fade }));
           var w = plan.gw - 2, h = plan.gh - 2;
           if (!layer.__ctx2d) layer.__ctx2d = layer.getContext("2d");
           layer.width = w; layer.height = h;
           layer.__ctx2d.putImageData(new ImageData(px, w, h), 0, 0);
         }
+        // place the image where this view was, inside the moving wrapper
         layer.__margin = M;
-        positionLayers(mapCanvas);
-        layer.style.transform = "";
-        drawnKey = key;
-        layer.classList.add("rs-show");
+        layer.style.left = posX + "px"; layer.style.top = posY + "px";
+        layer.style.width = (W + 2 * M) + "px"; layer.style.height = (H + 2 * M) + "px";
+        drawn = { wx: v.wx, wy: v.wy, z: v.z, key: key, range: [lo, hi], quick: quick };
+        if (base && !zooming) layer.classList.add("rs-show");
         var t2 = performance.now();
         chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), gpu: !!ok && useGpu, n: plan.tiles.length } });
         prefetch(v, W + 2 * M, H + 2 * M);
         var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
-        var ctext = cs ? " · contours " + cs.interval + " m" : "";
-        status(Math.round(lo) + "–" + Math.round(hi) + " m" + ctext + tip);
+        status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") + tip);
+        if (again) { again = false; draw(); }
       });
     }
 
-    // Warm the cache for one zoom level in and out, so zooming redraws instantly.
+    // Warm the cache: a wider ring at this zoom, plus one zoom level in and out.
     function prefetch(v, W, H) {
-      var run = function () {
-        [-1, 1].forEach(function (dz) {
-          var pl = RSTerrain.plan({ lat: v.lat, lng: v.lng, z: v.z + dz }, W, H, 1, 1);
-          if (pl.tiles.length <= 80) pl.tiles.forEach(function (t) { getTile(t.z, t.wx, t.y); });
+      setTimeout(function () {
+        [[0, 1.8], [-1, 1], [1, 1]].forEach(function (d) {
+          var pl = RSTerrain.plan({ lat: v.lat, lng: v.lng, z: v.z + d[0] }, W * d[1], H * d[1], 1, 1);
+          if (pl.tiles.length <= 120) pl.tiles.forEach(function (t) { getTile(t.z, t.wx, t.y); });
         });
-      };
-      setTimeout(run, 250);
+      }, 250);
     }
 
-    // Google updates the address bar shortly after the map stops, so wait for it.
-    var hrefAtMove = null;
-    function onStill() {
-      clearTimeout(stillTimer);
-      // If Google already updated the address during the move, draw straight away.
-      if (hrefAtMove !== null && location.href !== hrefAtMove) { hrefAtMove = null; draw(); return; }
-      var hrefAtStop = location.href;
-      stillTimer = setTimeout(function () { hrefAtMove = null; if (location.href === hrefAtStop) draw(); }, 600);
+    // ---- Watch the map every frame while it moves, slowly otherwise ----
+    var zooming = false, lastWrap = [0, 0], lastHref2 = location.href;
+    function tick() {
+      if (mapCanvas && state.heightStrength > 0 && state.enabled) {
+        var w = wrapXY(), href = location.href;
+        var wrapMoved = Math.abs(w[0] - lastWrap[0]) > 0.5 || Math.abs(w[1] - lastWrap[1]) > 0.5;
+        if (href !== lastHref2) {
+          lastHref2 = href;
+          // address updated: the map has settled. Re-anchor; redraw only if it really differs.
+          var before = currentView();
+          rebase();
+          var now = currentView();
+          if (zooming || !before || !now || before.z !== now.z || Math.abs(before.wx - now.wx) > 1.5 || Math.abs(before.wy - now.wy) > 1.5) {
+            zooming = false; drawn = null; token++; busy = false;
+          }
+          if (!moving) draw();
+        } else if (wrapMoved && !dragging && !zooming && Math.abs(w[0]) < 0.5 && Math.abs(w[1]) < 0.5 && (lastWrap[0] || lastWrap[1])) {
+          // wrapper snapped back to zero without a drag: Google zoomed or jumped. Wait for the address.
+          zooming = true; hide(); base = null;
+        }
+        lastWrap = w;
+        // panning: redraw ahead of the edge
+        if (!zooming && base && drawn && layer) {
+          var v = currentView(), M = layer.__margin || 0;
+          if (v && v.z === drawn.z && (Math.abs(v.wx - drawn.wx) > M * 0.6 || Math.abs(v.wy - drawn.wy) > M * 0.6)) draw();
+        }
+      }
+      if (moving || dragging) requestAnimationFrame(tick); else setTimeout(tick, 120);
     }
-    setInterval(function () {
-      if (location.href !== lastHref) { lastHref = location.href; if (!moving) draw(); }
-    }, 100);
+    tick();
+
+    function onStill() {
+      if (zooming) return; // wait for Google's address update
+      draw(); // final exact redraw for where the map stopped (no-op if already there)
+    }
 
     return {
-      attach: function (c, l) { mapCanvas = c; layer = l; drawnKey = null; gpu = undefined; draw(); },
+      attach: function (c, l) { mapCanvas = c; layer = l; drawn = null; gpu = undefined; base = null; draw(); },
       update: function () { if (!moving) draw(); },
-      // size changes are part of the draw key, so this only redraws if the map really changed size
-      invalidate: function () { if (!moving) draw(); },
-      // Panning: Google moves the wrapper our layers live in, so the relief follows
-      // the map by itself (momentum included). Nothing to do here.
+      invalidate: function () { draw(); },
       onDrag: function () {},
       onRelease: function () {},
-      // Zooming or keyboard: the image can't follow, so hide it until redrawn.
-      onMoveStart: function () { clearTimeout(stillTimer); token++; hide(); drawnKey = null; if (hrefAtMove === null) hrefAtMove = location.href; },
-      onDragStart: function () { clearTimeout(stillTimer); token++; drawnKey = null; if (hrefAtMove === null) hrefAtMove = location.href; },
+      onDragStart: function () { requestAnimationFrame(tick); },
+      // zoom (wheel/keys): Google redraws at a new scale, so hide until the address catches up
+      onMoveStart: function () { zooming = true; token++; busy = false; hide(); base = null; },
       onStill: onStill
     };
   })();
 
   // ---- Detect panning and zooming ----
+  var dragging = false;
   (function () {
-    var down = null, endTimer = null, dragging = false, hist = [];
+    var down = null, endTimer = null;
     function onMap(e) {
       var t = e.target;
       if (!(t instanceof Element)) return false;
@@ -625,35 +703,26 @@
       }, ms);
     }
     window.addEventListener("pointerdown", function (e) {
-      if (onMap(e)) { down = { x: e.clientX, y: e.clientY }; hist = []; }
+      if (onMap(e)) down = { x: e.clientX, y: e.clientY };
     }, true);
     window.addEventListener("pointermove", function (e) {
       if (!down) return;
-      var dx = e.clientX - down.x, dy = e.clientY - down.y;
-      if (!moving && Math.abs(dx) + Math.abs(dy) > 4) start("drag");
-      if (dragging) {
-        Height.onDrag(dx, dy);
-        hist.push([performance.now(), e.clientX, e.clientY]);
-        if (hist.length > 6) hist.shift();
-      }
+      if (!moving && Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 4) start("drag");
     }, true);
     function release() {
       if (!down) return;
       down = null;
-      if (dragging && hist.length > 1) {
-        var a = hist[0], b = hist[hist.length - 1], dt = Math.max(1, b[0] - a[0]);
-        var recent = performance.now() - b[0] < 80;
-        Height.onRelease(recent ? Math.hypot(b[1] - a[1], b[2] - a[2]) / dt : 0);
-      }
-      if (moving) scheduleEnd(350);
+      if (moving) scheduleEnd(300);
     }
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
-    window.addEventListener("wheel", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(400); } }, { capture: true, passive: true });
+    window.addEventListener("wheel", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(350); } }, { capture: true, passive: true });
+    window.addEventListener("dblclick", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(350); } }, true);
     window.addEventListener("keydown", function (e) {
       var t = e.target;
       if (t && (t.isContentEditable || /INPUT|TEXTAREA/.test(t.tagName))) return;
-      if (/^(Arrow\w+|\+|-|=)$/.test(e.key)) { start("key"); scheduleEnd(600); }
+      if (/^(\+|-|=)$/.test(e.key)) { start("zoom"); scheduleEnd(600); }
+      else if (/^Arrow\w+$/.test(e.key)) { start("drag"); scheduleEnd(500); }
     }, true);
   })();
 
