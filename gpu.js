@@ -29,7 +29,11 @@ var RSGpu = (function () {
   ].join("\n");
   // Pass 1 (two-pass mode): decode + smooth elevation once per pixel into a float texture.
   var FS1 = HEAD + "\nout vec4 o;void main(){vec2 q=gl_FragCoord.xy;" +
-    "vec2 px=vec2(q.x-uB,(uOut.y+2.*uB-q.y)-uB);o=vec4(elevS(uOrigin+px*uStep),0.,0.,1.);}";
+    "vec2 px=vec2(q.x-uB,(uOut.y+2.*uB-q.y)-uB);vec2 t=uOrigin+px*uStep;" +
+    // lakes and reservoirs are stored dead flat in the elevation data; real ground never is
+    "float r=max(uStep,1.);float a=elev(t),b=elev(t+vec2(r,0.)),c=elev(t-vec2(r,0.)),d=elev(t+vec2(0.,r)),f=elev(t-vec2(0.,r));" +
+    "float rng=max(max(max(a,b),max(c,d)),f)-min(min(min(a,b),min(c,d)),f);" +
+    "o=vec4(elevS(t),rng,0.,1.);}";
   // Pass 2 (two-pass mode): shade from the elevation texture (5 reads per pixel).
   var SHADE = [
     "uniform sampler2D uRamp;uniform float uPx;",
@@ -38,7 +42,8 @@ var RSGpu = (function () {
     "uniform vec3 uNeutral,uShadow,uHigh,uHazeC,uWarmC;",
     "uniform float uCI,uCIndex,uCStr;uniform vec3 uCCol;uniform vec3 uSea;uniform float uSeaA;",
     "out vec4 o;",
-    "vec4 shade(float e,float dzdx,float dzdy){",
+    "uniform float uWaterFlat;",
+    "vec4 shade(float e,float dzdx,float dzdy,float wflat){",
     " float v=e/uCI;float fw=fwidth(v);",
     " if(e<=0.){float sa=e>-12000.?uSeaA:0.;return vec4(uSea*sa,sa);}",
     " vec3 n=normalize(vec3(-dzdx*uEx,-dzdy*uEx,1.));",
@@ -51,6 +56,7 @@ var RSGpu = (function () {
     " if(uWarm>0.)c=mix(c,uWarmC,uWarm*.35);",
     " if(k<0.)c*=mix(vec3(1.),uShadow,-k*.85);else c=mix(c,uHigh,k*.7);",
     " c=mix(c,uHazeC,hz*.55);",
+    " if(wflat>0.){c=mix(c,vec3(1.),wflat);}",  // leave lakes unpainted so the map's water shows
     " if(uCStr>0.){float dist=abs(fract(v+.5)-.5)/max(fw,1e-5);",
     "  bool idx=mod(floor(v+.5),uCIndex)<.5;float lw=idx?1.4:.8;",
     "  float line=1.-smoothstep(lw*.5,lw*.5+1.,dist);",
@@ -61,10 +67,11 @@ var RSGpu = (function () {
   ].join("\n");
   var FS2 = "#version 300 es\nprecision highp float;precision highp int;\nuniform sampler2D uE;uniform float uB;uniform float uDm;\n" + SHADE +
     "\nvoid main(){ivec2 q=ivec2(gl_FragCoord.xy)+int(uB);int b=int(uB);" +
-    "float e=texelFetch(uE,q,0).r;" +
+    "vec2 er=texelFetch(uE,q,0).rg;float e=er.x;" +
+    "float fl=uWaterFlat*(1.-smoothstep(.15,.6,er.y))*(1.-smoothstep(-.5,.5,-e));" +
     "float dzdx=(texelFetch(uE,q+ivec2(b,0),0).r-texelFetch(uE,q-ivec2(b,0),0).r)/(2.*uDm);" +
     "float dzdy=(texelFetch(uE,q-ivec2(0,b),0).r-texelFetch(uE,q+ivec2(0,b),0).r)/(2.*uDm);" +
-    "o=shade(e,dzdx,dzdy);}";
+    "o=shade(e,dzdx,dzdy,fl);}";
 
   var FS = [
     "#version 300 es",
@@ -248,7 +255,7 @@ var RSGpu = (function () {
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, eTex);
         if (eSize[0] !== ew || eSize[1] !== eh) {
           texParams(gl.NEAREST);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, ew, eh, 0, gl.RED, gl.FLOAT, null);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, ew, eh, 0, gl.RG, gl.FLOAT, null);
           eSize = [ew, eh];
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -263,6 +270,7 @@ var RSGpu = (function () {
         // pass 2: shading
         gl.useProgram(p2.prog);
         gl.uniform1i(p2.u("uE"), 3); gl.uniform1f(p2.u("uB"), B); gl.uniform1f(p2.u("uDm"), B * plan.pxSize);
+        gl.uniform1f(p2.u("uWaterFlat"), o.waterFlat || 0);
         shadeUniforms(p2);
         gl.viewport(0, 0, w, h);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);

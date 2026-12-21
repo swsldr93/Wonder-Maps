@@ -44,7 +44,7 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 | **Light** | Brightness, contrast, whites, midtones, blacks |
 | **Colour** | Saturation, hue shift, sepia, greyscale, invert |
 | **Recolour** | Pick new colours for water, parks & forest, and land & roads. The original shading is kept. |
-| **Terrain layer** (Advanced) | Colour ramp, strength, blend, range, bands, how much to wash out Google's colours, and the shadow, light, haze and paper colours. Colours the land by real elevation. Ramps: Atlas, Earth, Arctic, Spectral, Magma or your own two colours. Range fits to the current view or a fixed range in metres. Optional bands for a stepped, contour-like look. |
+| **Terrain layer** (Advanced) | Colour ramp, strength, blend, range, bands, how much to wash out Google's colours, *Keep lakes & rivers blue*, and the shadow, light, haze and paper colours. Colours the land by real elevation. Ramps: Atlas, Earth, Arctic, Spectral, Magma or your own two colours. Range fits to the current view or a fixed range in metres. Optional bands for a stepped, contour-like look. |
 | **Hide** | Removes labels & borders, and roads, by line thickness |
 | **Tone** | Pick colours for darks and lights. *Split tone* tints the map while keeping its brightness; *Gradient map* replaces all colour with your two-colour ramp. |
 | **Tint** | A colour layer with a blend mode (soft light, multiply, colour and so on) |
@@ -65,12 +65,15 @@ Google Maps draws the map into a single `<canvas>`. The extension finds the larg
 
 The relief and terrain colours use real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The renderer runs on the graphics card (`gpu.js`, WebGL2), with a JavaScript fallback (`terrain.js`). It smooths the elevation, shades it with several soft light directions, tints shadows and highlights, adds haze to low ground and colours by height. It also draws contour lines: in Auto they appear from about zoom 12 and get closer together as you zoom in (100 m down to 10 m, wider in steep country so no more than about 25 levels show), with every fifth line drawn thicker. The result is multiplied over a washed-out Google map, so roads and labels stay on top. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, but while you drag, the extension tracks how far Google has moved the map and redraws ahead of the edge (at draft resolution, sharpened when the map stops), so the relief never shows blank edges. Elevation tiles are kept in the extension's own storage between sessions (up to ~2,500 tiles), downloaded from three addresses in parallel, nearest-first, and drawn straight away with coarser zoom levels filling any gaps. They stay on the GPU between redraws, and the renderer decodes elevation once per pixel and then shades it (two passes). A mouse-wheel zoom stretches the current relief around the pointer at once (each notch is one zoom level), then swaps in the sharp version when Google settles; trackpad and button zooms hide it briefly instead. **Relief quality: Sharp / Fast** (under While moving) trades resolution for smoother panning.
 
+**Lakes and rivers** stay blue in every style. The colour wash greys out Google's greens and tans but leaves its blues alone, and the renderer spots lakes and reservoirs (they are stored dead flat in the elevation data, which real ground never is) and leaves them unpainted. The slider is under Advanced → Terrain layer; set it to 0 for the old look.
+
 Recolour works by building masks from Google's fixed palette: water is distinctly blue, parks are distinctly green, land and roads are near-white.
 
 ## Limits
 
 - Everything is applied to the whole map image, so labels and roads are affected too. Google merges shading, roads and labels into one image, so the shading can't be adjusted on its own.
-- Street View and satellite view are graded too.
+- Satellite view is graded too (photos and Street View are not).
+- Rivers too narrow for the elevation data (most creeks) keep Google's blue line but get the relief colour over it, so they read slightly darker than lakes.
 - Relief is limited by the elevation data. Most of the world is roughly 30 m resolution, so at street level the shading becomes smooth and soft. It looks best from region level down to individual valleys; when zoomed in closer, the shading eases off and contours take over.
 - Relief needs the flat map view: it switches off in 3D, tilted and satellite globe views (their addresses don't use the zoom format it reads). It appears about a second after the map stops.
 - Hiding works best on labels at size 1. Larger sizes leave soft smudges. In terrain view Google draws roads as blue-grey lines that are close in tone to the land, so many survive the Roads filter; it also softens fine ridges at size 3.

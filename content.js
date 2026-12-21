@@ -34,8 +34,12 @@
   svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
   var preFilter = el("filter", { id: "rs-pre", "color-interpolation-filters": "sRGB" });
   var postFilter = el("filter", { id: "rs-post", "color-interpolation-filters": "sRGB" });
+  // Selective colour wash: grey out Google's greens and tans, keep (and deepen) its blue water.
+  var washMatrix = el("feColorMatrix", { type: "matrix", values: "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" });
+  var washFilter = el("filter", { id: "rs-wash", "color-interpolation-filters": "sRGB" }, [washMatrix]);
   svg.appendChild(preFilter);
   svg.appendChild(postFilter);
+  svg.appendChild(washFilter);
   (document.body || document.documentElement).appendChild(svg);
 
   function clear(f) { while (f.firstChild) f.removeChild(f.firstChild); }
@@ -261,7 +265,22 @@
       var fl = s.flatten / 100;
       // Contrast goes UP, not down: labels get darker and the land under the relief whiter.
       var lb = (s.labelContrast == null ? 100 : s.labelContrast) / 100;
-      parts.push("saturate(" + Math.round(100 - 85 * fl) + "%) brightness(" + Math.round(100 + 6 * fl) + "%) contrast(" + Math.round(100 + 35 * fl * lb) + "%)");
+      var kw = (s.keepWater == null ? 100 : s.keepWater) / 100;
+      if (kw > 0) {
+        // out = (1-f)·c + f·(luma + k·blueness·w): neutral for land, blue for water
+        var l = [0.2126, 0.7152, 0.0722], u = [-0.5, -0.5, 1], w = [-0.55, -0.05, 0.8], k = 1.9 * kw, f = 0.85 * fl + 0.15 * (fl > 0.9 ? 1 : 0) * 0;
+        f = Math.min(1, 0.9 * fl + 0.1);
+        var m = [];
+        for (var i = 0; i < 3; i++) {
+          for (var j = 0; j < 3; j++) m.push(((i === j ? 1 - f : 0) + f * (l[j] + k * w[i] * u[j])).toFixed(4));
+          m.push("0", "0");
+        }
+        m.push("0", "0", "0", "1", "0");
+        washMatrix.setAttribute("values", m.join(" "));
+        parts.push("url(#rs-wash) brightness(" + Math.round(100 + 6 * fl) + "%) contrast(" + Math.round(100 + 35 * fl * lb) + "%)");
+      } else {
+        parts.push("saturate(" + Math.round(100 - 85 * fl) + "%) brightness(" + Math.round(100 + 6 * fl) + "%) contrast(" + Math.round(100 + 35 * fl * lb) + "%)");
+      }
     }
     // SVG filters are slow on Google's large canvas: only when an Advanced effect needs them,
     // and never while the map is moving in "Light only" mode.
@@ -647,7 +666,8 @@
           depth: zoomEase(s.terrainDepth / 100, v.z),
           contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
           contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
-          seaColor: s.seaColor, seaStrength: s.seaStrength / 100
+          seaColor: s.seaColor, seaStrength: s.seaStrength / 100,
+          waterFlat: (s.keepWater || 0) > 0 && s.heightBlend === "multiply" ? 0.95 : 0
         };
         var ok = useGpu && gpu.render(plan, c.list, opts);
         if (!ok && useGpu) { hide(); status("View too large to draw"); return false; }
