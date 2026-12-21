@@ -471,7 +471,7 @@
     }
 
     // Contour spacing by zoom (metres) and how strongly to draw them.
-    function contourSpec(s, z) {
+    function contourSpec(s, z, lo, hi) {
       if (s.contours === "off" || s.terrainRelief <= 0 && s.contours !== "on") return null;
       var table = [[17, 5], [16, 10], [15, 10], [14, 20], [13, 20], [12, 50], [11, 100], [10, 200], [0, 500]];
       var interval = 500;
@@ -479,6 +479,11 @@
       var str;
       if (s.contours === "on") str = 0.85;
       else { if (z < 11.5) return null; str = Math.min(0.85, 0.3 + (z - 11.5) * 0.22); }
+      // steep views: widen the spacing so there are at most ~25 levels on screen
+      if (hi > lo) {
+        var nice = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000];
+        for (var k = 0; k < nice.length; k++) if (nice[k] >= interval && (hi - lo) / nice[k] <= 25) { interval = nice[k]; break; }
+      }
       return { interval: interval, index: 5, strength: str * (s.contourStrength / 100), color: s.contourColor };
     }
 
@@ -596,7 +601,7 @@
         if (hi - lo < 20) hi = lo + 20;
         var fade = v.z <= 14 ? 1 : Math.max(0.4, 1 - (v.z - 14) * 0.2);
         function zoomEase(x, z) { if (x <= 1) return x; var f = Math.max(0, Math.min(1, (14 - z) / 5)); return 1 + (x - 1) * f; }
-        var cs = contourSpec(s, v.z);
+        var cs = contourSpec(s, v.z, lo, hi);
         var opts = {
           stops: rsRampStops(s), lo: lo, hi: hi,
           relief: s.terrainRelief / 100, reliefFade: fade, colour: s.terrainColour / 100, haze: s.terrainHaze / 100,

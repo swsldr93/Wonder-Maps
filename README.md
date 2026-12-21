@@ -22,6 +22,11 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Survey** | Classic grey shaded relief |
 | **Shikisai** | Japanese survey-style colour relief |
 | **Vintage Atlas** | Warm paper, brown shadows, grain |
+| **Red Centre** | Desert ochres: sand plains, red ranges, purple shadows |
+| **Snowfield** | Winter alpine: white land, blue shadows |
+| **Cyanotype** | Prussian-blue relief, like an old sun print |
+| **Ink Wash** | Soft ink-brush greys on cream paper, misty valleys |
+| **Topographic** | Printed topo sheet: pale land, brown contours always on |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
@@ -54,7 +59,7 @@ Google Maps draws the map into a single `<canvas>`. The extension finds the larg
 - SVG filters for the heavier ones (levels, recolour masks, relief lighting, split tone, posterize, grain). These are only built while switched on.
 - Overlay layers for colour by height, tint and vignette
 
-The relief and terrain colours use real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The renderer runs on the graphics card (`gpu.js`, WebGL2), with a JavaScript fallback (`terrain.js`). It smooths the elevation, shades it with several soft light directions, tints shadows and highlights, adds haze to low ground and colours by height. It also draws contour lines: in Auto they appear from about zoom 12 and get closer together as you zoom in (100 m down to 10 m), with every fifth line drawn thicker. The result is multiplied over a washed-out Google map, so roads and labels stay on top. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, but while you drag, the extension tracks how far Google has moved the map and redraws ahead of the edge (at draft resolution, sharpened when the map stops), so the relief never shows blank edges. Elevation tiles stay on the GPU between redraws, and the renderer decodes elevation once per pixel and then shades it (two passes). During zoom the relief hides and returns as soon as Google settles.
+The relief and terrain colours use real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The renderer runs on the graphics card (`gpu.js`, WebGL2), with a JavaScript fallback (`terrain.js`). It smooths the elevation, shades it with several soft light directions, tints shadows and highlights, adds haze to low ground and colours by height. It also draws contour lines: in Auto they appear from about zoom 12 and get closer together as you zoom in (100 m down to 10 m, wider in steep country so no more than about 25 levels show), with every fifth line drawn thicker. The result is multiplied over a washed-out Google map, so roads and labels stay on top. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, but while you drag, the extension tracks how far Google has moved the map and redraws ahead of the edge (at draft resolution, sharpened when the map stops), so the relief never shows blank edges. Elevation tiles stay on the GPU between redraws, and the renderer decodes elevation once per pixel and then shades it (two passes). During zoom the relief hides and returns as soon as Google settles.
 
 Recolour works by building masks from Google's fixed palette: water is distinctly blue, parks are distinctly green, land and roads are near-white.
 

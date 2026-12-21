@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Relief Studio for Google Maps",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Colour-grade Google Maps: relief, colour by height, recolour, presets. Settings stick between visits.",
   "permissions": [
     "storage"
