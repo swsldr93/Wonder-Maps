@@ -1,6 +1,7 @@
 // Shared settings and presets for Relief Studio.
 var RS_DEFAULTS = {
   enabled: true,
+  styleId: "original",    // which style card is selected ("" = custom)
   // Light
   brightness: 100,   // %
   contrast: 100,     // %
@@ -27,6 +28,18 @@ var RS_DEFAULTS = {
   heightMin: 0,           // metres, when not auto
   heightMax: 1500,
   heightBands: 0,         // 0 = smooth, else number of bands
+  // Relief (our own shading from elevation, drawn in the terrain layer)
+  terrainRelief: 0,       // 0-100, 0 = flat colours only
+  terrainColour: 100,     // 0-100, how much of the colour ramp vs neutral paper
+  terrainHaze: 0,         // 0-100, lowland haze
+  terrainLight: "soft",   // soft | midday | golden | dusk
+  sunAngle: 315,          // compass direction the light comes from
+  shadowTint: "#5a6386",
+  highlightTint: "#fff6e0",
+  hazeColor: "#dde6e8",
+  neutralColor: "#f3f1ec",
+  flatten: 0,             // 0-100, wash out Google's own colours under the relief
+  labelMode: "crisp",     // crisp | soft | hidden
   // Hide map elements
   hideLabels: 0,          // 0 off, 1-3 size
   hideRoads: 0,           // 0 off, 1-4 width
@@ -94,6 +107,12 @@ function rsLoad(cb) {
 }
 
 var RS_RAMPS = {
+  swiss:    { name: "Swiss",    stops: ["#b4c79c", "#cbd4a8", "#e0dcb6", "#ebe3cb", "#f7f4ee"] },
+  natural:  { name: "Natural",  stops: ["#a3bf8a", "#c2c995", "#d9cfa3", "#cfb48f", "#ece5d8"] },
+  survey:   { name: "Survey",   stops: ["#ecece4", "#f7f6f1"] },
+  shikisai: { name: "Shikisai", stops: ["#86c98a", "#c4e39a", "#eeeaa8", "#f0d595", "#e3b085", "#cf9a7e", "#f3eee8"] },
+  vintage:  { name: "Vintage",  stops: ["#dcd8b2", "#e8dcb2", "#ddc49c", "#cba882", "#f1e6cd"] },
+  moon:     { name: "Moonlit",  stops: ["#0a1626", "#12304a", "#1f5a6e", "#5fa3a6"] },
   atlas:    { name: "Atlas",    stops: ["#7fbf6a", "#c5dd8a", "#f3e3a1", "#dcb27f", "#b98d6e", "#ffffff"] },
   earth:    { name: "Earth",    stops: ["#8fae8a", "#c3cc97", "#e3d5ad", "#c9ad8c", "#f2ede6"] },
   arctic:   { name: "Arctic",   stops: ["#1b3a4b", "#3f7c8c", "#9ad1d4", "#e6f4f1", "#ffffff"] },
@@ -109,4 +128,45 @@ function rsRampCss(stops) { return "linear-gradient(90deg," + stops.join(",") + 
 // Saved presets (stored separately from the current settings)
 function rsLoadCustom(cb) {
   chrome.storage.local.get({ rs_custom: [] }, function (r) { cb(r.rs_custom || []); });
+}
+
+// Styles: complete looks built on the relief renderer. Simple controls adjust them.
+var RS_STYLE_BASE = { heightStrength: 100, heightAuto: true, heightBlend: "multiply", flatten: 85,
+  terrainLight: "soft", sunAngle: 315, labelMode: "crisp" };
+var RS_STYLES = [
+  { id: "original", name: "Original", swatch: "linear-gradient(135deg,#c8ead1,#f6f6f4 55%,#9fd3ee)", values: null },
+  { id: "swiss", name: "Swiss", note: "Imhof-style relief: soft light, blue-violet shadows",
+    swatch: "linear-gradient(135deg,#5a6386,#b4c79c 40%,#ebe3cb 75%,#fff6e0)",
+    values: { heightRamp: "swiss", terrainRelief: 70, terrainColour: 85, terrainHaze: 40,
+      shadowTint: "#6e7597", highlightTint: "#fff7e3", hazeColor: "#dfe7e9", neutralColor: "#f4f2ec",
+      waterColor: "#abcde3", waterStrength: 100 } },
+  { id: "natural", name: "Natural Earth", note: "Naturalistic greens and tans",
+    swatch: "linear-gradient(135deg,#55657a,#a3bf8a 40%,#d9cfa3 75%,#fffaf0)",
+    values: { heightRamp: "natural", terrainRelief: 55, terrainColour: 90, terrainHaze: 35,
+      shadowTint: "#68768a", highlightTint: "#fffaf0", hazeColor: "#e2eae6", neutralColor: "#f2f0ea",
+      waterColor: "#a2c6dc", waterStrength: 100 } },
+  { id: "survey", name: "Survey", note: "Classic grey shaded relief",
+    swatch: "linear-gradient(135deg,#3c3f45,#9a9ca0 45%,#f6f5f0)",
+    values: { heightRamp: "survey", terrainRelief: 80, terrainColour: 40, terrainHaze: 10, terrainLight: "midday",
+      shadowTint: "#575a61", highlightTint: "#ffffff", hazeColor: "#eef0f0", neutralColor: "#f5f5f2",
+      waterColor: "#b5d0e0", waterStrength: 100 } },
+  { id: "shikisai", name: "Shikisai", note: "Japanese survey colour relief",
+    swatch: "linear-gradient(135deg,#69b46b,#f2e88a 40%,#d8844f 75%,#efe7de)",
+    values: { heightRamp: "shikisai", terrainRelief: 60, terrainColour: 90, terrainHaze: 10,
+      shadowTint: "#3b4568", highlightTint: "#fffbe8", hazeColor: "#e8eef0", neutralColor: "#f4f3ef",
+      waterColor: "#7fb3dc", waterStrength: 100 } },
+  { id: "vintage", name: "Vintage Atlas", note: "Warm paper, brown hachure tones",
+    swatch: "linear-gradient(135deg,#6a4b36,#c9c79a 40%,#d9b98a 70%,#f1e6cf)",
+    values: { heightRamp: "vintage", terrainRelief: 60, terrainColour: 75, terrainHaze: 35, labelMode: "soft",
+      shadowTint: "#8d6d55", highlightTint: "#fff4de", hazeColor: "#f2e9d4", neutralColor: "#f3e9d3",
+      waterColor: "#b3d0cc", waterStrength: 100, grain: 22, vignette: 14 } },
+  { id: "moonlit", name: "Moonlit", note: "Night relief with glowing ridges",
+    swatch: "linear-gradient(135deg,#050b14,#12304a 50%,#5fa3a6 85%,#bff0ea)",
+    values: { heightRamp: "moon", heightBlend: "screen", terrainRelief: 70, terrainColour: 100, terrainHaze: 25,
+      shadowTint: "#000000", highlightTint: "#a8ece6", hazeColor: "#0b1a2a", neutralColor: "#0d1b2a",
+      flatten: 60, invert: 100, hue: 180, brightness: 80, contrast: 95 } }
+];
+function rsStyleSettings(style) {
+  if (!style.values) return Object.assign({}, RS_DEFAULTS, { enabled: true });
+  return Object.assign({}, RS_DEFAULTS, RS_STYLE_BASE, style.values, { enabled: true });
 }

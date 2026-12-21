@@ -1,6 +1,6 @@
 # Relief Studio for Google Maps
 
-A Chrome extension that colour-grades Google Maps: colour by real elevation, stronger relief shading, custom colours for water, parks and land, hiding labels, split toning and print-style effects. Settings are saved and re-applied every time you open Google Maps.
+A Chrome extension that turns Google Maps into a shaded relief map. It draws its own terrain shading from real elevation data, in styles modelled on classic cartography, and can also colour-grade the map: custom colours for water, parks and land, hiding labels, split toning and print-style effects. Settings are saved and re-applied every time you open Google Maps.
 
 <img src="docs/panel.png" width="300" alt="Relief Studio control panel">
 
@@ -10,17 +10,31 @@ A Chrome extension that colour-grades Google Maps: colour by real elevation, str
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select this folder.
 4. Pin the extension, open [Google Maps](https://www.google.com/maps) and click the icon.
+5. For the cleanest relief, turn Google's own Terrain layer off (Layers → Terrain).
+
+## Styles
+
+| Style | Look |
+|---|---|
+| **Swiss** | Eduard Imhof-style relief: soft light, blue-violet shadows, hazy lowlands |
+| **Natural Earth** | Naturalistic greens and tans, after Tom Patterson's maps |
+| **Survey** | Classic grey shaded relief |
+| **Shikisai** | Japanese survey-style colour relief |
+| **Vintage Atlas** | Warm paper, brown shadows, grain |
+| **Moonlit** | Night map with glowing ridges |
+
+Each style can be adjusted with a few simple controls: **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer.
 
 ## Controls
 
 | Section | Controls |
 |---|---|
 | **My presets** | Save the current look under a name. Click to apply; click × twice to delete. |
-| **Presets** | Original, Deep Relief, Topo Paper, Outback, Eucalypt, Bathymetry, Golden Hour, Teal & Orange, Hypsometric, Alpine, Night Ops, Blueprint, Ink Print, Mono Atlas |
+| **Filters** (Advanced) | Original, Deep Relief, Topo Paper, Outback, Eucalypt, Bathymetry, Golden Hour, Teal & Orange, Hypsometric, Alpine, Night Ops, Blueprint, Ink Print, Mono Atlas |
 | **Light** | Brightness, contrast, whites, midtones, blacks |
 | **Colour** | Saturation, hue shift, sepia, greyscale, invert |
 | **Recolour** | Pick new colours for water, parks & forest, and land & roads. The original shading is kept. |
-| **Colour by height** | Colours the land by real elevation. Ramps: Atlas, Earth, Arctic, Spectral, Magma or your own two colours. Range fits to the current view or a fixed range in metres. Optional bands for a stepped, contour-like look. |
+| **Terrain layer** (Advanced) | Colour ramp, strength, blend, range, bands, how much to wash out Google's colours, and the shadow, light, haze and paper colours. Colours the land by real elevation. Ramps: Atlas, Earth, Arctic, Spectral, Magma or your own two colours. Range fits to the current view or a fixed range in metres. Optional bands for a stepped, contour-like look. |
 | **Hide** | Removes labels & borders, and roads, by line thickness |
 | **Tone** | Pick colours for darks and lights. *Split tone* tints the map while keeping its brightness; *Gradient map* replaces all colour with your two-colour ramp. |
 | **Tint** | A colour layer with a blend mode (soft light, multiply, colour and so on) |
@@ -39,7 +53,7 @@ Google Maps draws the map into a single `<canvas>`. The extension finds the larg
 - SVG filters for the heavier ones (levels, recolour masks, relief lighting, split tone, posterize, grain). These are only built while switched on.
 - Overlay layers for colour by height, tint and vignette
 
-Colour by height uses real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, so it is hidden while the map moves and redrawn once Google updates the address.
+The relief and terrain colours use real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The renderer (`terrain.js`) smooths the elevation, shades it with several soft light directions, tints shadows and highlights, adds haze to low ground and colours by height. The result is multiplied over a washed-out Google map, so roads and labels stay on top. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, so it is hidden while the map moves and redrawn once Google updates the address.
 
 Recolour works by building masks from Google's fixed palette: water is distinctly blue, parks are distinctly green, land and roads are near-white.
 
@@ -47,7 +61,8 @@ Recolour works by building masks from Google's fixed palette: water is distinctl
 
 - Everything is applied to the whole map image, so labels and roads are affected too. Google merges shading, roads and labels into one image, so the shading can't be adjusted on its own.
 - Street View and satellite view are graded too.
-- Colour by height needs the flat map view: it switches off in 3D, tilted and satellite globe views (their addresses don't use the zoom format it reads). It appears about a second after the map stops.
+- Relief is limited by the elevation data. Most of the world is roughly 30 m resolution, so at street level the shading becomes smooth and soft. It looks best from region level down to individual valleys.
+- Relief needs the flat map view: it switches off in 3D, tilted and satellite globe views (their addresses don't use the zoom format it reads). It appears about a second after the map stops.
 - Hiding works best on labels at size 1. Larger sizes leave soft smudges. In terrain view Google draws roads as blue-grey lines that are close in tone to the land, so many survive the Roads filter; it also softens fine ridges at size 3.
 - Effects marked **heavier** use more processing power and can make panning less smooth on slower machines.
 - Works on google.com/maps and the .com.au, .co.nz and .co.uk versions. If you open Maps from a search results page, refresh once.

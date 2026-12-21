@@ -243,3 +243,60 @@ button.ghost.sm { height: 30px; padding: 0 10px; }
 .seg-inline { flex: 1.7; }
 .seg-inline button { font-size: 11px; white-space: nowrap; }
 .seg-inline + select { flex: 1; min-width: 0; font-size: 12px; padding: 0 6px; }
+
+/* v1.3: styles + simple controls */
+.styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stylecard {
+  appearance: none; border: 0; padding: 0; background: none; cursor: pointer; text-align: left;
+  font: inherit; font-size: 11px; color: var(--muted);
+}
+.stylecard .art {
+  display: block; height: 52px; border-radius: 11px; margin-bottom: 5px; position: relative; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.08); transition: transform .15s, box-shadow .2s;
+}
+.stylecard .art::before { /* little mountain silhouette, lit from the north-west */
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.35), transparent 45%),
+    radial-gradient(120% 80% at 30% 120%, transparent 55%, rgba(0,0,0,.18) 56%, transparent 75%);
+  mix-blend-mode: soft-light;
+}
+.stylecard .art::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60%;
+  background: linear-gradient(160deg, transparent 40%, rgba(0,0,0,.25));
+  clip-path: polygon(0 100%, 0 70%, 22% 35%, 38% 60%, 58% 10%, 78% 55%, 100% 30%, 100% 100%);
+  mix-blend-mode: multiply;
+}
+.stylecard:hover .art { transform: translateY(-1px); }
+.stylecard.on { color: var(--text); }
+.stylecard.on .art { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--teal), 0 8px 22px rgba(94,234,212,.22); }
+.stylenote { margin: 8px 0 0; font-size: 11px; color: var(--muted); min-height: 15px; }
+.simple { position: relative; }
+.minilabel { display: block; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 2px 0 6px; }
+.lightrow { display: flex; gap: 12px; align-items: flex-start; margin-top: 4px; }
+.lightcol { flex: 1; min-width: 0; }
+.seg2x2 { grid-template-columns: 1fr 1fr; }
+.lightcol .seg { margin-bottom: 10px; }
+.dialwrap { width: 96px; display: flex; flex-direction: column; align-items: center; }
+.dialwrap .minilabel { align-self: stretch; text-align: center; }
+.dial { width: 92px; height: 92px; cursor: grab; touch-action: none; user-select: none; }
+.dial:active { cursor: grabbing; }
+.dial text { font-family: system-ui, sans-serif; font-weight: 600; }
+.dialval { font: 10.5px var(--mono); color: var(--amber); margin-top: 2px; }
+.cover {
+  position: absolute; inset: 0; display: none; place-items: center; text-align: center;
+  background: rgba(11,13,16,.78); backdrop-filter: blur(2px); color: var(--muted); font-size: 12px; border-radius: 8px;
+}
+.simple.locked .cover { display: grid; }
+details.advanced { border-top: 1px solid var(--line); margin-top: 4px; }
+details.advanced > summary {
+  list-style: none; cursor: pointer; padding: 12px 0; display: flex; align-items: baseline; gap: 8px;
+  font-size: 12px; font-weight: 600; color: var(--text);
+}
+details.advanced > summary::-webkit-details-marker { display: none; }
+details.advanced > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--teal); border-bottom: 1.5px solid var(--teal);
+  transform: rotate(-45deg); transition: transform .2s; margin-right: 2px; align-self: center;
+}
+details.advanced[open] > summary::before { transform: rotate(45deg); }
+.adv-sub { font-weight: 400; font-size: 11px; color: var(--muted); }

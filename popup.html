@@ -50,8 +50,76 @@
       </form>
     </section>
 
+    <section class="styles-sec">
+      <h2>Style</h2>
+      <div class="styles" id="styles"></div>
+      <p class="stylenote" id="stylenote"></p>
+    </section>
+
+    <section class="simple" id="simple">
+      <div class="ctrl" data-key="terrainRelief" data-min="0" data-max="100" data-unit="" data-label="Relief"></div>
+      <div class="ctrl" data-key="terrainColour" data-min="0" data-max="100" data-unit="" data-label="Colour"></div>
+      <div class="ctrl" data-key="terrainHaze" data-min="0" data-max="100" data-unit="" data-label="Haze"></div>
+      <div class="lightrow">
+        <div class="lightcol">
+          <span class="minilabel">Light</span>
+          <div class="seg seg2x2" id="terrainLight">
+            <button data-light="soft">Soft</button>
+            <button data-light="midday">Midday</button>
+            <button data-light="golden">Golden</button>
+            <button data-light="dusk">Dusk</button>
+          </div>
+          <span class="minilabel">Labels</span>
+          <div class="seg seg3" id="labelMode">
+            <button data-lm="crisp">Crisp</button>
+            <button data-lm="soft">Soft</button>
+            <button data-lm="hidden">Hidden</button>
+          </div>
+        </div>
+        <div class="dialwrap">
+          <span class="minilabel">Sun from</span>
+          <svg class="dial" id="dial" viewBox="0 0 100 100" aria-label="Sun direction">
+            <defs>
+              <radialGradient id="dialbg" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#1a2129"/><stop offset="1" stop-color="#11161c"/>
+              </radialGradient>
+              <radialGradient id="sunG"><stop offset="0" stop-color="#fff3c4"/><stop offset=".6" stop-color="#f59e0b"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="46" fill="url(#dialbg)" stroke="#2a333d"/>
+            <g stroke="#2f3a45" stroke-width="1">
+              <line x1="50" y1="8" x2="50" y2="14"/><line x1="50" y1="86" x2="50" y2="92"/>
+              <line x1="8" y1="50" x2="14" y2="50"/><line x1="86" y1="50" x2="92" y2="50"/>
+            </g>
+            <g class="cardinal" font-size="8" text-anchor="middle" fill="#7d8a97">
+              <text x="50" y="23">N</text><text x="79" y="53">E</text><text x="50" y="83">S</text><text x="21" y="53">W</text>
+            </g>
+            <path d="M38 60 L46 46 L51 53 L55 47 L63 60 Z" fill="#2a333d"/>
+            <line id="ray" x1="50" y1="50" x2="50" y2="14" stroke="url(#sunG)" stroke-width="0"/>
+            <circle id="sunglow" cx="50" cy="14" r="11" fill="url(#sunG)" opacity=".55"/>
+            <circle id="sun" cx="50" cy="14" r="5" fill="#ffe7a3" stroke="#f59e0b" stroke-width="1.5"/>
+          </svg>
+          <span class="dialval" id="dialval"></span>
+        </div>
+      </div>
+      <p class="status" id="tstatus"></p>
+      <div class="cover" id="cover">Pick a style above to start</div>
+    </section>
+
     <section>
-      <h2>Presets</h2>
+      <h2>While moving</h2>
+      <div class="seg seg3" id="moveMode">
+        <button data-mode="full">All effects</button>
+        <button data-mode="light">Light only</button>
+        <button data-mode="off">Off</button>
+      </div>
+      <p class="hint">Light only drops the heavier effects while you pan or zoom. Relief returns when the map stops.</p>
+    </section>
+
+    <details class="advanced" id="advanced">
+      <summary><span>Advanced</span><span class="adv-sub">filters, colour, layers, effects</span></summary>
+
+    <section>
+      <h2>Filters</h2>
       <div class="presets" id="presets"></div>
     </section>
 
@@ -82,7 +150,7 @@
     </section>
 
     <section>
-      <h2>Colour by height</h2>
+      <h2>Terrain layer</h2>
       <p class="hint">Real elevation data, lined up with the map. Appears once the map stops moving.</p>
       <div class="ramps" id="ramps"></div>
       <div class="tonerow" id="customRamp" hidden>
@@ -101,6 +169,7 @@
           <option value="color">Colour</option>
           <option value="soft-light">Soft light</option>
           <option value="overlay">Overlay</option>
+          <option value="screen">Screen</option>
           <option value="normal">Solid</option>
         </select>
       </div>
@@ -109,6 +178,13 @@
         <div class="ctrl" data-key="heightMax" data-min="25" data-max="9000" data-step="25" data-unit=" m" data-label="Highest"></div>
       </div>
       <div class="ctrl" data-key="heightBands" data-min="0" data-max="16" data-format="bands" data-label="Bands"></div>
+      <div class="ctrl" data-key="flatten" data-min="0" data-max="100" data-unit="%" data-label="Wash out Google's colours"></div>
+      <div class="tonerow">
+        <label class="color labelled"><input type="color" data-colorkey="shadowTint"><span class="chip"></span><span class="cap">Shadows</span></label>
+        <label class="color labelled"><input type="color" data-colorkey="highlightTint"><span class="chip"></span><span class="cap">Light</span></label>
+        <label class="color labelled"><input type="color" data-colorkey="hazeColor"><span class="chip"></span><span class="cap">Haze</span></label>
+        <label class="color labelled"><input type="color" data-colorkey="neutralColor"><span class="chip"></span><span class="cap">Paper</span></label>
+      </div>
       <p class="status" id="hstatus"></p>
     </section>
 
@@ -162,15 +238,7 @@
       <div class="ctrl" data-key="grain" data-min="0" data-max="100" data-unit="%" data-label="Paper grain"></div>
       <div class="ctrl" data-key="vignette" data-min="0" data-max="80" data-unit="%" data-label="Vignette"></div>
     </section>
-    <section>
-      <h2>While moving</h2>
-      <div class="seg seg3" id="moveMode">
-        <button data-mode="full">All effects</button>
-        <button data-mode="light">Light only</button>
-        <button data-mode="off">Off</button>
-      </div>
-      <p class="hint">Light only drops the heavier effects while you pan or zoom, so the map stays smooth. Everything returns when it stops.</p>
-    </section>
+    </details>
   </main>
 
   <footer>

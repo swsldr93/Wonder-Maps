@@ -197,6 +197,66 @@
   });
   rsLoadCustom(function (list) { mine = list; renderMine(); });
 
+  // ---- Styles ----
+  var styleBox = document.getElementById("styles"), styleNote = document.getElementById("stylenote");
+  RS_STYLES.forEach(function (st) {
+    var b = document.createElement("button");
+    b.className = "stylecard"; b.dataset.id = st.id;
+    b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name;
+    b.addEventListener("click", function () {
+      var keepMove = state.moveMode;
+      state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
+      render(); save();
+    });
+    styleBox.appendChild(b);
+  });
+  function paintStyles() {
+    var cur = null;
+    styleBox.querySelectorAll(".stylecard").forEach(function (b) {
+      var on = b.dataset.id === state.styleId; b.classList.toggle("on", on);
+      if (on) cur = RS_STYLES.find(function (x) { return x.id === b.dataset.id; });
+    });
+    styleNote.textContent = cur ? (cur.note || "Google Maps as it comes") : "Custom look";
+    document.getElementById("simple").classList.toggle("locked", !(state.heightStrength > 0));
+  }
+  renderers.push(paintStyles);
+
+  // ---- Light + labels ----
+  function segWire(id, attr, key) {
+    var box = document.getElementById(id);
+    box.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { state[key] = b.dataset[attr]; paint(); changed(); });
+    });
+    function paint() { box.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.dataset[attr] === state[key]); }); }
+    renderers.push(paint);
+  }
+  segWire("terrainLight", "light", "terrainLight");
+  segWire("labelMode", "lm", "labelMode");
+
+  // ---- Sun dial ----
+  var dial = document.getElementById("dial"), sun = document.getElementById("sun"), glow = document.getElementById("sunglow");
+  var dialval = document.getElementById("dialval");
+  function paintDial() {
+    var a = state.sunAngle * Math.PI / 180, x = 50 + 36 * Math.sin(a), y = 50 - 36 * Math.cos(a);
+    sun.setAttribute("cx", x); sun.setAttribute("cy", y); glow.setAttribute("cx", x); glow.setAttribute("cy", y);
+    dialval.textContent = COMPASS[Math.round(state.sunAngle / 45) % 8] + " · " + state.sunAngle + "°";
+  }
+  function dialAt(e) {
+    var r = dial.getBoundingClientRect();
+    var dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    var deg = Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360);
+    state.sunAngle = deg; paintDial(); changed();
+  }
+  dial.addEventListener("pointerdown", function (e) { dial.setPointerCapture(e.pointerId); dialAt(e); });
+  dial.addEventListener("pointermove", function (e) { if (dial.hasPointerCapture(e.pointerId)) dialAt(e); });
+  renderers.push(paintDial);
+
+  var tstatus = document.getElementById("tstatus");
+  renderers.push(function () { tstatus.textContent = state.heightStrength > 0 ? lastStatus : ""; });
+  chrome.storage.onChanged.addListener(function (ch, area) {
+    if (area === "local" && ch.rs_height_status && state.heightStrength > 0) tstatus.textContent = ch.rs_height_status.newValue;
+  });
+
   // ---- Tint blend ----
   var tintBlend = document.getElementById("tintBlend");
   tintBlend.addEventListener("change", function () { state.tintBlend = tintBlend.value; changed(); });
@@ -209,14 +269,14 @@
     b.className = "preset";
     b.dataset.id = p.id;
     b.innerHTML = '<span class="sw" style="background:' + p.swatch + '"></span>' + p.name;
-    b.addEventListener("click", function () { state = rsPresetSettings(p, true); render(); save(); });
+    b.addEventListener("click", function () { state = rsPresetSettings(p, true); state.styleId = ""; render(); save(); });
     presetBox.appendChild(b);
   });
   function markPreset() {
     var match = null;
     RS_PRESETS.forEach(function (p) {
       var ps = rsPresetSettings(p, state.enabled);
-      var same = Object.keys(RS_DEFAULTS).every(function (k) { return ps[k] === state[k]; });
+      var same = Object.keys(RS_DEFAULTS).every(function (k) { return k === "styleId" || k === "moveMode" || ps[k] === state[k]; });
       if (same && !match) match = p.id;
     });
     presetBox.querySelectorAll(".preset").forEach(function (b) {
@@ -239,7 +299,8 @@
 
   // ---- Footer ----
   document.getElementById("reset").addEventListener("click", function () {
-    state = Object.assign({}, RS_DEFAULTS, { enabled: true });
+    var keepMove = state.moveMode;
+    state = Object.assign({}, RS_DEFAULTS, { enabled: true, moveMode: keepMove });
     render(); save();
   });
   var compare = document.getElementById("compare");

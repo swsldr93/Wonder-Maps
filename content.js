@@ -55,8 +55,9 @@
 
     // Hide labels: remove thin, high-contrast dark marks (text, borders) with a
     // morphological closing, then clear the white halo Google draws around text.
-    if (s.hideLabels > 0) {
-      var rl = s.hideLabels, soft = String(rl * 0.8);
+    var hideL = Math.max(s.hideLabels, s.labelMode === "hidden" ? 1 : 0);
+    if (hideL > 0) {
+      var rl = hideL, soft = String(rl * 0.8);
       add(el("feMorphology", { in: cur, operator: "dilate", radius: String(rl), result: "hlD" }));
       add(el("feMorphology", { in: "hlD", operator: "erode", radius: String(rl), result: "hlC0" }));
       add(el("feGaussianBlur", { in: "hlC0", stdDeviation: soft, result: "hlC" }));
@@ -95,6 +96,16 @@
       cur = "hr";
     }
 
+    // Wash out Google's own colours so the relief layer reads cleanly on top.
+    if (s.flatten > 0 && s.heightStrength > 0) {
+      var fl = s.flatten / 100;
+      add(el("feColorMatrix", { in: cur, type: "saturate", values: f4(1 - 0.9 * fl), result: "flatS" }));
+      var lift = { type: "linear", slope: f4(1 - 0.12 * fl), intercept: f4(0.12 * fl) };
+      add(el("feComponentTransfer", { in: "flatS", result: "flat" },
+        [el("feFuncR", lift), el("feFuncG", lift), el("feFuncB", lift)]));
+      cur = "flat";
+    }
+
     if (s.sharpen > 0) {
       var k = (s.sharpen / 100) * 1.2;
       add(el("feConvolveMatrix", { in: cur, order: "3", preserveAlpha: "true", result: "sharp",
@@ -126,7 +137,7 @@
     if (s.greenStrength > 0) targets.push("green");
     if (s.landStrength > 0) targets.push("land");
     if (targets.length) {
-      var base = cur;
+      var base = cur, maskSrc = s.flatten > 0 && s.heightStrength > 0 ? "SourceGraphic" : cur;
       var Z = "0 0 0 0 0 ";
       var maskRows = {
         water: Z + Z + Z + "-4 0 4 0 -0.4",
@@ -135,7 +146,7 @@
       };
       add(el("feColorMatrix", { in: base, type: "matrix", values: GREY_MATRIX, result: "rcLum" }));
       function mask(name) {
-        add(el("feColorMatrix", { in: base, type: "matrix", values: maskRows[name], result: "m_" + name }));
+        add(el("feColorMatrix", { in: maskSrc, type: "matrix", values: maskRows[name], result: "m_" + name }));
         return "m_" + name;
       }
       var mw = mask("water"), mg = mask("green");
@@ -249,6 +260,7 @@
     if (s.saturate !== 100) parts.push("saturate(" + s.saturate + "%)");
     if (s.contrast !== 100) parts.push("contrast(" + s.contrast + "%)");
     if (s.brightness !== 100) parts.push("brightness(" + s.brightness + "%)");
+    if (s.labelMode === "soft") parts.push("contrast(72%) brightness(107%)");
     if (heavy && buildPost(s)) parts.push("url(#rs-post)");
     return parts.length ? parts.join(" ") : "none";
   }
@@ -383,7 +395,9 @@
     function hide() { if (layer) layer.classList.remove("rs-show"); }
 
     function settingsKey(s) {
-      return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands].join("|");
+      return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
+        s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
+        s.highlightTint, s.hazeColor, s.neutralColor].join("|");
     }
 
     function draw() {
@@ -399,64 +413,33 @@
       if (key === drawnKey) { layer.classList.add("rs-show"); return; }
 
       var my = ++token;
-      var tz = Math.max(0, Math.min(15, Math.round(v.z) - 1));
-      var k = Math.pow(2, tz - v.z);                 // map-zoom pixels -> tile-zoom pixels
-      var S = 256 * Math.pow(2, v.z);
-      var cx = (v.lng + 180) / 360 * S;
-      var latR = v.lat * Math.PI / 180;
-      var cy = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * S;
-      var cw = Math.ceil(W * SCALE), ch = Math.ceil(H * SCALE);
-      var x0 = (cx - W / 2) * k, y0 = (cy - H / 2) * k, step = k / SCALE;
-      var n = Math.pow(2, tz);
-      var tx0 = Math.floor(x0 / 256), tx1 = Math.floor((x0 + cw * step) / 256);
-      var ty0 = Math.max(0, Math.floor(y0 / 256)), ty1 = Math.min(n - 1, Math.floor((y0 + ch * step) / 256));
-      var jobs = [], ids = [];
-      for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
-        var wx = ((tx % n) + n) % n;
-        ids.push([tx, ty]); jobs.push(getTile(tz, wx, ty));
-      }
-      if (jobs.length > 80) { hide(); status("View too large"); return; }
+      var shaded = s.terrainRelief > 0;
+      var scale = shaded ? Math.min(1, Math.sqrt(1.6e6 / (W * H))) : 0.5;
+      var plan = RSTerrain.plan(v, W, H, scale);
+      if (plan.tiles.length > 120) { hide(); status("View too large"); return; }
 
-      Promise.all(jobs).then(function (tiles) {
+      Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function (tiles) {
         if (my !== token || moving) return;
-        var grid = {};
-        ids.forEach(function (id, i) { grid[id[0] + "," + id[1]] = tiles[i]; });
-        var elev = new Float32Array(cw * ch);
-        for (var j = 0; j < ch; j++) {
-          var wy = y0 + (j + 0.5) * step, tyj = Math.floor(wy / 256), py = Math.floor(wy - tyj * 256);
-          for (var i = 0; i < cw; i++) {
-            var wxx = x0 + (i + 0.5) * step, txi = Math.floor(wxx / 256);
-            var t = grid[txi + "," + tyj];
-            elev[j * cw + i] = t ? t[py * 256 + Math.floor(wxx - txi * 256)] : NaN;
-          }
-        }
+        var data = {};
+        plan.tiles.forEach(function (t, i) { data[t.x + "," + t.y] = tiles[i]; });
+        var g = RSTerrain.grid(plan, data);
+        if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, RSTerrain.smoothRadius(plan.pxSize), 2);
         var lo = s.heightMin, hi = s.heightMax;
-        if (s.heightAuto) {
-          var sample = [];
-          for (var q = 0; q < elev.length; q += 7) if (elev[q] > 0) sample.push(elev[q]);
-          if (sample.length) {
-            sample.sort(function (a, b) { return a - b; });
-            lo = sample[Math.floor(sample.length * 0.02)];
-            hi = sample[Math.floor(sample.length * 0.98)];
-          } else { lo = 0; hi = 1; }
-        }
+        if (s.heightAuto) { var r = RSTerrain.range(g, plan.gw, plan.gh); lo = r[0]; hi = r[1]; }
         if (hi - lo < 20) hi = lo + 20;
-        var lut = buildLut(rsRampStops(s)), bands = s.heightBands >= 2 ? s.heightBands : 0;
-        layer.width = cw; layer.height = ch;
-        var g = layer.getContext("2d"), img = g.createImageData(cw, ch), d = img.data;
-        for (var p2 = 0; p2 < elev.length; p2++) {
-          var e = elev[p2];
-          if (!(e > 0)) continue; // sea and missing data stay clear
-          var t2 = (e - lo) / (hi - lo);
-          t2 = t2 < 0 ? 0 : t2 > 1 ? 1 : t2;
-          if (bands) t2 = Math.min(bands - 1, Math.floor(t2 * bands)) / (bands - 1);
-          var li = Math.round(t2 * 255) * 3, o = p2 * 4;
-          d[o] = lut[li]; d[o + 1] = lut[li + 1]; d[o + 2] = lut[li + 2]; d[o + 3] = 255;
-        }
-        g.putImageData(img, 0, 0);
+        var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, {
+          stops: rsRampStops(s), lo: lo, hi: hi,
+          relief: s.terrainRelief / 100, colour: s.terrainColour / 100, haze: s.terrainHaze / 100,
+          light: s.terrainLight, sun: s.sunAngle, shadow: s.shadowTint, highlight: s.highlightTint,
+          hazeColor: s.hazeColor, neutral: s.neutralColor, bands: s.heightBands
+        });
+        var w = plan.gw - 2, h = plan.gh - 2;
+        layer.width = w; layer.height = h;
+        layer.getContext("2d").putImageData(new ImageData(px, w, h), 0, 0);
         drawnKey = key;
         layer.classList.add("rs-show");
-        status("Colours span " + Math.round(lo) + "–" + Math.round(hi) + " m");
+        var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
+        status(Math.round(lo) + "–" + Math.round(hi) + " m" + tip);
       });
     }
 
