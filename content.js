@@ -235,11 +235,22 @@
     return n > 0;
   }
 
+  // Effects only belong on the plain map. Photos, Street View, 3D and satellite views
+  // have a different address format (e.g. "@lat,lng,3a,75y,90t" or "...,24000m") and the
+  // same big canvas, so everything is switched off there.
+  function isMapView() {
+    if (!/@-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,\d+(?:\.\d+)?z/.test(location.href)) return false;
+    // the address can lag a moment behind; Google also labels the main area "Photo" / "Street View"
+    var app = document.querySelector('[role="application"]');
+    var label = app ? app.getAttribute("aria-label") || "" : "";
+    return !/photo|street view|panorama|video/i.test(label);
+  }
+
   // ---- Apply settings ----
   var moving = false;
 
   function filterString(s) {
-    if (!s.enabled || comparing) return "none";
+    if (!s.enabled || comparing || !isMapView()) return "none";
     if (moving && s.moveMode === "off") return "none";
     // "Light only" while moving: keep the cheap steps (colour wash, recolour, tone),
     // drop the expensive ones (hiding, sharpening, relief light, grain).
@@ -267,7 +278,7 @@
 
   function apply() {
     var s = state;
-    var on = s.enabled && !comparing && !(moving && s.moveMode === "off");
+    var on = s.enabled && !comparing && isMapView() && !(moving && s.moveMode === "off");
     var root = document.documentElement.style;
     root.setProperty("--rs-filter", filterString(s));
     root.setProperty("--rs-tint-color", s.tintColor);
@@ -533,7 +544,7 @@
     function draw() {
       var s = state;
       if (!layer || !mapCanvas) return;
-      if (!s.enabled || comparing || s.heightStrength <= 0) { hide(); return; }
+      if (!s.enabled || comparing || s.heightStrength <= 0 || !isMapView()) { hide(); return; }
       if (!base) rebase();
       var v = currentView();
       if (!v) { hide(); drawn = null; status("Needs the flat map view (not 3D, tilted or satellite globe)"); return; }
@@ -771,6 +782,12 @@
       else if (/^Arrow\w+$/.test(e.key)) { start(Height.getMode() === "pointer" ? "zoom" : "drag"); scheduleEnd(500); }
     }, true);
   })();
+
+  var lastView = isMapView();
+  setInterval(function () {
+    var mv = isMapView();
+    if (mv !== lastView) { lastView = mv; apply(); }
+  }, 150);
 
   // ---- Storage sync ----
   rsLoad(function (s) { state = s; apply(); scan(); });
