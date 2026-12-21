@@ -504,14 +504,26 @@
       var S = 256 * Math.pow(2, z), n = Math.PI - 2 * Math.PI * y / S;
       return { lat: 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lng: x / S * 360 - 180, z: z };
     }
+    // If Google pans without moving the wrapper (its GPU/vector mode), we follow the pointer
+    // ourselves: own = pointer movement the wrapper didn't account for.
+    var own = [0, 0], ownLive = [0, 0], dragWrap0 = null, mode = "unknown";
+    function ownTotal() { return [own[0] + ownLive[0], own[1] + ownLive[1]]; }
+    function applyOwn() {
+      if (!layer || !drawn) return;
+      var o = ownTotal(), dx = o[0] - drawn.own[0], dy = o[1] - drawn.own[1];
+      layer.style.transform = Math.abs(dx) + Math.abs(dy) > 0.5 ? "translate(" + dx + "px," + dy + "px)" : "";
+    }
     function rebase() {
       var v = parseView();
       base = v ? { view: v, world: toWorld(v), wrap: wrapXY() } : null;
+      if (drawn) { drawn.own = [drawn.own[0] - own[0] - ownLive[0], drawn.own[1] - own[1] - ownLive[1]]; }
+      own = [0, 0]; ownLive = [0, 0];
+      applyOwn();
     }
     function currentView() {
       if (!base) return null;
-      var w = wrapXY();
-      var x = base.world[0] - (w[0] - base.wrap[0]), y = base.world[1] - (w[1] - base.wrap[1]);
+      var w = wrapXY(), o = ownTotal();
+      var x = base.world[0] - (w[0] - base.wrap[0]) - o[0], y = base.world[1] - (w[1] - base.wrap[1]) - o[1];
       return { lat: fromWorld(x, y, base.view.z).lat, lng: fromWorld(x, y, base.view.z).lng, z: base.view.z, wx: x, wy: y };
     }
 
@@ -552,7 +564,7 @@
       var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, 1);
       if (plan.tiles.length > 200) { busy = false; hide(); status("View too large"); return; }
       // where the layer must sit (in wrapper coordinates) for this view, fixed now
-      var posX = box.dx - M, posY = box.dy - M;
+      var posX = box.dx - M, posY = box.dy - M, ownAtPlan = ownTotal();
 
       Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function (tiles) {
         busy = false;
@@ -600,13 +612,15 @@
         layer.__margin = M;
         layer.style.left = posX + "px"; layer.style.top = posY + "px";
         layer.style.width = (W + 2 * M) + "px"; layer.style.height = (H + 2 * M) + "px";
-        drawn = { wx: v.wx, wy: v.wy, z: v.z, key: key, range: [lo, hi], quick: quick };
+        drawn = { wx: v.wx, wy: v.wy, z: v.z, key: key, range: [lo, hi], quick: quick, own: ownAtPlan };
+        applyOwn();
         if (base && !zooming) layer.classList.add("rs-show");
         var t2 = performance.now();
         chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), gpu: !!ok && useGpu, n: plan.tiles.length } });
         prefetch(v, W + 2 * M, H + 2 * M);
         var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
-        status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") + tip);
+        status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") +
+          (mode !== "unknown" ? " · pan mode: " + mode : "") + tip);
         if (again) { again = false; draw(); }
       });
     }
@@ -661,11 +675,25 @@
       attach: function (c, l) { mapCanvas = c; layer = l; drawn = null; gpu = undefined; base = null; draw(); },
       update: function () { if (!moving) draw(); },
       invalidate: function () { draw(); },
-      onDrag: function () {},
-      onRelease: function () {},
-      onDragStart: function () { requestAnimationFrame(tick); },
+      onDragStart: function () { dragWrap0 = wrapXY(); ownLive = [0, 0]; requestAnimationFrame(tick); },
+      onDrag: function (dx, dy) {
+        if (!dragWrap0) return;
+        var w = wrapXY(), wx = w[0] - dragWrap0[0], wy = w[1] - dragWrap0[1];
+        var ox = dx - wx, oy = dy - wy;
+        // wrapper follows the pointer: Google's fallback mode, nothing to add
+        if (Math.abs(ox) + Math.abs(oy) < 3) { ownLive = [0, 0]; if (Math.abs(wx) + Math.abs(wy) > 10) mode = "wrapper"; }
+        else { ownLive = [ox, oy]; if (Math.abs(dx) + Math.abs(dy) > 10) mode = "pointer"; }
+        applyOwn();
+      },
+      onRelease: function (speed) {
+        own = [own[0] + ownLive[0], own[1] + ownLive[1]]; ownLive = [0, 0]; dragWrap0 = null;
+        chrome.storage.local.set({ rs_mode: mode });
+        // in pointer mode Google keeps gliding after a fling and we can't see it: hide until it settles
+        if (mode === "pointer" && speed > 0.25) { zooming = true; hide(); }
+      },
       // zoom (wheel/keys): Google redraws at a new scale, so hide until the address catches up
-      onMoveStart: function () { zooming = true; token++; busy = false; hide(); base = null; },
+      getMode: function () { return mode; },
+      onMoveStart: function () { zooming = true; token++; busy = false; hide(); base = null; own = [0, 0]; ownLive = [0, 0]; },
       onStill: onStill
     };
   })();
@@ -703,15 +731,30 @@
       }, ms);
     }
     window.addEventListener("pointerdown", function (e) {
-      if (onMap(e)) down = { x: e.clientX, y: e.clientY };
+      if (onMap(e)) { down = { x: e.clientX, y: e.clientY }; hist = []; }
     }, true);
+    var hist = [];
     window.addEventListener("pointermove", function (e) {
       if (!down) return;
-      if (!moving && Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 4) start("drag");
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!moving && Math.abs(dx) + Math.abs(dy) > 4) start("drag");
+      if (dragging) {
+        Height.onDrag(dx, dy);
+        hist.push([performance.now(), e.clientX, e.clientY]); if (hist.length > 6) hist.shift();
+      }
     }, true);
     function release() {
       if (!down) return;
       down = null;
+      if (dragging) {
+        var sp = 0;
+        if (hist.length > 1) {
+          var a = hist[0], b = hist[hist.length - 1];
+          if (performance.now() - b[0] < 80) sp = Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(1, b[0] - a[0]);
+        }
+        Height.onRelease(sp);
+      }
+      hist = [];
       if (moving) scheduleEnd(300);
     }
     window.addEventListener("pointerup", release, true);
@@ -722,7 +765,7 @@
       var t = e.target;
       if (t && (t.isContentEditable || /INPUT|TEXTAREA/.test(t.tagName))) return;
       if (/^(\+|-|=)$/.test(e.key)) { start("zoom"); scheduleEnd(600); }
-      else if (/^Arrow\w+$/.test(e.key)) { start("drag"); scheduleEnd(500); }
+      else if (/^Arrow\w+$/.test(e.key)) { start(Height.getMode() === "pointer" ? "zoom" : "drag"); scheduleEnd(500); }
     }, true);
   })();
 

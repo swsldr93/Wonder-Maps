@@ -18,6 +18,7 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 |---|---|
 | **Swiss** | Eduard Imhof-style relief: soft light, blue-violet shadows, hazy lowlands |
 | **Natural Earth** | Naturalistic greens and tans, after Tom Patterson's maps |
+| **Explorer** | Bold greens, tans and browns, like a classic physical wall map |
 | **Survey** | Classic grey shaded relief |
 | **Shikisai** | Japanese survey-style colour relief |
 | **Vintage Atlas** | Warm paper, brown shadows, grain |

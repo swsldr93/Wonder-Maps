@@ -112,6 +112,7 @@ function rsLoad(cb) {
 }
 
 var RS_RAMPS = {
+  explorer: { name: "Explorer", stops: ["#2e7a3c", "#4f9444", "#86b352", "#c8c96c", "#e0bf74", "#c4935a", "#9a6b4b", "#efe9e2"] },
   swiss:    { name: "Swiss",    stops: ["#b4c79c", "#cbd4a8", "#e0dcb6", "#ebe3cb", "#f7f4ee"] },
   natural:  { name: "Natural",  stops: ["#a3bf8a", "#c2c995", "#d9cfa3", "#cfb48f", "#ece5d8"] },
   survey:   { name: "Survey",   stops: ["#ecece4", "#f7f6f1"] },
@@ -150,6 +151,11 @@ var RS_STYLES = [
     values: { contourColor: "#8b6f4e", heightRamp: "natural", terrainRelief: 55, terrainColour: 90, terrainHaze: 35,
       shadowTint: "#68768a", highlightTint: "#fffaf0", hazeColor: "#e2eae6", neutralColor: "#f2f0ea",
       seaColor: "#a2c6dc", seaStrength: 100 } },
+  { id: "explorer", name: "Explorer", note: "Bold greens and browns, like a classic physical wall map",
+    swatch: "linear-gradient(135deg,#2e7a3c,#86b352 35%,#e0bf74 60%,#9a6b4b 85%,#efe9e2)",
+    values: { contourColor: "#5f4a33", heightRamp: "explorer", terrainRelief: 75, terrainColour: 100, terrainHaze: 8,
+      shadowTint: "#33405a", highlightTint: "#fff3d2", hazeColor: "#e4eee2", neutralColor: "#f1eee6",
+      seaColor: "#6ea6d8", seaStrength: 100 } },
   { id: "survey", name: "Survey", note: "Classic grey shaded relief",
     swatch: "linear-gradient(135deg,#3c3f45,#9a9ca0 45%,#f6f5f0)",
     values: { contourColor: "#6f7277", heightRamp: "survey", terrainRelief: 80, terrainColour: 40, terrainHaze: 10, terrainLight: "midday",
