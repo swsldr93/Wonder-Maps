@@ -283,19 +283,34 @@
 
   // ---- Find the map canvas(es) and attach overlay layers ----
   var resizeObs = new ResizeObserver(function (entries) {
-    entries.forEach(function (e) { positionLayers(e.target); });
+    entries.forEach(function (e) { positionLayers(e.target.__rsCanvas || e.target); });
     Height.invalidate();
   });
+
+  // Google's map canvas is an oversized buffer moved around with a CSS transform,
+  // so layers are positioned against the visible map container, not the canvas.
+  function mapBox(canvas) {
+    // nearest ancestor with a real size (Google wraps the canvas in a zero-size div)
+    var box = canvas.parentElement;
+    while (box && (box.clientWidth === 0 || box.clientHeight === 0)) box = box.parentElement;
+    if (!box) return { w: canvas.offsetWidth, h: canvas.offsetHeight, dx: 0, dy: 0 };
+    var br = box.getBoundingClientRect(), pr = canvas.parentElement.getBoundingClientRect();
+    return { w: box.clientWidth, h: box.clientHeight, dx: br.left - pr.left, dy: br.top - pr.top };
+  }
 
   function positionLayers(canvas) {
     var layers = canvas.__rsLayers;
     if (!layers) return;
+    var b = mapBox(canvas);
+    var z = getComputedStyle(canvas).zIndex;
     layers.forEach(function (l) {
       var m = l.__margin || 0;
-      l.style.left = (canvas.offsetLeft - m) + "px";
-      l.style.top = (canvas.offsetTop - m) + "px";
-      l.style.width = (canvas.offsetWidth + 2 * m) + "px";
-      l.style.height = (canvas.offsetHeight + 2 * m) + "px";
+      l.style.left = (b.dx - m) + "px";
+      l.style.top = (b.dy - m) + "px";
+      l.style.width = (b.w + 2 * m) + "px";
+      l.style.height = (b.h + 2 * m) + "px";
+      // same stacking level as Google's canvas; we come after it in the page, so we paint on top
+      l.style.zIndex = z === "auto" ? "" : z;
     });
   }
 
@@ -325,6 +340,7 @@
         c.__rsLayers = [hc, tint, vig];
         Height.attach(c, hc);
         resizeObs.observe(c);
+        if (c.parentElement) { c.parentElement.__rsCanvas = c; resizeObs.observe(c.parentElement); }
         positionLayers(c);
       }
     }
@@ -451,7 +467,7 @@
       if (moving) return; // keep following the drag; redraw once the map settles
       var v = parseView();
       if (!v) { hide(); drawnKey = null; status("Needs the flat map view (not 3D, tilted or satellite globe)"); return; }
-      var W = mapCanvas.offsetWidth, H = mapCanvas.offsetHeight;
+      var box = mapBox(mapCanvas), W = box.w, H = box.h;
       if (!W || !H) return;
       var key = location.href + "|" + W + "x" + H + "|" + settingsKey(s);
       if (key === drawnKey) { layer.style.transform = ""; layer.classList.add("rs-show"); return; }
@@ -531,9 +547,10 @@
       attach: function (c, l) { mapCanvas = c; layer = l; drawnKey = null; gpu = undefined; draw(); },
       update: function () { if (!moving) draw(); },
       invalidate: function () { drawnKey = null; if (!moving) onStill(); },
-      // Panning: slide the relief with the pointer so it stays put on the map.
-      onDrag: function (dx, dy) { if (layer) layer.style.transform = "translate(" + dx + "px," + dy + "px)"; },
-      onRelease: function (speed) { if (speed > 0.6) hide(); },
+      // Panning: Google moves the wrapper our layers live in, so the relief follows
+      // the map by itself (momentum included). Nothing to do here.
+      onDrag: function () {},
+      onRelease: function () {},
       // Zooming or keyboard: the image can't follow, so hide it until redrawn.
       onMoveStart: function () { clearTimeout(stillTimer); token++; hide(); drawnKey = null; },
       onDragStart: function () { clearTimeout(stillTimer); token++; drawnKey = null; },
