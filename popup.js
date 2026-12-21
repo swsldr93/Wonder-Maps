@@ -233,6 +233,7 @@
   segWire("terrainLight", "light", "terrainLight");
   segWire("labelMode", "lm", "labelMode");
   segWire("contours", "ct", "contours");
+  segWire("renderQuality", "q", "renderQuality");
 
   // ---- Sun dial ----
   var dial = document.getElementById("dial"), sun = document.getElementById("sun"), glow = document.getElementById("sunglow");

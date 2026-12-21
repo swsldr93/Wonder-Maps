@@ -489,13 +489,13 @@
       return { interval: interval, index: 5, strength: str * (s.contourStrength / 100), color: s.contourColor };
     }
 
-    function hide() { if (layer) layer.classList.remove("rs-show"); }
+    function hide() { if (layer) layer.classList.remove("rs-show"); if (typeof endZoomStretch === "function") endZoomStretch(); }
 
     function settingsKey(s) {
       return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
-        s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth].join("|");
+        s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;
@@ -527,7 +527,7 @@
     var own = [0, 0], ownLive = [0, 0], dragWrap0 = null, mode = "unknown";
     function ownTotal() { return [own[0] + ownLive[0], own[1] + ownLive[1]]; }
     function applyOwn() {
-      if (!layer || !drawn) return;
+      if (!layer || !drawn || zs) return; // a zoom stretch owns the transform until the sharp redraw
       var o = ownTotal(), dx = o[0] - drawn.own[0], dy = o[1] - drawn.own[1];
       var r = window.devicePixelRatio || 1;
       dx = Math.round(dx * r) / r; dy = Math.round(dy * r) / r;
@@ -548,7 +548,6 @@
     }
 
     var drawn = null; // { wx, wy, z, key } of what the layer currently shows
-    var busy = false, again = false;
 
     function draw() {
       var s = state;
@@ -569,20 +568,19 @@
           layer.classList.add("rs-show"); return;
         }
       }
-      if (busy) { again = true; return; } // one render at a time; redo with the latest view after
-      busy = true;
-
       var my = ++token, t0 = performance.now();
       var shaded = s.terrainRelief > 0, M = margin();
       if (gpu === undefined) gpu = RSGpu.create(layer); // null if WebGL2 is unavailable
       var useGpu = !!gpu;
       var dpr = window.devicePixelRatio || 1;
       var quick = moving && dragging; // mid-drag redraws: lower resolution, sharpened when the map stops
+      var fast = s.renderQuality === "fast";
       var scale;
       if (useGpu) {
-        // Draw at the screen's real resolution (whole multiples only: stretching blurs).
+        // Sharp: the screen's real resolution (whole multiples only: stretching blurs).
         // If that's too many pixels, shrink the off-screen margin before touching resolution.
-        scale = Math.min(Math.round(dpr) || 1, 2);
+        scale = fast ? 1 : Math.min(Math.round(dpr) || 1, 2);
+        if (fast) M = Math.min(M, 160);
         var BUDGET = 6.5e6, tryM = [M, 192, 128, 96, 64].filter(function (m) { return m <= M; });
         for (var mi = 0; mi < tryM.length; mi++) { M = tryM[mi]; if ((W + 2 * M) * (H + 2 * M) * scale * scale <= BUDGET) break; }
         var px2 = (W + 2 * M) * (H + 2 * M);
@@ -592,29 +590,48 @@
       }
       if (quick) scale = Math.min(scale, 0.5);
       // Zoomed out, the elevation data has more detail than one tile pixel per screen point: use it.
-      var tileScale = !quick && v.z <= 11.5 && scale >= 1.5 ? 2 : 1;
+      var tileScale = !quick && !fast && v.z <= 11.5 && scale >= 1.5 ? 2 : 1;
       var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, tileScale);
       if (plan.tiles.length > 160 && tileScale > 1) plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, 1);
-      if (plan.tiles.length > 200) { busy = false; hide(); status("View too large"); return; }
+      if (plan.tiles.length > 200) { hide(); status("View too large"); return; }
       // where the layer must sit (in wrapper coordinates) for this view, fixed now —
       // snapped to whole screen pixels so the browser doesn't resample (blur) it
       var posX = Math.round((box.dx - M) * dpr) / dpr, posY = Math.round((box.dy - M) * dpr) / dpr, ownAtPlan = ownTotal();
 
-      Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function (tiles) {
-        busy = false;
-        if (my !== token) { if (again) { again = false; draw(); } return; }
-        var t1 = performance.now();
-        var entries = {}, list = [];
-        plan.tiles.forEach(function (t, i) {
-          if (!tiles[i]) return;
-          entries[t.x + "," + t.y] = tiles[i];
-          list.push({ x: t.x, y: t.y, key: t.z + "/" + t.wx + "/" + t.y, bmp: tiles[i].bmp });
+      // Tiles: draw straight away from what's already loaded (borrowing a coarser zoom level for
+      // any gaps), fetch the rest from the centre outwards, then draw again, sharp.
+      var ccx = plan.x0 + plan.gw * plan.step / 2, ccy = plan.y0 + plan.gh * plan.step / 2;
+      var ordered = plan.tiles.slice().sort(function (p1, p2) {
+        return Math.hypot(p1.x * 256 + 128 - ccx, p1.y * 256 + 128 - ccy) - Math.hypot(p2.x * 256 + 128 - ccx, p2.y * 256 + 128 - ccy);
+      });
+      var missing = ordered.filter(function (t) { return !cache.has(t.z + "/" + t.wx + "/" + t.y); });
+
+      function compose(final) {
+        var entries = {}, list = [], covered = 0;
+        plan.tiles.forEach(function (t) {
+          var k = t.z + "/" + t.wx + "/" + t.y, e = cache.get(k);
+          if (e) { entries[t.x + "," + t.y] = e; list.push({ x: t.x, y: t.y, key: k, bmp: e.bmp }); covered++; return; }
+          for (var dz = 1; dz <= 2 && t.z - dz >= 0; dz++) {
+            var pk = (t.z - dz) + "/" + (t.wx >> dz) + "/" + (t.y >> dz), pe = cache.get(pk);
+            if (pe) {
+              list.push({ x: t.x, y: t.y, key: pk, bmp: pe.bmp, dz: dz, sx: t.wx & ((1 << dz) - 1), sy: t.y & ((1 << dz) - 1) });
+              covered++; return;
+            }
+          }
         });
+        return { entries: entries, list: list, coverage: covered / plan.tiles.length, exact: Object.keys(entries).length / plan.tiles.length };
+      }
+
+      function paint(final) {
+        if (my !== token) return false;
+        var c = compose(final);
+        if (!final && (c.coverage < 0.7 || !useGpu)) return false; // not enough to show yet
+        var t1 = performance.now();
         var lo = s.heightMin, hi = s.heightMax;
         if (s.heightAuto) {
-          // keep the colour range steady while panning; only re-fit when the zoom changes or on settle
-          if (drawn && drawn.z === v.z && drawn.range && moving) { lo = drawn.range[0]; hi = drawn.range[1]; }
-          else { var r = viewRange(plan, entries, Math.round(M * scale)); lo = r[0]; hi = r[1]; }
+          // keep the colour range steady while panning or while tiles are still arriving
+          if (drawn && drawn.range && (moving || !final || c.exact < 0.5) && Math.abs(drawn.z - v.z) <= 1) { lo = drawn.range[0]; hi = drawn.range[1]; }
+          else { var r = viewRange(plan, c.entries, Math.round(M * scale)); lo = r[0]; hi = r[1]; }
         }
         if (hi - lo < 20) hi = lo + 20;
         var fade = v.z <= 14 ? 1 : Math.max(0.4, 1 - (v.z - 14) * 0.2);
@@ -632,11 +649,11 @@
           contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
           seaColor: s.seaColor, seaStrength: s.seaStrength / 100
         };
-        var ok = useGpu && gpu.render(plan, list, opts);
-        if (!ok && useGpu) { hide(); status("View too large to draw"); return; }
+        var ok = useGpu && gpu.render(plan, c.list, opts);
+        if (!ok && useGpu) { hide(); status("View too large to draw"); return false; }
         if (!ok) {
           var data = {};
-          Object.keys(entries).forEach(function (k) { data[k] = tileFloats(entries[k]); });
+          Object.keys(c.entries).forEach(function (k) { data[k] = tileFloats(c.entries[k]); });
           var g = RSTerrain.grid(plan, data);
           if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, Math.max(1, Math.round(RSTerrain.smoothRadius(plan.pxSize) * s.terrainSoftness / 100)), 2);
           var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, Object.assign({}, opts, { relief: opts.relief * fade }));
@@ -649,17 +666,24 @@
         layer.__margin = M;
         layer.style.left = posX + "px"; layer.style.top = posY + "px";
         layer.style.width = (W + 2 * M) + "px"; layer.style.height = (H + 2 * M) + "px";
-        drawn = { wx: v.wx, wy: v.wy, z: v.z, key: key, range: [lo, hi], quick: quick, own: ownAtPlan };
+        drawn = { wx: v.wx, wy: v.wy, z: v.z, key: key, range: [lo, hi], quick: quick || !final, own: ownAtPlan };
+        endZoomStretch();
         applyOwn();
         if (base && !zooming) layer.classList.add("rs-show");
         var t2 = performance.now();
-        chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), gpu: !!ok && useGpu, n: plan.tiles.length } });
-        prefetch(v, W + 2 * M, H + 2 * M);
-        var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
-        status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") +
-          (mode !== "unknown" ? " · pan mode: " + mode : "") + tip);
-        if (again) { again = false; draw(); }
-      });
+        if (final) {
+          chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), gpu: !!ok && useGpu, n: plan.tiles.length, fetched: missing.length } });
+          prefetch(v, W + 2 * M, H + 2 * M);
+          var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
+          status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") +
+            (mode !== "unknown" ? " · pan mode: " + mode : "") + tip);
+        }
+        return true;
+      }
+
+      if (!missing.length) { paint(true); return; }
+      paint(false); // provisional: whatever's loaded, coarser levels filling gaps
+      Promise.all(missing.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function () { paint(true); });
     }
 
     // Warm the cache: a wider ring at this zoom, plus one zoom level in and out.
@@ -685,7 +709,7 @@
           rebase();
           var now = currentView();
           if (zooming || !before || !now || before.z !== now.z || Math.abs(before.wx - now.wx) > 1.5 || Math.abs(before.wy - now.wy) > 1.5) {
-            zooming = false; drawn = null; token++; busy = false;
+            zooming = false; if (!zs) drawn = null; else drawn.key = null; token++;
           }
           if (!moving) draw();
         } else if (wrapMoved && !dragging && !zooming && Math.abs(w[0]) < 0.5 && Math.abs(w[1]) < 0.5 && (lastWrap[0] || lastWrap[1])) {
@@ -708,7 +732,40 @@
       draw(); // final exact redraw for where the map stopped (no-op if already there)
     }
 
+    // ---- Scroll-wheel zoom: stretch the current relief around the pointer straight away ----
+    // Each mouse-wheel notch is exactly one zoom level in Google Maps, centred on the pointer.
+    var zs = null; // { dz, s, start, origin:[x,y], wrap0:[x,y], d:[x,y] }
+    function zoomStretchStep() {
+      if (!zs || !layer) return;
+      var k = Math.min(1, (performance.now() - zs.start) / 260), e = 1 - Math.pow(1 - k, 3);
+      var sc = zs.s0 + (Math.pow(2, zs.dz) - zs.s0) * e;
+      var w = wrapXY(), tx = sc * zs.d[0] - (w[0] - zs.wrap0[0]), ty = sc * zs.d[1] - (w[1] - zs.wrap0[1]);
+      layer.style.transformOrigin = zs.origin[0] + "px " + zs.origin[1] + "px";
+      layer.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + sc + ")";
+      zs.cur = sc;
+      if (k < 1 || zooming) requestAnimationFrame(zoomStretchStep);
+    }
+    function endZoomStretch() {
+      if (!zs) return;
+      zs = null;
+      layer.style.transformOrigin = "";
+      layer.style.transform = "";
+    }
+
     return {
+      onWheelNotch: function (dir, cx, cy) {
+        // only if there's a relief on screen to stretch
+        if (!layer || !drawn || !layer.classList.contains("rs-show") && !zs) return false;
+        var o = ownTotal(), d = [o[0] - drawn.own[0], o[1] - drawn.own[1]];
+        if (!zs) {
+          var r = layer.getBoundingClientRect(), cur = 1;
+          zs = { dz: 0, s0: 1, d: d, wrap0: wrapXY(), origin: [cx - (r.left - d[0]), cy - (r.top - d[1])] };
+        } else { zs.s0 = zs.cur || Math.pow(2, zs.dz); }
+        zs.dz += dir; zs.start = performance.now();
+        zooming = true; token++; base = null; own = [0, 0]; ownLive = [0, 0];
+        requestAnimationFrame(zoomStretchStep);
+        return true;
+      },
       attach: function (c, l) { mapCanvas = c; layer = l; drawn = null; gpu = undefined; base = null; draw(); },
       update: function () { if (!moving) draw(); },
       invalidate: function () { draw(); },
@@ -730,7 +787,7 @@
       },
       // zoom (wheel/keys): Google redraws at a new scale, so hide until the address catches up
       getMode: function () { return mode; },
-      onMoveStart: function () { zooming = true; token++; busy = false; hide(); base = null; own = [0, 0]; ownLive = [0, 0]; },
+      onMoveStart: function () { if (zs) return; zooming = true; token++; hide(); base = null; own = [0, 0]; ownLive = [0, 0]; },
       onStill: onStill
     };
   })();
@@ -796,7 +853,17 @@
     }
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
-    window.addEventListener("wheel", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(350); } }, { capture: true, passive: true });
+    window.addEventListener("wheel", function (e) {
+      if (!onMap(e)) return;
+      var notch = e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50; // a mouse wheel, not a trackpad
+      if (notch && !e.ctrlKey && Height.onWheelNotch(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY)) {
+        clearTimeout(endTimer);
+        if (!moving) { moving = true; apply(); }
+        scheduleEnd(350);
+        return;
+      }
+      start("zoom"); scheduleEnd(350);
+    }, { capture: true, passive: true });
     window.addEventListener("dblclick", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(350); } }, true);
     window.addEventListener("keydown", function (e) {
       var t = e.target;

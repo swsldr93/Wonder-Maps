@@ -13,7 +13,10 @@ var RSGpu = (function () {
     " if(i.y<0||i.y>=n.y*256)return -32768.;",
     " i=clamp(i,ivec2(0),n*256-1);",
     " vec4 ind=texelFetch(uInd,i>>8,0);if(ind.b<.5)return -32768.;",
-    " ivec2 a=ivec2(ind.rg*255.+.5)*256+(i&255);",
+    // alpha holds a stand-in from a coarser zoom: dz levels up, sub-tile (sx,sy)
+    " int q=int(ind.a*255.+.5);int dz=q>>6;ivec2 loc=i&255;",
+    " if(dz>0)loc=(loc>>dz)+ivec2((q>>3)&7,q&7)*(256>>dz);",
+    " ivec2 a=ivec2(ind.rg*255.+.5)*256+loc;",
     " vec3 c=texelFetch(uDem,a,0).rgb*255.;return c.r*256.+c.g+c.b/256.-32768.;}",
     "float elev(vec2 t){t-=.5;ivec2 i=ivec2(floor(t));vec2 f=fract(t);",
     " float a=dec(i),b=dec(i+ivec2(1,0)),c=dec(i+ivec2(0,1)),d=dec(i+ivec2(1,1));",
@@ -78,7 +81,10 @@ var RSGpu = (function () {
     " if(i.y<0||i.y>=n.y*256)return -32768.;",
     " i=clamp(i,ivec2(0),n*256-1);",
     " vec4 ind=texelFetch(uInd,i>>8,0);if(ind.b<.5)return -32768.;",
-    " ivec2 a=ivec2(ind.rg*255.+.5)*256+(i&255);",
+    // alpha holds a stand-in from a coarser zoom: dz levels up, sub-tile (sx,sy)
+    " int q=int(ind.a*255.+.5);int dz=q>>6;ivec2 loc=i&255;",
+    " if(dz>0)loc=(loc>>dz)+ivec2((q>>3)&7,q&7)*(256>>dz);",
+    " ivec2 a=ivec2(ind.rg*255.+.5)*256+loc;",
     " vec3 c=texelFetch(uDem,a,0).rgb*255.;return c.r*256.+c.g+c.b/256.-32768.;}",
     "float elev(vec2 t){t-=.5;ivec2 i=ivec2(floor(t));vec2 f=fract(t);",
     " float a=dec(i),b=dec(i+ivec2(1,0)),c=dec(i+ivec2(0,1)),d=dec(i+ivec2(1,1));",
@@ -186,7 +192,8 @@ var RSGpu = (function () {
         var t = tiles[i]; if (!t.bmp) continue;
         var sl = slotFor(t.key, t.bmp); if (sl < 0) return false;
         var j = ((t.y - ty0) * nx + (t.x - tx0)) * 4;
-        indData[j] = sl % SLOTS; indData[j + 1] = Math.floor(sl / SLOTS); indData[j + 2] = 255; indData[j + 3] = 255;
+        indData[j] = sl % SLOTS; indData[j + 1] = Math.floor(sl / SLOTS); indData[j + 2] = 255;
+        indData[j + 3] = t.dz ? (t.dz << 6) | (t.sx << 3) | t.sy : 0;
       }
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, ind); texParams(gl.NEAREST);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, nx, ny, 0, gl.RGBA, gl.UNSIGNED_BYTE, indData);

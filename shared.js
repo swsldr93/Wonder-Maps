@@ -53,6 +53,7 @@ var RS_DEFAULTS = {
   hideRoads: 0,           // 0 off, 1-4 width
   // While panning/zooming
   moveMode: "light",      // full | light | off
+  renderQuality: "sharp", // sharp (screen resolution) | fast (lower resolution, smaller margin)
   // Split tone / gradient map
   shadowColor: "#1b2a49",
   highlightColor: "#ffcf8a",
