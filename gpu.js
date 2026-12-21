@@ -8,7 +8,7 @@ var RSGpu = (function () {
     "#version 300 es",
     "precision highp float;precision highp int;",
     "uniform sampler2D uDem;uniform sampler2D uInd;",
-    "uniform vec2 uOrigin;uniform float uStep;uniform vec2 uOut;uniform float uSmooth;uniform float uB;",
+    "uniform vec2 uOrigin;uniform float uStep;uniform vec2 uOut;uniform float uSmooth;uniform float uB;uniform float uFr;",
     "float dec(ivec2 i){ivec2 n=textureSize(uInd,0);",
     " if(i.y<0||i.y>=n.y*256)return -32768.;",
     " i=clamp(i,ivec2(0),n*256-1);",
@@ -31,8 +31,10 @@ var RSGpu = (function () {
   var FS1 = HEAD + "\nout vec4 o;void main(){vec2 q=gl_FragCoord.xy;" +
     "vec2 px=vec2(q.x-uB,(uOut.y+2.*uB-q.y)-uB);vec2 t=uOrigin+px*uStep;" +
     // lakes and reservoirs are stored dead flat in the elevation data; real ground never is
-    "float r=max(uStep,1.);float a=elev(t),b=elev(t+vec2(r,0.)),c=elev(t-vec2(r,0.)),d=elev(t+vec2(0.,r)),f=elev(t-vec2(0.,r));" +
-    "float rng=max(max(max(a,b),max(c,d)),f)-min(min(min(a,b),min(c,d)),f);" +
+    // test flatness over ~100 m of ground (two rings), not one data cell: overzoomed data has flat steps
+    "float r=max(max(uStep,1.),uFr);float rng=0.;float a=elev(t);" +
+    "for(int k=0;k<8;k++){float an=float(k)*.7854;vec2 dv=vec2(cos(an),sin(an));" +
+    " rng=max(rng,abs(elev(t+dv*r)-a));rng=max(rng,abs(elev(t+dv*r*.5)-a));}" +
     "o=vec4(elevS(t),rng,0.,1.);}";
   // Pass 2 (two-pass mode): shade from the elevation texture (5 reads per pixel).
   var SHADE = [
@@ -68,7 +70,7 @@ var RSGpu = (function () {
   var FS2 = "#version 300 es\nprecision highp float;precision highp int;\nuniform sampler2D uE;uniform float uB;uniform float uDm;\n" + SHADE +
     "\nvoid main(){ivec2 q=ivec2(gl_FragCoord.xy)+int(uB);int b=int(uB);" +
     "vec2 er=texelFetch(uE,q,0).rg;float e=er.x;" +
-    "float fl=uWaterFlat*(1.-smoothstep(.15,.6,er.y))*(1.-smoothstep(-.5,.5,-e));" +
+    "float fl=uWaterFlat*(1.-smoothstep(.05,.3,er.y))*(1.-smoothstep(-.5,.5,-e));" +
     "float dzdx=(texelFetch(uE,q+ivec2(b,0),0).r-texelFetch(uE,q-ivec2(b,0),0).r)/(2.*uDm);" +
     "float dzdy=(texelFetch(uE,q-ivec2(0,b),0).r-texelFetch(uE,q+ivec2(0,b),0).r)/(2.*uDm);" +
     "o=shade(e,dzdx,dzdy,fl);}";
@@ -262,7 +264,7 @@ var RSGpu = (function () {
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, eTex, 0);
         gl.useProgram(p1.prog);
         gl.uniform1i(p1.u("uDem"), 0); gl.uniform1i(p1.u("uInd"), 2);
-        gl.uniform2f(p1.u("uOrigin"), ox, oy); gl.uniform1f(p1.u("uStep"), plan.step);
+        gl.uniform2f(p1.u("uOrigin"), ox, oy); gl.uniform1f(p1.u("uStep"), plan.step); gl.uniform1f(p1.u("uFr"), 100 * plan.step / Math.max(plan.pxSize, 0.01));
         gl.uniform2f(p1.u("uOut"), w, h); gl.uniform1f(p1.u("uSmooth"), smooth); gl.uniform1f(p1.u("uB"), B);
         gl.viewport(0, 0, ew, eh);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
