@@ -40,6 +40,9 @@ var RS_DEFAULTS = {
   neutralColor: "#f3f1ec",
   flatten: 0,             // 0-100, wash out Google's own colours under the relief
   labelMode: "crisp",     // crisp | soft | hidden
+  contours: "off",        // off | auto (appear as you zoom in) | on
+  contourStrength: 80,
+  contourColor: "#8a6f52",
   // Hide map elements
   hideLabels: 0,          // 0 off, 1-3 size
   hideRoads: 0,           // 0 off, 1-4 width
@@ -132,37 +135,37 @@ function rsLoadCustom(cb) {
 
 // Styles: complete looks built on the relief renderer. Simple controls adjust them.
 var RS_STYLE_BASE = { heightStrength: 100, heightAuto: true, heightBlend: "multiply", flatten: 85,
-  terrainLight: "soft", sunAngle: 315, labelMode: "crisp" };
+  terrainLight: "soft", sunAngle: 315, labelMode: "crisp", contours: "auto" };
 var RS_STYLES = [
   { id: "original", name: "Original", swatch: "linear-gradient(135deg,#c8ead1,#f6f6f4 55%,#9fd3ee)", values: null },
   { id: "swiss", name: "Swiss", note: "Imhof-style relief: soft light, blue-violet shadows",
     swatch: "linear-gradient(135deg,#5a6386,#b4c79c 40%,#ebe3cb 75%,#fff6e0)",
-    values: { heightRamp: "swiss", terrainRelief: 70, terrainColour: 85, terrainHaze: 40,
+    values: { contourColor: "#9a7d5c", heightRamp: "swiss", terrainRelief: 70, terrainColour: 85, terrainHaze: 40,
       shadowTint: "#6e7597", highlightTint: "#fff7e3", hazeColor: "#dfe7e9", neutralColor: "#f4f2ec",
       waterColor: "#abcde3", waterStrength: 100 } },
   { id: "natural", name: "Natural Earth", note: "Naturalistic greens and tans",
     swatch: "linear-gradient(135deg,#55657a,#a3bf8a 40%,#d9cfa3 75%,#fffaf0)",
-    values: { heightRamp: "natural", terrainRelief: 55, terrainColour: 90, terrainHaze: 35,
+    values: { contourColor: "#8b6f4e", heightRamp: "natural", terrainRelief: 55, terrainColour: 90, terrainHaze: 35,
       shadowTint: "#68768a", highlightTint: "#fffaf0", hazeColor: "#e2eae6", neutralColor: "#f2f0ea",
       waterColor: "#a2c6dc", waterStrength: 100 } },
   { id: "survey", name: "Survey", note: "Classic grey shaded relief",
     swatch: "linear-gradient(135deg,#3c3f45,#9a9ca0 45%,#f6f5f0)",
-    values: { heightRamp: "survey", terrainRelief: 80, terrainColour: 40, terrainHaze: 10, terrainLight: "midday",
+    values: { contourColor: "#6f7277", heightRamp: "survey", terrainRelief: 80, terrainColour: 40, terrainHaze: 10, terrainLight: "midday",
       shadowTint: "#575a61", highlightTint: "#ffffff", hazeColor: "#eef0f0", neutralColor: "#f5f5f2",
       waterColor: "#b5d0e0", waterStrength: 100 } },
   { id: "shikisai", name: "Shikisai", note: "Japanese survey colour relief",
     swatch: "linear-gradient(135deg,#69b46b,#f2e88a 40%,#d8844f 75%,#efe7de)",
-    values: { heightRamp: "shikisai", terrainRelief: 60, terrainColour: 90, terrainHaze: 10,
+    values: { contourColor: "#7d5a3c", heightRamp: "shikisai", terrainRelief: 60, terrainColour: 90, terrainHaze: 10,
       shadowTint: "#3b4568", highlightTint: "#fffbe8", hazeColor: "#e8eef0", neutralColor: "#f4f3ef",
       waterColor: "#7fb3dc", waterStrength: 100 } },
   { id: "vintage", name: "Vintage Atlas", note: "Warm paper, brown hachure tones",
     swatch: "linear-gradient(135deg,#6a4b36,#c9c79a 40%,#d9b98a 70%,#f1e6cf)",
-    values: { heightRamp: "vintage", terrainRelief: 60, terrainColour: 75, terrainHaze: 35, labelMode: "soft",
+    values: { contourColor: "#8a5a3a", heightRamp: "vintage", terrainRelief: 60, terrainColour: 75, terrainHaze: 35, labelMode: "soft",
       shadowTint: "#8d6d55", highlightTint: "#fff4de", hazeColor: "#f2e9d4", neutralColor: "#f3e9d3",
       waterColor: "#b3d0cc", waterStrength: 100, grain: 22, vignette: 14 } },
   { id: "moonlit", name: "Moonlit", note: "Night relief with glowing ridges",
     swatch: "linear-gradient(135deg,#050b14,#12304a 50%,#5fa3a6 85%,#bff0ea)",
-    values: { heightRamp: "moon", heightBlend: "screen", terrainRelief: 70, terrainColour: 100, terrainHaze: 25,
+    values: { contourColor: "#3e8a86", heightRamp: "moon", heightBlend: "screen", terrainRelief: 70, terrainColour: 100, terrainHaze: 25,
       shadowTint: "#000000", highlightTint: "#a8ece6", hazeColor: "#0b1a2a", neutralColor: "#0d1b2a",
       flatten: 60, invert: 100, hue: 180, brightness: 80, contrast: 95 } }
 ];

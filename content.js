@@ -48,14 +48,14 @@
 
   // Builds the "pre" chain: sharpen, levels, recolour, relief light.
   // Returns true if any primitive was added.
-  function buildPre(s) {
+  function buildPre(s, lite) {
     clear(preFilter);
     var cur = "SourceGraphic", n = 0;
     function add(node) { preFilter.appendChild(node); n++; return node; }
 
     // Hide labels: remove thin, high-contrast dark marks (text, borders) with a
     // morphological closing, then clear the white halo Google draws around text.
-    var hideL = Math.max(s.hideLabels, s.labelMode === "hidden" ? 1 : 0);
+    var hideL = lite ? 0 : Math.max(s.hideLabels, s.labelMode === "hidden" ? 1 : 0);
     if (hideL > 0) {
       var rl = hideL, soft = String(rl * 0.8);
       add(el("feMorphology", { in: cur, operator: "dilate", radius: String(rl), result: "hlD" }));
@@ -80,7 +80,7 @@
     }
     // Hide roads: remove thin lines lighter or darker than their surroundings
     // (morphological opening, then closing).
-    if (s.hideRoads > 0) {
+    if (s.hideRoads > 0 && !lite) {
       var rr = String(s.hideRoads);
       add(el("feMorphology", { in: cur, operator: "erode", radius: rr, result: "hrE" }));
       add(el("feMorphology", { in: "hrE", operator: "dilate", radius: rr, result: "hrO" }));
@@ -106,7 +106,7 @@
       cur = "flat";
     }
 
-    if (s.sharpen > 0) {
+    if (s.sharpen > 0 && !lite) {
       var k = (s.sharpen / 100) * 1.2;
       add(el("feConvolveMatrix", { in: cur, order: "3", preserveAlpha: "true", result: "sharp",
         kernelMatrix: "0 " + -k + " 0 " + -k + " " + (1 + 4 * k) + " " + -k + " 0 " + -k + " 0" }));
@@ -173,7 +173,7 @@
     }
 
     // Relief lighting: treat brightness as height and re-light it.
-    if (s.lightStrength > 0) {
+    if (s.lightStrength > 0 && !lite) {
       var a = s.lightStrength / 100;
       add(el("feColorMatrix", { in: cur, type: "luminanceToAlpha", result: "hgt0" }));
       add(el("feGaussianBlur", { in: "hgt0", stdDeviation: "1.2", result: "hgt" }));
@@ -191,7 +191,7 @@
   }
 
   // Builds the "post" chain: posterize, split tone / gradient map, grain.
-  function buildPost(s) {
+  function buildPost(s, lite) {
     clear(postFilter);
     var cur = "SourceGraphic", n = 0;
     function add(node) { postFilter.appendChild(node); n++; return node; }
@@ -231,7 +231,7 @@
       cur = "toned";
     }
 
-    if (s.grain > 0) {
+    if (s.grain > 0 && !lite) {
       var amt = (s.grain / 100) * 0.35;
       add(el("feTurbulence", { type: "fractalNoise", baseFrequency: "0.9", numOctaves: "2", seed: "7", stitchTiles: "stitch", result: "noise0" }));
       add(el("feColorMatrix", { in: "noise0", type: "matrix", values: GREY_MATRIX, result: "noise" }));
@@ -250,9 +250,11 @@
   function filterString(s) {
     if (!s.enabled || comparing) return "none";
     if (moving && s.moveMode === "off") return "none";
-    var heavy = !(moving && s.moveMode === "light");
+    // "Light only" while moving: keep the cheap steps (colour wash, recolour, tone),
+    // drop the expensive ones (hiding, sharpening, relief light, grain).
+    var lite = moving && s.moveMode === "light";
     var parts = [];
-    if (heavy && buildPre(s)) parts.push("url(#rs-pre)");
+    if (buildPre(s, lite)) parts.push("url(#rs-pre)");
     if (s.grayscale) parts.push("grayscale(" + s.grayscale + "%)");
     if (s.sepia) parts.push("sepia(" + s.sepia + "%)");
     if (s.invert) parts.push("invert(" + s.invert + "%)");
@@ -261,7 +263,7 @@
     if (s.contrast !== 100) parts.push("contrast(" + s.contrast + "%)");
     if (s.brightness !== 100) parts.push("brightness(" + s.brightness + "%)");
     if (s.labelMode === "soft") parts.push("contrast(72%) brightness(107%)");
-    if (heavy && buildPost(s)) parts.push("url(#rs-post)");
+    if (buildPost(s, lite)) parts.push("url(#rs-post)");
     return parts.length ? parts.join(" ") : "none";
   }
 
@@ -289,10 +291,11 @@
     var layers = canvas.__rsLayers;
     if (!layers) return;
     layers.forEach(function (l) {
-      l.style.left = canvas.offsetLeft + "px";
-      l.style.top = canvas.offsetTop + "px";
-      l.style.width = canvas.offsetWidth + "px";
-      l.style.height = canvas.offsetHeight + "px";
+      var m = l.__margin || 0;
+      l.style.left = (canvas.offsetLeft - m) + "px";
+      l.style.top = (canvas.offsetTop - m) + "px";
+      l.style.width = (canvas.offsetWidth + 2 * m) + "px";
+      l.style.height = (canvas.offsetHeight + 2 * m) + "px";
     });
   }
 
@@ -369,6 +372,7 @@
       return new Blob([u], { type: "image/png" });
     }
 
+    // Each cached tile: { bmp: ImageBitmap (raw Terrarium RGB), small: 64x64 decoded sample, f: full floats (CPU only) }
     function getTile(z, x, y) {
       var key = z + "/" + x + "/" + y;
       if (cache.has(key)) return Promise.resolve(cache.get(key));
@@ -376,14 +380,16 @@
       var p = new Promise(function (resolve) {
         chrome.runtime.sendMessage({ type: "rs-tile", z: z, x: x, y: y }, function (r) {
           if (chrome.runtime.lastError || !r || !r.ok) { resolve(null); return; }
-          createImageBitmap(b64ToBlob(r.data)).then(function (bmp) {
-            var oc = new OffscreenCanvas(256, 256), g = oc.getContext("2d");
-            g.drawImage(bmp, 0, 0);
-            var d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
-            for (var i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-            if (cache.size > 300) cache.delete(cache.keys().next().value);
-            cache.set(key, e);
-            resolve(e);
+          createImageBitmap(b64ToBlob(r.data), { premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(function (bmp) {
+            var oc = new OffscreenCanvas(64, 64), g = oc.getContext("2d");
+            g.imageSmoothingEnabled = false;
+            g.drawImage(bmp, 0, 0, 256, 256, 0, 0, 64, 64);
+            var d = g.getImageData(0, 0, 64, 64).data, sm = new Float32Array(4096);
+            for (var i = 0; i < 4096; i++) sm[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+            var entry = { bmp: bmp, small: sm, f: null };
+            if (cache.size > 400) { var old = cache.keys().next().value; var oe = cache.get(old); if (oe && oe.bmp.close) oe.bmp.close(); cache.delete(old); }
+            cache.set(key, entry);
+            resolve(entry);
           }).catch(function () { resolve(null); });
         });
       });
@@ -391,55 +397,123 @@
       p.then(function () { inflight.delete(key); });
       return p;
     }
+    function tileFloats(entry) {
+      if (entry.f) return entry.f;
+      var oc = new OffscreenCanvas(256, 256), g = oc.getContext("2d");
+      g.drawImage(entry.bmp, 0, 0);
+      var d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
+      for (var i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+      entry.f = e; return e;
+    }
+
+    // Lowest/highest ground in the visible part (not the margin), from the small samples.
+    function viewRange(plan, entries, margin) {
+      var vals = [], w = plan.gw - 2, h = plan.gh - 2;
+      for (var y = margin; y < h - margin; y += 6) for (var x = margin; x < w - margin; x += 6) {
+        var tx = plan.x0 + (x + 1.5) * plan.step, ty = plan.y0 + (y + 1.5) * plan.step;
+        var ix = Math.floor(tx / 256), iy = Math.floor(ty / 256), en = entries[ix + "," + iy];
+        if (!en) continue;
+        var lx = Math.min(63, Math.floor((tx - ix * 256) / 4)), ly = Math.min(63, Math.floor((ty - iy * 256) / 4));
+        var e = en.small[ly * 64 + lx]; if (e > 0) vals.push(e);
+      }
+      if (!vals.length) return [0, 1];
+      vals.sort(function (a, b) { return a - b; });
+      return [vals[Math.floor(vals.length * 0.02)], vals[Math.floor(vals.length * 0.98)]];
+    }
+
+    // Contour spacing by zoom (metres) and how strongly to draw them.
+    function contourSpec(s, z) {
+      if (s.contours === "off" || s.terrainRelief <= 0 && s.contours !== "on") return null;
+      var table = [[17, 5], [16, 10], [15, 10], [14, 20], [13, 20], [12, 50], [11, 100], [10, 200], [0, 500]];
+      var interval = 500;
+      for (var i = 0; i < table.length; i++) if (z >= table[i][0]) { interval = table[i][1]; break; }
+      var str;
+      if (s.contours === "on") str = 0.85;
+      else { if (z < 11.5) return null; str = Math.min(0.85, 0.3 + (z - 11.5) * 0.22); }
+      return { interval: interval, index: 5, strength: str * (s.contourStrength / 100), color: s.contourColor };
+    }
 
     function hide() { if (layer) layer.classList.remove("rs-show"); }
 
     function settingsKey(s) {
       return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
-        s.highlightTint, s.hazeColor, s.neutralColor].join("|");
+        s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor].join("|");
     }
+
+    var gpu = undefined, MARGIN = 160;
+    function margin() { return state.terrainRelief > 0 ? MARGIN : 0; }
 
     function draw() {
       var s = state;
       if (!layer || !mapCanvas) return;
       if (!s.enabled || comparing || s.heightStrength <= 0) { hide(); return; }
-      if (moving) { hide(); return; }
+      if (moving) return; // keep following the drag; redraw once the map settles
       var v = parseView();
       if (!v) { hide(); drawnKey = null; status("Needs the flat map view (not 3D, tilted or satellite globe)"); return; }
       var W = mapCanvas.offsetWidth, H = mapCanvas.offsetHeight;
       if (!W || !H) return;
       var key = location.href + "|" + W + "x" + H + "|" + settingsKey(s);
-      if (key === drawnKey) { layer.classList.add("rs-show"); return; }
+      if (key === drawnKey) { layer.style.transform = ""; layer.classList.add("rs-show"); return; }
 
-      var my = ++token;
-      var shaded = s.terrainRelief > 0;
-      var scale = shaded ? Math.min(1, Math.sqrt(1.6e6 / (W * H))) : 0.5;
-      var plan = RSTerrain.plan(v, W, H, scale);
-      if (plan.tiles.length > 120) { hide(); status("View too large"); return; }
+      var my = ++token, t0 = performance.now();
+      var shaded = s.terrainRelief > 0, M = margin();
+      if (gpu === undefined) gpu = RSGpu.create(layer); // null if WebGL2 is unavailable
+      var useGpu = !!gpu;
+      var dpr = window.devicePixelRatio || 1;
+      var area = (W + 2 * M) * (H + 2 * M);
+      var scale = useGpu ? Math.min(dpr, Math.sqrt(6e6 / area)) : !shaded ? 0.5 : Math.min(1, Math.sqrt(1.6e6 / area));
+      var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale);
+      if (plan.tiles.length > 160) { hide(); status("View too large"); return; }
 
       Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function (tiles) {
         if (my !== token || moving) return;
-        var data = {};
-        plan.tiles.forEach(function (t, i) { data[t.x + "," + t.y] = tiles[i]; });
-        var g = RSTerrain.grid(plan, data);
-        if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, RSTerrain.smoothRadius(plan.pxSize), 2);
+        var t1 = performance.now();
+        var entries = {};
+        plan.tiles.forEach(function (t, i) { if (tiles[i]) entries[t.x + "," + t.y] = tiles[i]; });
         var lo = s.heightMin, hi = s.heightMax;
-        if (s.heightAuto) { var r = RSTerrain.range(g, plan.gw, plan.gh); lo = r[0]; hi = r[1]; }
+        if (s.heightAuto) { var r = viewRange(plan, entries, Math.round(M * scale)); lo = r[0]; hi = r[1]; }
         if (hi - lo < 20) hi = lo + 20;
-        var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, {
+        var fade = v.z <= 14 ? 1 : Math.max(0.4, 1 - (v.z - 14) * 0.2); // shading softens at street level
+        var cs = contourSpec(s, v.z);
+        var opts = {
           stops: rsRampStops(s), lo: lo, hi: hi,
-          relief: s.terrainRelief / 100, colour: s.terrainColour / 100, haze: s.terrainHaze / 100,
+          relief: s.terrainRelief / 100, reliefFade: fade, colour: s.terrainColour / 100, haze: s.terrainHaze / 100,
           light: s.terrainLight, sun: s.sunAngle, shadow: s.shadowTint, highlight: s.highlightTint,
-          hazeColor: s.hazeColor, neutral: s.neutralColor, bands: s.heightBands
-        });
-        var w = plan.gw - 2, h = plan.gh - 2;
-        layer.width = w; layer.height = h;
-        layer.getContext("2d").putImageData(new ImageData(px, w, h), 0, 0);
+          hazeColor: s.hazeColor, neutral: s.neutralColor, bands: s.heightBands,
+          smoothTexels: Math.max(0.6, Math.min(4, RSTerrain.smoothRadius(plan.pxSize) * plan.step)),
+          contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
+          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color
+        };
+        var ok = false;
+        if (useGpu) {
+          var bmps = {};
+          Object.keys(entries).forEach(function (k) { bmps[k] = entries[k].bmp; });
+          ok = gpu.render(plan, bmps, opts);
+        }
+        if (!ok && useGpu) { hide(); status("View too large to draw"); return; }
+        if (!ok) {
+          var data = {};
+          Object.keys(entries).forEach(function (k) { data[k] = tileFloats(entries[k]); });
+          var g = RSTerrain.grid(plan, data);
+          if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, RSTerrain.smoothRadius(plan.pxSize), 2);
+          var o2 = Object.assign({}, opts, { relief: opts.relief * fade });
+          var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, o2);
+          var w = plan.gw - 2, h = plan.gh - 2;
+          if (!layer.__ctx2d) layer.__ctx2d = layer.getContext("2d");
+          layer.width = w; layer.height = h;
+          layer.__ctx2d.putImageData(new ImageData(px, w, h), 0, 0);
+        }
+        layer.__margin = M;
+        positionLayers(mapCanvas);
+        layer.style.transform = "";
         drawnKey = key;
         layer.classList.add("rs-show");
+        var t2 = performance.now();
+        chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), gpu: !!ok && useGpu, n: plan.tiles.length } });
         var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
-        status(Math.round(lo) + "–" + Math.round(hi) + " m" + tip);
+        var ctext = cs ? " · contours " + cs.interval + " m" : "";
+        status(Math.round(lo) + "–" + Math.round(hi) + " m" + ctext + tip);
       });
     }
 
@@ -447,24 +521,29 @@
     function onStill() {
       clearTimeout(stillTimer);
       var hrefAtStop = location.href;
-      stillTimer = setTimeout(function () { if (location.href === hrefAtStop) draw(); }, 900);
+      stillTimer = setTimeout(function () { if (location.href === hrefAtStop) draw(); }, 700);
     }
     setInterval(function () {
       if (location.href !== lastHref) { lastHref = location.href; if (!moving) draw(); }
-    }, 250);
+    }, 100);
 
     return {
-      attach: function (c, l) { mapCanvas = c; layer = l; drawnKey = null; draw(); },
-      update: function () { if (moving) hide(); else draw(); },
+      attach: function (c, l) { mapCanvas = c; layer = l; drawnKey = null; gpu = undefined; draw(); },
+      update: function () { if (!moving) draw(); },
       invalidate: function () { drawnKey = null; if (!moving) onStill(); },
+      // Panning: slide the relief with the pointer so it stays put on the map.
+      onDrag: function (dx, dy) { if (layer) layer.style.transform = "translate(" + dx + "px," + dy + "px)"; },
+      onRelease: function (speed) { if (speed > 0.6) hide(); },
+      // Zooming or keyboard: the image can't follow, so hide it until redrawn.
       onMoveStart: function () { clearTimeout(stillTimer); token++; hide(); drawnKey = null; },
+      onDragStart: function () { clearTimeout(stillTimer); token++; drawnKey = null; },
       onStill: onStill
     };
   })();
 
   // ---- Detect panning and zooming ----
   (function () {
-    var down = null, endTimer = null;
+    var down = null, endTimer = null, dragging = false, hist = [];
     function onMap(e) {
       var t = e.target;
       if (!(t instanceof Element)) return false;
@@ -476,33 +555,53 @@
       }
       return false;
     }
-    function start() {
+    function start(kind) {
       clearTimeout(endTimer);
+      if (kind === "drag") { if (!dragging) { dragging = true; Height.onDragStart(); } }
+      else Height.onMoveStart();
       if (moving) return;
       moving = true;
-      Height.onMoveStart();
       apply();
     }
     function scheduleEnd(ms) {
       clearTimeout(endTimer);
       endTimer = setTimeout(function () {
         if (down) { scheduleEnd(ms); return; }
-        moving = false;
+        moving = false; dragging = false;
         apply();
         Height.onStill();
       }, ms);
     }
-    window.addEventListener("pointerdown", function (e) { if (onMap(e)) down = { x: e.clientX, y: e.clientY }; }, true);
-    window.addEventListener("pointermove", function (e) {
-      if (down && Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 4) start();
+    window.addEventListener("pointerdown", function (e) {
+      if (onMap(e)) { down = { x: e.clientX, y: e.clientY }; hist = []; }
     }, true);
-    window.addEventListener("pointerup", function () { down = null; if (moving) scheduleEnd(450); }, true);
-    window.addEventListener("pointercancel", function () { down = null; if (moving) scheduleEnd(450); }, true);
-    window.addEventListener("wheel", function (e) { if (onMap(e)) { start(); scheduleEnd(450); } }, { capture: true, passive: true });
+    window.addEventListener("pointermove", function (e) {
+      if (!down) return;
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!moving && Math.abs(dx) + Math.abs(dy) > 4) start("drag");
+      if (dragging) {
+        Height.onDrag(dx, dy);
+        hist.push([performance.now(), e.clientX, e.clientY]);
+        if (hist.length > 6) hist.shift();
+      }
+    }, true);
+    function release() {
+      if (!down) return;
+      down = null;
+      if (dragging && hist.length > 1) {
+        var a = hist[0], b = hist[hist.length - 1], dt = Math.max(1, b[0] - a[0]);
+        var recent = performance.now() - b[0] < 80;
+        Height.onRelease(recent ? Math.hypot(b[1] - a[1], b[2] - a[2]) / dt : 0);
+      }
+      if (moving) scheduleEnd(350);
+    }
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("wheel", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(400); } }, { capture: true, passive: true });
     window.addEventListener("keydown", function (e) {
       var t = e.target;
       if (t && (t.isContentEditable || /INPUT|TEXTAREA/.test(t.tagName))) return;
-      if (/^(Arrow\w+|\+|-|=)$/.test(e.key)) { start(); scheduleEnd(600); }
+      if (/^(Arrow\w+|\+|-|=)$/.test(e.key)) { start("key"); scheduleEnd(600); }
     }, true);
   })();
 
