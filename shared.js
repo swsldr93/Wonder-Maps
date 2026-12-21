@@ -42,6 +42,7 @@ var RS_DEFAULTS = {
   neutralColor: "#f3f1ec",
   flatten: 0,             // 0-100, wash out Google's own colours under the relief
   labelMode: "crisp",     // crisp | soft | hidden
+  labelContrast: 100,     // %, how much darker labels are drawn under relief styles
   seaColor: "#abcde3",
   seaStrength: 0,         // 0-100, colour the sea inside the relief layer (cheap)
   contours: "off",        // off | auto (appear as you zoom in) | on
@@ -149,7 +150,8 @@ function rsLoadCustom(cb) {
 
 // Styles: complete looks built on the relief renderer. Simple controls adjust them.
 var RS_STYLE_BASE = { heightStrength: 100, heightAuto: true, heightBlend: "multiply", flatten: 85,
-  terrainLight: "soft", sunAngle: 315, labelMode: "crisp", contours: "auto" };
+  terrainLight: "soft", sunAngle: 315, labelMode: "crisp", contours: "auto",
+  labelContrast: 170, sharpen: 70, grain: 100 };
 var RS_STYLES = [
   { id: "original", name: "Original", swatch: "linear-gradient(135deg,#c8ead1,#f6f6f4 55%,#9fd3ee)", values: null },
   { id: "swiss", name: "Swiss", note: "Imhof-style relief: soft light, blue-violet shadows",
@@ -182,13 +184,13 @@ var RS_STYLES = [
     swatch: "linear-gradient(135deg,#6a4b36,#c9c79a 40%,#d9b98a 70%,#f1e6cf)",
     values: { contourColor: "#8a5a3a", heightRamp: "vintage", terrainRelief: 60, terrainColour: 75, terrainHaze: 35, labelMode: "soft",
       shadowTint: "#8d6d55", highlightTint: "#fff4de", hazeColor: "#f2e9d4", neutralColor: "#f3e9d3",
-      seaColor: "#b3d0cc", seaStrength: 100, grain: 22, vignette: 14 } },
+      seaColor: "#b3d0cc", seaStrength: 100, vignette: 14 } },
   { id: "wallmap", name: "Wall Map", note: "Retro physical wall map: rich greens to tan uplands, faded print",
     swatch: "linear-gradient(135deg,#3f8a45,#93bb5a 30%,#e3c47e 60%,#a77b58 82%,#f1ece2)",
     values: { contourColor: "#6b5236", heightRamp: "wallmap", terrainRelief: 80, terrainColour: 95, terrainHaze: 8,
       terrainSoftness: 125, terrainDepth: 190,
       shadowTint: "#384a55", highlightTint: "#fff4d8", hazeColor: "#e6efe1", neutralColor: "#f0ede2",
-      seaColor: "#79aedb", seaStrength: 100, grain: 12 } },
+      seaColor: "#79aedb", seaStrength: 100 } },
   { id: "rainforest", name: "Rainforest", note: "Deep emerald lowlands, moss ranges, misty valleys",
     swatch: "linear-gradient(135deg,#123d2a,#1f6a43 30%,#4f9652 55%,#a8c47e 80%,#e4ecd2)",
     values: { contourColor: "#2f5a3c", heightRamp: "rainforest", terrainRelief: 80, terrainColour: 100, terrainHaze: 40,
@@ -230,7 +232,7 @@ var RS_STYLES = [
     values: { contourColor: "#5c5850", heightRamp: "inkwash", terrainRelief: 70, terrainColour: 40, terrainHaze: 60,
       terrainSoftness: 220, terrainDepth: 160, labelMode: "soft", flatten: 100,
       shadowTint: "#2e2d2b", highlightTint: "#fffdf6", hazeColor: "#f3efe6", neutralColor: "#f1ece1",
-      seaColor: "#e3ded3", seaStrength: 60, grain: 18 } },
+      seaColor: "#e3ded3", seaStrength: 60 } },
   { id: "topographic", name: "Topographic", note: "Printed topo sheet: pale land, brown contours always on",
     swatch: "repeating-radial-gradient(circle at 60% 40%,#f4f1e8 0 5px,#b07a4a 5px 6px)",
     values: { contourColor: "#a2683a", contours: "on", contourStrength: 100, heightRamp: "topo", terrainRelief: 30,

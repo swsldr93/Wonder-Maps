@@ -259,7 +259,9 @@
     // Wash out Google's colours with built-in filters (GPU-fast), not SVG.
     if (s.flatten > 0 && s.heightStrength > 0) {
       var fl = s.flatten / 100;
-      parts.push("saturate(" + Math.round(100 - 85 * fl) + "%) brightness(" + Math.round(100 + 9 * fl) + "%) contrast(" + Math.round(100 - 12 * fl) + "%)");
+      // Contrast goes UP, not down: labels get darker and the land under the relief whiter.
+      var lb = (s.labelContrast == null ? 100 : s.labelContrast) / 100;
+      parts.push("saturate(" + Math.round(100 - 85 * fl) + "%) brightness(" + Math.round(100 + 6 * fl) + "%) contrast(" + Math.round(100 + 35 * fl * lb) + "%)");
     }
     // SVG filters are slow on Google's large canvas: only when an Advanced effect needs them,
     // and never while the map is moving in "Light only" mode.
