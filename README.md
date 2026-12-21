@@ -64,7 +64,7 @@ Recolour works by building masks from Google's fixed palette: water is distinctl
 - Relief is limited by the elevation data. Most of the world is roughly 30 m resolution, so at street level the shading becomes smooth and soft. It looks best from region level down to individual valleys; when zoomed in closer, the shading eases off and contours take over.
 - Relief needs the flat map view: it switches off in 3D, tilted and satellite globe views (their addresses don't use the zoom format it reads). It appears about a second after the map stops.
 - Hiding works best on labels at size 1. Larger sizes leave soft smudges. In terrain view Google draws roads as blue-grey lines that are close in tone to the land, so many survive the Roads filter; it also softens fine ridges at size 3.
-- Effects marked **heavier** use more processing power and can make panning less smooth on slower machines.
+- The styles use only GPU-friendly steps, so panning stays at full frame rate. Effects marked **heavier** in Advanced (recolour, hide, tone, relief light, sharpen, posterize) use SVG filters on Google's map; they cost frame rate, and are switched off automatically while the map moves in *Light only* mode.
 - Works on google.com/maps and the .com.au, .co.nz and .co.uk versions. If you open Maps from a search results page, refresh once.
 
 ## Data

@@ -26,8 +26,9 @@ var RSTerrain = (function () {
   function metresPerPx(lat, z) { return 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z); }
 
   // Which tiles a view needs. view = {lat, lng, z}; W,H in CSS px; scale = grid px per CSS px.
-  function plan(view, W, H, scale) {
-    var tz = Math.max(0, Math.min(15, Math.round(view.z + Math.log2(scale))));
+  // tileScale: elevation detail per CSS px (1 is plenty: the data is ~30 m); scale: output px per CSS px.
+  function plan(view, W, H, scale, tileScale) {
+    var tz = Math.max(0, Math.min(15, Math.round(view.z + Math.log2(tileScale || scale))));
     var k = Math.pow(2, tz - view.z);
     var c = worldPx(view.lat, view.lng, view.z);
     var gw = Math.ceil(W * scale) + 2, gh = Math.ceil(H * scale) + 2; // 1 px border for slopes
@@ -137,11 +138,15 @@ var RSTerrain = (function () {
     var gain = o.relief > 0 ? 1.2 + 2 * o.relief : 0, slopeK = 0.6 * o.relief;
     var lo = o.lo, span = o.hi - o.lo, bands = o.bands >= 2 ? o.bands : 0;
     var inv2px = 1 / (2 * pxSize);
+    var sea = hexRgb(o.seaColor || "#ffffff"), seaA = o.seaStrength || 0;
 
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
         var gi = (y + 1) * gw + (x + 1), e = g[gi], oi = (y * w + x) * 4;
-        if (!(e > 0)) continue; // sea and missing data stay clear
+        if (!(e > 0)) {
+          if (seaA > 0 && e > -12000) { out[oi] = sea[0] * 255; out[oi + 1] = sea[1] * 255; out[oi + 2] = sea[2] * 255; out[oi + 3] = seaA * 255; }
+          continue;
+        }
         var dzdx = (g[gi + 1] - g[gi - 1]) * inv2px, dzdy = (g[gi + gw] - g[gi - gw]) * inv2px;
         if (dzdx !== dzdx) dzdx = 0; if (dzdy !== dzdy) dzdy = 0;
         var nx = -dzdx * ex, ny = -dzdy * ex, nl = 1 / Math.sqrt(nx * nx + ny * ny + 1);
@@ -175,8 +180,9 @@ var RSTerrain = (function () {
         var hm = hz * 0.55;
         r += (hazeC[0] - r) * hm; gg += (hazeC[1] - gg) * hm; b += (hazeC[2] - b) * hm;
 
-        out[oi] = r * 255; out[oi + 1] = gg * 255; out[oi + 2] = b * 255;
-        out[oi + 3] = e >= 20 ? 255 : e * 12.75; // fade out at the coast
+        var ca = e >= 20 ? 1 : e / 20; // blend into the sea at the coast
+        if (seaA > 0 && ca < 1) { r = sea[0] + (r - sea[0]) * ca; gg = sea[1] + (gg - sea[1]) * ca; b = sea[2] + (b - sea[2]) * ca; ca = seaA + (1 - seaA) * ca; }
+        out[oi] = r * 255; out[oi + 1] = gg * 255; out[oi + 2] = b * 255; out[oi + 3] = ca * 255;
       }
     }
     return out;

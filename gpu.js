@@ -12,7 +12,7 @@ var RSGpu = (function () {
     "uniform vec4 uL[4];uniform int uNL;",
     "uniform float uFlat,uGain,uSlopeK,uEx,uLo,uSpan,uBands,uHaze,uColour,uWarm;",
     "uniform vec3 uNeutral,uShadow,uHigh,uHazeC,uWarmC;",
-    "uniform float uCI,uCIndex,uCStr;uniform vec3 uCCol;",
+    "uniform float uCI,uCIndex,uCStr;uniform vec3 uCCol;uniform vec3 uSea;uniform float uSeaA;",
     "out vec4 o;",
     "float dec(ivec2 i){ivec2 s=textureSize(uDem,0);i=clamp(i,ivec2(0),s-1);",
     " vec3 c=texelFetch(uDem,i,0).rgb*255.;return c.r*256.+c.g+c.b/256.-32768.;}",
@@ -26,7 +26,7 @@ var RSGpu = (function () {
     " vec2 t=uOrigin+px*uStep;",
     " float e=elevS(t);",
     " float v=e/uCI;float fw=fwidth(v);", // derivatives before any branch
-    " if(e<=0.){o=vec4(0.);return;}",
+    " if(e<=0.){float sa=e>-12000.?uSeaA:0.;o=vec4(uSea*sa,sa);return;}",
     " float d=max(uStep,1.);float dm=d/uStep*uPx;",
     " float dzdx=(elevS(t+vec2(d,0.))-elevS(t-vec2(d,0.)))/(2.*dm);",
     " float dzdy=(elevS(t+vec2(0.,d))-elevS(t-vec2(0.,d)))/(2.*dm);",
@@ -44,7 +44,9 @@ var RSGpu = (function () {
     "  bool idx=mod(floor(v+.5),uCIndex)<.5;float lw=idx?1.4:.8;",
     "  float line=1.-smoothstep(lw*.5,lw*.5+1.,dist);",
     "  c=mix(c,uCCol,line*uCStr*(idx?1.:.6));}",
-    " float a=clamp(e/20.,0.,1.);o=vec4(c*a,a);}"
+    " float a=clamp(e/20.,0.,1.);",
+    " if(uSeaA>0.&&a<1.){c=mix(uSea,c,a);a=mix(uSeaA,1.,a);}",
+    " o=vec4(c*a,a);}"
   ].join("\n");
 
   function hexRgb(h) { var n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
@@ -71,7 +73,7 @@ var RSGpu = (function () {
     var U = {};
     ["uDem", "uRamp", "uOrigin", "uStep", "uOut", "uPx", "uSmooth", "uL", "uNL", "uFlat", "uGain", "uSlopeK", "uEx", "uLo",
      "uSpan", "uBands", "uHaze", "uColour", "uWarm", "uNeutral", "uShadow", "uHigh", "uHazeC", "uWarmC", "uCI", "uCIndex",
-     "uCStr", "uCCol"].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+     "uCStr", "uCCol", "uSea", "uSeaA"].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
     var dem = gl.createTexture(), ramp = gl.createTexture();
     function texParams(filter) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
@@ -140,6 +142,7 @@ var RSGpu = (function () {
       gl.uniform3fv(U.uWarmC, hexRgb(L.highlight || o.highlight));
       gl.uniform1f(U.uCI, o.contourInterval || 1e9); gl.uniform1f(U.uCIndex, o.contourIndex || 5);
       gl.uniform1f(U.uCStr, o.contourStrength || 0); gl.uniform3fv(U.uCCol, hexRgb(o.contourColor || "#8a6f52"));
+      gl.uniform3fv(U.uSea, hexRgb(o.seaColor || "#ffffff")); gl.uniform1f(U.uSeaA, o.seaStrength || 0);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return true;

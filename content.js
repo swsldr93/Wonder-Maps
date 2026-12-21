@@ -17,8 +17,9 @@
     ".rs-target{filter:var(--rs-filter,none)!important;}" +
     ".rs-layer{position:absolute;pointer-events:none!important;z-index:0;}" +
     ".rs-tint{background:var(--rs-tint-color);mix-blend-mode:var(--rs-tint-blend);opacity:var(--rs-tint-op);}" +
-    ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .25s;image-rendering:auto;}" +
+    ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;image-rendering:auto;}" +
     ".rs-height.rs-show{opacity:var(--rs-h-op);}" +
+    ".rs-grain{mix-blend-mode:overlay;opacity:var(--rs-grain);background-size:256px 256px;}" +
     ".rs-vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,var(--rs-vig)) 100%);}";
   (document.head || document.documentElement).appendChild(style);
 
@@ -96,16 +97,6 @@
       cur = "hr";
     }
 
-    // Wash out Google's own colours so the relief layer reads cleanly on top.
-    if (s.flatten > 0 && s.heightStrength > 0) {
-      var fl = s.flatten / 100;
-      add(el("feColorMatrix", { in: cur, type: "saturate", values: f4(1 - 0.9 * fl), result: "flatS" }));
-      var lift = { type: "linear", slope: f4(1 - 0.12 * fl), intercept: f4(0.12 * fl) };
-      add(el("feComponentTransfer", { in: "flatS", result: "flat" },
-        [el("feFuncR", lift), el("feFuncG", lift), el("feFuncB", lift)]));
-      cur = "flat";
-    }
-
     if (s.sharpen > 0 && !lite) {
       var k = (s.sharpen / 100) * 1.2;
       add(el("feConvolveMatrix", { in: cur, order: "3", preserveAlpha: "true", result: "sharp",
@@ -137,7 +128,7 @@
     if (s.greenStrength > 0) targets.push("green");
     if (s.landStrength > 0) targets.push("land");
     if (targets.length) {
-      var base = cur, maskSrc = s.flatten > 0 && s.heightStrength > 0 ? "SourceGraphic" : cur;
+      var base = cur, maskSrc = cur;
       var Z = "0 0 0 0 0 ";
       var maskRows = {
         water: Z + Z + Z + "-4 0 4 0 -0.4",
@@ -231,7 +222,7 @@
       cur = "toned";
     }
 
-    if (s.grain > 0 && !lite) {
+    if (false) { // grain is now a static texture layer (see .rs-grain)
       var amt = (s.grain / 100) * 0.35;
       add(el("feTurbulence", { type: "fractalNoise", baseFrequency: "0.9", numOctaves: "2", seed: "7", stitchTiles: "stitch", result: "noise0" }));
       add(el("feColorMatrix", { in: "noise0", type: "matrix", values: GREY_MATRIX, result: "noise" }));
@@ -254,7 +245,14 @@
     // drop the expensive ones (hiding, sharpening, relief light, grain).
     var lite = moving && s.moveMode === "light";
     var parts = [];
-    if (buildPre(s, lite)) parts.push("url(#rs-pre)");
+    // Wash out Google's colours with built-in filters (GPU-fast), not SVG.
+    if (s.flatten > 0 && s.heightStrength > 0) {
+      var fl = s.flatten / 100;
+      parts.push("saturate(" + Math.round(100 - 85 * fl) + "%) brightness(" + Math.round(100 + 9 * fl) + "%) contrast(" + Math.round(100 - 12 * fl) + "%)");
+    }
+    // SVG filters are slow on Google's large canvas: only when an Advanced effect needs them,
+    // and never while the map is moving in "Light only" mode.
+    if (!lite && buildPre(s, false)) parts.push("url(#rs-pre)");
     if (s.grayscale) parts.push("grayscale(" + s.grayscale + "%)");
     if (s.sepia) parts.push("sepia(" + s.sepia + "%)");
     if (s.invert) parts.push("invert(" + s.invert + "%)");
@@ -263,7 +261,7 @@
     if (s.contrast !== 100) parts.push("contrast(" + s.contrast + "%)");
     if (s.brightness !== 100) parts.push("brightness(" + s.brightness + "%)");
     if (s.labelMode === "soft") parts.push("contrast(72%) brightness(107%)");
-    if (buildPost(s, lite)) parts.push("url(#rs-post)");
+    if (!lite && buildPost(s, false)) parts.push("url(#rs-post)");
     return parts.length ? parts.join(" ") : "none";
   }
 
@@ -276,6 +274,7 @@
     root.setProperty("--rs-tint-blend", s.tintBlend);
     root.setProperty("--rs-tint-op", on ? String(s.tintStrength / 100) : "0");
     root.setProperty("--rs-vig", on ? String(s.vignette / 100) : "0");
+    root.setProperty("--rs-grain", on ? String(s.grain / 100 * 0.5) : "0");
     root.setProperty("--rs-h-blend", s.heightBlend);
     root.setProperty("--rs-h-op", String(s.heightStrength / 100));
     Height.update();
@@ -314,6 +313,20 @@
     });
   }
 
+  var grainUrl = null;
+  function grainTexture() {
+    if (grainUrl) return grainUrl;
+    var cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    var g = cv.getContext("2d"), img = g.createImageData(256, 256);
+    for (var i = 0; i < img.data.length; i += 4) {
+      var v = 128 + (Math.random() + Math.random() + Math.random() - 1.5) * 70;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    grainUrl = cv.toDataURL();
+    return grainUrl;
+  }
+
   function isMapCanvas(c) {
     if (c.classList.contains("rs-layer")) return false; // our own height layer
     var r = c.getBoundingClientRect();
@@ -334,10 +347,14 @@
         tint.className = "rs-layer rs-tint";
         var vig = document.createElement("div");
         vig.className = "rs-layer rs-vig";
+        var grain = document.createElement("div");
+        grain.className = "rs-layer rs-grain";
+        grain.style.backgroundImage = "url(" + grainTexture() + ")";
         c.insertAdjacentElement("afterend", vig);
+        c.insertAdjacentElement("afterend", grain);
         c.insertAdjacentElement("afterend", tint);
         c.insertAdjacentElement("afterend", hc);
-        c.__rsLayers = [hc, tint, vig];
+        c.__rsLayers = [hc, tint, grain, vig];
         Height.attach(c, hc);
         resizeObs.observe(c);
         if (c.parentElement) { c.parentElement.__rsCanvas = c; resizeObs.observe(c.parentElement); }
@@ -454,10 +471,11 @@
     function settingsKey(s) {
       return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
-        s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor].join("|");
+        s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
+        s.seaColor, s.seaStrength].join("|");
     }
 
-    var gpu = undefined, MARGIN = 160;
+    var gpu = undefined, MARGIN = 128;
     function margin() { return state.terrainRelief > 0 ? MARGIN : 0; }
 
     function draw() {
@@ -479,7 +497,7 @@
       var dpr = window.devicePixelRatio || 1;
       var area = (W + 2 * M) * (H + 2 * M);
       var scale = useGpu ? Math.min(dpr, Math.sqrt(6e6 / area)) : !shaded ? 0.5 : Math.min(1, Math.sqrt(1.6e6 / area));
-      var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale);
+      var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, 1);
       if (plan.tiles.length > 160) { hide(); status("View too large"); return; }
 
       Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function (tiles) {
@@ -499,7 +517,8 @@
           hazeColor: s.hazeColor, neutral: s.neutralColor, bands: s.heightBands,
           smoothTexels: Math.max(0.6, Math.min(4, RSTerrain.smoothRadius(plan.pxSize) * plan.step)),
           contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
-          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color
+          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
+          seaColor: s.seaColor, seaStrength: s.seaStrength / 100
         };
         var ok = false;
         if (useGpu) {
@@ -527,17 +546,32 @@
         layer.classList.add("rs-show");
         var t2 = performance.now();
         chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), gpu: !!ok && useGpu, n: plan.tiles.length } });
+        prefetch(v, W + 2 * M, H + 2 * M);
         var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
         var ctext = cs ? " · contours " + cs.interval + " m" : "";
         status(Math.round(lo) + "–" + Math.round(hi) + " m" + ctext + tip);
       });
     }
 
+    // Warm the cache for one zoom level in and out, so zooming redraws instantly.
+    function prefetch(v, W, H) {
+      var run = function () {
+        [-1, 1].forEach(function (dz) {
+          var pl = RSTerrain.plan({ lat: v.lat, lng: v.lng, z: v.z + dz }, W, H, 1, 1);
+          if (pl.tiles.length <= 80) pl.tiles.forEach(function (t) { getTile(t.z, t.wx, t.y); });
+        });
+      };
+      setTimeout(run, 250);
+    }
+
     // Google updates the address bar shortly after the map stops, so wait for it.
+    var hrefAtMove = null;
     function onStill() {
       clearTimeout(stillTimer);
+      // If Google already updated the address during the move, draw straight away.
+      if (hrefAtMove !== null && location.href !== hrefAtMove) { hrefAtMove = null; draw(); return; }
       var hrefAtStop = location.href;
-      stillTimer = setTimeout(function () { if (location.href === hrefAtStop) draw(); }, 700);
+      stillTimer = setTimeout(function () { hrefAtMove = null; if (location.href === hrefAtStop) draw(); }, 600);
     }
     setInterval(function () {
       if (location.href !== lastHref) { lastHref = location.href; if (!moving) draw(); }
@@ -546,14 +580,15 @@
     return {
       attach: function (c, l) { mapCanvas = c; layer = l; drawnKey = null; gpu = undefined; draw(); },
       update: function () { if (!moving) draw(); },
-      invalidate: function () { drawnKey = null; if (!moving) onStill(); },
+      // size changes are part of the draw key, so this only redraws if the map really changed size
+      invalidate: function () { if (!moving) draw(); },
       // Panning: Google moves the wrapper our layers live in, so the relief follows
       // the map by itself (momentum included). Nothing to do here.
       onDrag: function () {},
       onRelease: function () {},
       // Zooming or keyboard: the image can't follow, so hide it until redrawn.
-      onMoveStart: function () { clearTimeout(stillTimer); token++; hide(); drawnKey = null; },
-      onDragStart: function () { clearTimeout(stillTimer); token++; drawnKey = null; },
+      onMoveStart: function () { clearTimeout(stillTimer); token++; hide(); drawnKey = null; if (hrefAtMove === null) hrefAtMove = location.href; },
+      onDragStart: function () { clearTimeout(stillTimer); token++; drawnKey = null; if (hrefAtMove === null) hrefAtMove = location.href; },
       onStill: onStill
     };
   })();
