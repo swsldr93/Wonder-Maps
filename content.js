@@ -15,6 +15,11 @@
   style.id = "rs-style";
   style.textContent =
     ".rs-target{filter:var(--rs-filter,none)!important;}" +
+    // "On top" layering: while the relief is showing, Google's map gets the keyed filter
+    // (background colours see-through), so its roads, text, icons and water sit over the relief.
+    ":root.rs-keyed:has(.rs-height.rs-show) .rs-target{filter:var(--rs-filter-k,none)!important;}" +
+    ":root.rs-keyed .rs-height{transition:none;}" +
+    ":root.rs-keyed:has(.rs-height.rs-show) .rs-paper{background:var(--rs-paper)!important;}" +
     ".rs-layer{position:absolute;pointer-events:none!important;z-index:0;}" +
     ".rs-tint{background:var(--rs-tint-color);mix-blend-mode:var(--rs-tint-blend);opacity:var(--rs-tint-op);display:var(--rs-tint-d,none);}" +
     ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;}" +
@@ -40,6 +45,33 @@
   svg.appendChild(preFilter);
   svg.appendChild(postFilter);
   svg.appendChild(washFilter);
+  // Key filter: keep only what is clearly not background — dark text and icons, Google's white
+  // roads (whiter than any land colour), yellow/orange main roads and badges, and blue water.
+  // Masks are computed per colour channel, summed into alpha, and the original pixels kept there.
+  var keyMasks = el("feColorMatrix", { type: "matrix", result: "m3", values: "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" });
+  var keyWhite = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mw", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
+  var keyFilter = el("filter", { id: "rs-key", "color-interpolation-filters": "sRGB", x: "0", y: "0", width: "1", height: "1" }, [
+    keyMasks,
+    el("feColorMatrix", { in: "m3", type: "matrix", result: "ma", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
+    keyWhite,
+    el("feComposite", { in: "ma", in2: "mw", operator: "over", result: "mask" }),
+    el("feComposite", { in: "SourceGraphic", in2: "mask", operator: "in" })
+  ]);
+  svg.appendChild(keyFilter);
+  // Tuned on Google's exact colours (2026 style): land 246,245,245 / 245,240,229 / greens like
+  // 195,241,213; roads blue-grey (207,217,227), water 144,218,238; label halos 253,253,253.
+  function setKey(s) {
+    var gT = 6, gC = 50, gY = 6, gH = 25, L = [0.2126, 0.7152, 0.0722];
+    // R: text and dark icons (darker than any land)   G: roads and water (the only colours with
+    // blue above green)   B: orange/pink badges and labels (red far above blue)
+    keyMasks.setAttribute("values", [
+      -gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.8,
+      0, -gC, gC, 0, -gC * 0.008,
+      gY, 0, -gY, 0, -gY * 0.2,
+      0, 0, 0, 0, 1].map(f4).join(" "));
+    // alpha: white label halos and icon symbols (red and blue both near full: no land is that white)
+    keyWhite.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", [gH, 0, gH, 0, -gH * 1.945].map(f4).join(" ")].join(" "));
+  }
   (document.body || document.documentElement).appendChild(svg);
 
   function clear(f) { while (f.firstChild) f.removeChild(f.firstChild); }
@@ -253,6 +285,27 @@
   // ---- Apply settings ----
   var moving = false;
 
+  function keyed(s) { return s.layering === "top" && s.heightStrength > 0 && s.enabled && !comparing; }
+
+  // Filter for Google's map while the relief sits underneath it: no colour wash (the background
+  // goes see-through), just the key plus the user's own adjustments.
+  function keyedFilterString(s) {
+    if (!keyed(s) || !isMapView()) return "none";
+    var lite = moving && s.moveMode === "light";
+    var parts = ["url(#rs-key)"];
+    var lb = (s.labelContrast == null ? 100 : s.labelContrast) / 100;
+    if (lb !== 1) parts.push("contrast(" + Math.round(100 + 30 * (lb - 1)) + "%)");
+    if (!lite && buildPre(s, false)) parts.push("url(#rs-pre)");
+    if (s.grayscale) parts.push("grayscale(" + s.grayscale + "%)");
+    if (s.sepia) parts.push("sepia(" + s.sepia + "%)");
+    if (s.invert) parts.push("invert(" + s.invert + "%)");
+    if (s.hue) parts.push("hue-rotate(" + s.hue + "deg)");
+    if (s.saturate !== 100) parts.push("saturate(" + s.saturate + "%)");
+    if (s.labelMode === "soft") parts.push("opacity(80%)");
+    if (!lite && buildPost(s, false)) parts.push("url(#rs-post)");
+    return parts.join(" ");
+  }
+
   function filterString(s) {
     if (!s.enabled || comparing || !isMapView()) return "none";
     if (moving && s.moveMode === "off") return "none";
@@ -302,6 +355,9 @@
     var on = s.enabled && !comparing && isMapView() && !(moving && s.moveMode === "off");
     var root = document.documentElement.style;
     root.setProperty("--rs-filter", filterString(s));
+    var k = keyed(s) && !(moving && s.moveMode === "off");
+    document.documentElement.classList.toggle("rs-keyed", k);
+    if (k) { setKey(s); root.setProperty("--rs-filter-k", keyedFilterString(s)); root.setProperty("--rs-paper", s.neutralColor || "#efe9da"); }
     root.setProperty("--rs-tint-color", s.tintColor);
     root.setProperty("--rs-tint-blend", s.tintBlend);
     root.setProperty("--rs-tint-op", on ? String(s.tintStrength / 100) : "0");
@@ -311,8 +367,9 @@
     root.setProperty("--rs-tint-d", on && s.tintStrength > 0 ? "block" : "none");
     root.setProperty("--rs-grain-d", on && s.grain > 0 ? "block" : "none");
     root.setProperty("--rs-vig-d", on && s.vignette > 0 ? "block" : "none");
-    root.setProperty("--rs-h-blend", s.heightBlend);
-    root.setProperty("--rs-h-op", String(s.heightStrength / 100));
+    root.setProperty("--rs-h-blend", k ? "normal" : s.heightBlend);
+    root.setProperty("--rs-h-op", k ? "1" : String(s.heightStrength / 100));
+    placeHeightLayers(k);
     Height.update();
   }
 
@@ -360,6 +417,16 @@
     return grainUrl;
   }
 
+  // "On top": the relief goes just before Google's canvas (same z-index, so underneath it).
+  function placeHeightLayers(under) {
+    document.querySelectorAll("canvas.rs-target").forEach(function (c) {
+      var hc = c.__rsLayers && c.__rsLayers[0];
+      if (!hc) return;
+      if (under && c.previousElementSibling !== hc) c.insertAdjacentElement("beforebegin", hc);
+      if (!under && c.nextElementSibling !== hc) c.insertAdjacentElement("afterend", hc);
+    });
+  }
+
   function isMapCanvas(c) {
     if (c.classList.contains("rs-layer")) return false; // our own height layer
     var r = c.getBoundingClientRect();
@@ -372,8 +439,7 @@
       var c = canvases[i];
       if (!isMapCanvas(c)) continue;
       if (!c.classList.contains("rs-target")) c.classList.add("rs-target");
-      var next = c.nextElementSibling;
-      if (!next || !next.classList.contains("rs-height")) {
+      if (!c.__rsLayers || !c.__rsLayers[0].isConnected) {
         var hc = document.createElement("canvas");
         hc.className = "rs-layer rs-height";
         var tint = document.createElement("div");
@@ -391,7 +457,9 @@
         (box || c.parentElement).appendChild(tint);
         (box || c.parentElement).appendChild(grain);
         (box || c.parentElement).appendChild(vig);
+        (box || c.parentElement).classList.add("rs-paper"); // backdrop for any gap in the relief
         c.__rsLayers = [hc, tint, grain, vig];
+        if (keyed(state)) c.insertAdjacentElement("beforebegin", hc);
         Height.attach(c, hc);
         resizeObs.observe(c);
         if (c.parentElement) { c.parentElement.__rsCanvas = c; resizeObs.observe(c.parentElement); }
@@ -443,12 +511,18 @@
     }
 
     // Each cached tile: { bmp: ImageBitmap (raw Terrarium RGB), small: 64x64 decoded sample, f: full floats (CPU only) }
-    function getTile(z, x, y) {
+    // prio: 2 = on screen now, 1 = just ahead of a drag, 0 = background prefetch
+    function getTile(z, x, y, prio) {
       var key = z + "/" + x + "/" + y;
+      prio = prio == null ? 2 : prio;
       if (cache.has(key)) return Promise.resolve(cache.get(key));
-      if (inflight.has(key)) return inflight.get(key);
+      if (inflight.has(key)) {
+        var ip = inflight.get(key);
+        if (prio > ip.__prio) { ip.__prio = prio; chrome.runtime.sendMessage({ type: "rs-tile", z: z, x: x, y: y, prio: prio }, function () { void chrome.runtime.lastError; }); }
+        return ip;
+      }
       var p = new Promise(function (resolve) {
-        chrome.runtime.sendMessage({ type: "rs-tile", z: z, x: x, y: y }, function (r) {
+        chrome.runtime.sendMessage({ type: "rs-tile", z: z, x: x, y: y, prio: prio }, function (r) {
           if (chrome.runtime.lastError || !r || !r.ok) { resolve(null); return; }
           createImageBitmap(b64ToBlob(r.data), { premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(function (bmp) {
             var oc = new OffscreenCanvas(64, 64), g = oc.getContext("2d");
@@ -463,6 +537,7 @@
           }).catch(function () { resolve(null); });
         });
       });
+      p.__prio = prio;
       inflight.set(key, p);
       p.then(function () { inflight.delete(key); });
       return p;
@@ -514,7 +589,7 @@
       return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
-        s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality].join("|");
+        s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality, s.layering, s.keepWater].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;
@@ -587,7 +662,7 @@
           layer.classList.add("rs-show"); return;
         }
       }
-      var my = ++token, t0 = performance.now();
+      var my = ++token, t0 = performance.now(), firstShown = 0;
       var shaded = s.terrainRelief > 0, M = margin();
       if (gpu === undefined) gpu = RSGpu.create(layer); // null if WebGL2 is unavailable
       var useGpu = !!gpu;
@@ -630,7 +705,7 @@
         plan.tiles.forEach(function (t) {
           var k = t.z + "/" + t.wx + "/" + t.y, e = cache.get(k);
           if (e) { entries[t.x + "," + t.y] = e; list.push({ x: t.x, y: t.y, key: k, bmp: e.bmp }); covered++; return; }
-          for (var dz = 1; dz <= 2 && t.z - dz >= 0; dz++) {
+          for (var dz = 1; dz <= 3 && t.z - dz >= 0; dz++) {
             var pk = (t.z - dz) + "/" + (t.wx >> dz) + "/" + (t.y >> dz), pe = cache.get(pk);
             if (pe) {
               list.push({ x: t.x, y: t.y, key: pk, bmp: pe.bmp, dz: dz, sx: t.wx & ((1 << dz) - 1), sy: t.y & ((1 << dz) - 1) });
@@ -667,7 +742,8 @@
           contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
           contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
           seaColor: s.seaColor, seaStrength: s.seaStrength / 100,
-          waterFlat: (s.keepWater || 0) > 0 && s.heightBlend === "multiply" ? 0.95 : 0
+          // in "On top" mode Google's own water already sits on top
+          waterFlat: (s.keepWater || 0) > 0 && s.heightBlend === "multiply" && s.layering !== "top" ? 0.95 : 0
         };
         var ok = useGpu && gpu.render(plan, c.list, opts);
         if (!ok && useGpu) { hide(); status("View too large to draw"); return false; }
@@ -691,8 +767,9 @@
         applyOwn();
         if (base && !zooming) layer.classList.add("rs-show");
         var t2 = performance.now();
+        if (!firstShown) firstShown = Math.round(t2 - t0);
         if (final) {
-          chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), gpu: !!ok && useGpu, n: plan.tiles.length, fetched: missing.length } });
+          chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), first: firstShown, gpu: !!ok && useGpu, n: plan.tiles.length, fetched: missing.length, at: Date.now() } });
           prefetch(v, W + 2 * M, H + 2 * M);
           var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
           status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") +
@@ -702,8 +779,42 @@
       }
 
       if (!missing.length) { paint(true); return; }
-      paint(false); // provisional: whatever's loaded, coarser levels filling gaps
-      Promise.all(missing.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function () { paint(true); });
+      // A new area: first fetch the few coarse tiles (2 levels out) that cover it. They arrive in
+      // one round trip and give a soft relief at once; the sharp tiles follow.
+      if (!paint(false)) {
+        var coarse = coarseFor(missing);
+        if (coarse.length) Promise.all(coarse.map(function (k) { return getTile(k[0], k[1], k[2], 2); })).then(function () { paint(false); });
+      }
+      Promise.all(missing.map(function (t) { return getTile(t.z, t.wx, t.y, 2); })).then(function () { paint(true); });
+    }
+
+    function coarseFor(tiles) {
+      var seen = {}, out = [];
+      tiles.forEach(function (t) {
+        var dz = Math.min(2, t.z), k = (t.z - dz) + "/" + (t.wx >> dz) + "/" + (t.y >> dz);
+        if (!seen[k] && !cache.has(k)) { seen[k] = 1; out.push([t.z - dz, t.wx >> dz, t.y >> dz]); }
+      });
+      return out;
+    }
+
+    // While dragging: fetch the area the map is heading into, about half a second ahead.
+    var ahead = { t: 0, wx: 0, wy: 0 };
+    function lookAhead(v) {
+      var now = performance.now();
+      if (now - ahead.t < 120) return;
+      var bx = mapBox(mapCanvas), W = bx.w, H = bx.h; // layout read: only every 120 ms
+      var dt = Math.max(16, now - ahead.t), vx = (v.wx - ahead.wx) / dt, vy = (v.wy - ahead.wy) / dt;
+      var fresh = now - ahead.t > 400;
+      ahead = { t: now, wx: v.wx, wy: v.wy };
+      if (fresh) return;
+      var lx = Math.max(-W, Math.min(W, vx * 500)), ly = Math.max(-H, Math.min(H, vy * 500));
+      if (Math.abs(lx) + Math.abs(ly) < 40) return;
+      var c = fromWorld(v.wx + lx, v.wy + ly, v.z);
+      var pl = RSTerrain.plan({ lat: c.lat, lng: c.lng, z: v.z }, W, H, 1, 1);
+      if (pl.tiles.length > 120) return;
+      var miss = pl.tiles.filter(function (t) { return !cache.has(t.z + "/" + t.wx + "/" + t.y); });
+      coarseFor(miss).forEach(function (k) { getTile(k[0], k[1], k[2], 2); });
+      miss.forEach(function (t) { getTile(t.z, t.wx, t.y, 1); });
     }
 
     // Warm the cache: a wider ring at this zoom, plus one zoom level in and out.
@@ -711,7 +822,7 @@
       setTimeout(function () {
         [[0, 1.8], [-1, 1], [1, 1]].forEach(function (d) {
           var pl = RSTerrain.plan({ lat: v.lat, lng: v.lng, z: v.z + d[0] }, W * d[1], H * d[1], 1, 1);
-          if (pl.tiles.length <= 120) pl.tiles.forEach(function (t) { getTile(t.z, t.wx, t.y); });
+          if (pl.tiles.length <= 120) pl.tiles.forEach(function (t) { getTile(t.z, t.wx, t.y, 0); });
         });
       }, 250);
     }
@@ -726,13 +837,15 @@
           lastHref2 = href;
           // address updated: the map has settled. Re-anchor; redraw only if it really differs.
           var before = currentView();
+          var wasPredicted = base && base.predicted;
           rebase();
+          learnZoom(); if (wasPredicted) chrome.storage.local.set({ rs_pred: before && currentView() ? Math.round(Math.hypot(before.wx - currentView().wx, before.wy - currentView().wy) * 10) / 10 : -1 });
           var now = currentView();
           if (zooming || !before || !now || before.z !== now.z || Math.abs(before.wx - now.wx) > 1.5 || Math.abs(before.wy - now.wy) > 1.5) {
             zooming = false; if (!zs) drawn = null; else drawn.key = null; token++;
           }
           if (!moving) draw();
-        } else if (wrapMoved && !dragging && !zooming && Math.abs(w[0]) < 0.5 && Math.abs(w[1]) < 0.5 && (lastWrap[0] || lastWrap[1])) {
+        } else if (wrapMoved && !dragging && !zooming && performance.now() - lastZoomAt > 900 && Math.abs(w[0]) < 0.5 && Math.abs(w[1]) < 0.5 && (lastWrap[0] || lastWrap[1])) {
           // wrapper snapped back to zero without a drag: Google zoomed or jumped. Wait for the address.
           zooming = true; hide(); base = null;
         }
@@ -740,6 +853,7 @@
         // panning: redraw ahead of the edge
         if (!zooming && base && drawn && layer) {
           var v = currentView(), M = layer.__margin || 0;
+          if (v && dragging) lookAhead(v);
           if (v && v.z === drawn.z && (Math.abs(v.wx - drawn.wx) > M * 0.6 || Math.abs(v.wy - drawn.wy) > M * 0.6)) draw();
         }
       }
@@ -757,7 +871,7 @@
     var zs = null; // { dz, s, start, origin:[x,y], wrap0:[x,y], d:[x,y] }
     function zoomStretchStep() {
       if (!zs || !layer) return;
-      var k = Math.min(1, (performance.now() - zs.start) / 260), e = 1 - Math.pow(1 - k, 3);
+      var k = Math.min(1, (performance.now() - zs.start) / (zs.dur || 260)), e = 1 - Math.pow(1 - k, 3);
       var sc = zs.s0 + (Math.pow(2, zs.dz) - zs.s0) * e;
       var w = wrapXY(), tx = sc * zs.d[0] - (w[0] - zs.wrap0[0]), ty = sc * zs.d[1] - (w[1] - zs.wrap0[1]);
       layer.style.transformOrigin = zs.origin[0] + "px " + zs.origin[1] + "px";
@@ -765,6 +879,84 @@
       zs.cur = sc;
       if (k < 1 || zooming) requestAnimationFrame(zoomStretchStep);
     }
+    // Where Google will be after whole-level zooms (wheel notches, +/- buttons and keys):
+    // the point under the pointer stays put and the scale doubles or halves. Drawing there
+    // straight away saves waiting ~0.4 s for Google to update the address bar.
+    var pred = null, predTimer = null, lastZoomAt = 0;
+    function predictStep(dir, cx, cy) {
+      if (!pred) {
+        var v = base && currentView();
+        if (!v) return;
+        pred = { w: [v.wx, v.wy], z: v.z };
+      }
+      var bx = mapBox(mapCanvas), r = mapCanvas.parentElement.getBoundingClientRect();
+      // pointer relative to the centre of the visible map
+      var ox = cx - (r.left + bx.dx + bx.w / 2), oy = cy - (r.top + bx.dy + bx.h / 2), f = Math.pow(2, dir);
+      pred.w = [(pred.w[0] + ox) * f - ox, (pred.w[1] + oy) * f - oy];
+      pred.z += dir;
+      clearTimeout(predTimer);
+      predTimer = setTimeout(drawPredicted, 300);
+    }
+    // ---- Trackpad zoom ----
+    // Google's zoom per trackpad scroll unit isn't documented and differs between its drawing
+    // modes. Learn it on this machine: after each gesture, compare the scroll total with the
+    // zoom change in the address. Once Google is seen zooming smoothly (fractional levels) at a
+    // steady rate, the relief is stretched live during pinches; until then it hides as before.
+    var tp = null, cal = { plain: [], ctrl: [] };
+    try { chrome.storage.local.get("rs_zoomcal", function (r) { if (r && r.rs_zoomcal) cal = r.rs_zoomcal; }); } catch (e) {}
+    function calRate(kind) {
+      var a = cal[kind] || [];
+      if (a.length < 2) return 0;
+      var recent = a.slice(-4);
+      if (!recent.some(function (x) { return Math.abs(x.dz - Math.round(x.dz)) > 0.05; })) return 0; // whole levels only
+      var ks = recent.map(function (x) { return x.k; }).sort(function (p, q) { return p - q; });
+      var mid = ks[ks.length >> 1];
+      if (!(mid > 0) || ks[0] < mid * 0.6 || ks[ks.length - 1] > mid * 1.6) return 0; // not steady yet
+      return mid;
+    }
+    function learnZoom() {
+      clearTimeout(predTimer); pred = null;
+      if (!tp || !base) return;
+      var g = tp; tp = null;
+      var dz = base.view.z - g.z0;
+      if (Math.abs(g.sum) < 15 || Math.abs(dz) < 0.02 || Math.abs(dz) > 4) return;
+      var kind = g.ctrl ? "ctrl" : "plain";
+      cal[kind] = (cal[kind] || []).concat([{ k: dz / -g.sum, dz: Math.round(dz * 1000) / 1000 }]).slice(-8);
+      chrome.storage.local.set({ rs_zoomcal: cal });
+    }
+    function onTrackpad(dy, ctrl, cx, cy) {
+      var now = performance.now();
+      if (!tp || now - tp.t > 600) {
+        var z0 = base ? base.view.z : drawn ? drawn.z : null;
+        tp = z0 == null ? null : { sum: 0, ctrl: ctrl, z0: z0, t: now };
+        if (!tp) return false;
+      }
+      tp.sum += dy; tp.t = now;
+      var k = calRate(ctrl ? "ctrl" : "plain");
+      if (!k || !layer || !drawn || (!layer.classList.contains("rs-show") && !zs)) return false;
+      var dz = -dy * k;
+      var o = ownTotal(), d = [o[0] - drawn.own[0], o[1] - drawn.own[1]];
+      if (!zs) {
+        var r = layer.getBoundingClientRect();
+        zs = { dz: 0, s0: 1, d: d, wrap0: wrapXY(), origin: [cx - (r.left - d[0]), cy - (r.top - d[1])] };
+      } else zs.s0 = zs.cur || Math.pow(2, zs.dz);
+      zs.dz = Math.max(-4, Math.min(4, zs.dz + dz)); zs.start = now; zs.dur = 70;
+      zooming = true; token++; base = null; own = [0, 0]; ownLive = [0, 0]; lastZoomAt = now;
+      requestAnimationFrame(zoomStretchStep);
+      return true;
+    }
+
+    function drawPredicted() {
+      if (!pred || !layer) return;
+      var g = fromWorld(pred.w[0], pred.w[1], pred.z);
+      base = { view: { lat: g.lat, lng: g.lng, z: pred.z }, world: [pred.w[0], pred.w[1]], wrap: wrapXY(), predicted: true };
+      pred = null; own = [0, 0]; ownLive = [0, 0];
+      zooming = false; lastZoomAt = performance.now();
+      if (drawn) drawn.key = null;
+      token++;
+      draw(); // replaces the stretched image once the sharp one is ready
+    }
+
     function endZoomStretch() {
       if (!zs) return;
       zs = null;
@@ -773,6 +965,7 @@
     }
 
     return {
+      onTrackpad: onTrackpad,
       onWheelNotch: function (dir, cx, cy) {
         // only if there's a relief on screen to stretch
         if (!layer || !drawn || !layer.classList.contains("rs-show") && !zs) return false;
@@ -781,8 +974,9 @@
           var r = layer.getBoundingClientRect(), cur = 1;
           zs = { dz: 0, s0: 1, d: d, wrap0: wrapXY(), origin: [cx - (r.left - d[0]), cy - (r.top - d[1])] };
         } else { zs.s0 = zs.cur || Math.pow(2, zs.dz); }
-        zs.dz += dir; zs.start = performance.now();
-        zooming = true; token++; base = null; own = [0, 0]; ownLive = [0, 0];
+        zs.dz += dir; zs.start = performance.now(); zs.dur = 260;
+        predictStep(dir, cx, cy);
+        zooming = true; token++; base = null; own = [0, 0]; ownLive = [0, 0]; lastZoomAt = performance.now();
         requestAnimationFrame(zoomStretchStep);
         return true;
       },
@@ -882,13 +1076,37 @@
         scheduleEnd(350);
         return;
       }
+      if (!notch && Height.onTrackpad(e.deltaY, e.ctrlKey, e.clientX, e.clientY)) {
+        clearTimeout(endTimer);
+        if (!moving) { moving = true; apply(); }
+        scheduleEnd(350);
+        return;
+      }
       start("zoom"); scheduleEnd(350);
     }, { capture: true, passive: true });
+    function centreZoom(dir) {
+      var c = document.querySelector("canvas.rs-target");
+      if (!c) return false;
+      var box = c.parentElement; while (box && (box.clientWidth === 0 || box.clientHeight === 0)) box = box.parentElement;
+      var r = (box || c).getBoundingClientRect();
+      if (!Height.onWheelNotch(dir, r.left + r.width / 2, r.top + r.height / 2)) return false;
+      clearTimeout(endTimer);
+      if (!moving) { moving = true; apply(); }
+      scheduleEnd(600);
+      return true;
+    }
+    window.addEventListener("click", function (e) {
+      var b = e.target instanceof Element && e.target.closest("button");
+      if (!b) return;
+      var lab = (b.getAttribute("aria-label") || "") + " " + (b.id || "");
+      if (/zoom[ -]?in|widget-zoom-in/i.test(lab)) centreZoom(1);
+      else if (/zoom[ -]?out|widget-zoom-out/i.test(lab)) centreZoom(-1);
+    }, true);
     window.addEventListener("dblclick", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(350); } }, true);
     window.addEventListener("keydown", function (e) {
       var t = e.target;
       if (t && (t.isContentEditable || /INPUT|TEXTAREA/.test(t.tagName))) return;
-      if (/^(\+|-|=)$/.test(e.key)) { start("zoom"); scheduleEnd(600); }
+      if (/^(\+|-|=)$/.test(e.key)) { if (!centreZoom(e.key === "-" ? -1 : 1)) { start("zoom"); scheduleEnd(600); } }
       else if (/^Arrow\w+$/.test(e.key)) { start(Height.getMode() === "pointer" ? "zoom" : "drag"); scheduleEnd(500); }
     }, true);
   })();

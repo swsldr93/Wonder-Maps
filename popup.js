@@ -232,6 +232,7 @@
   }
   segWire("terrainLight", "light", "terrainLight");
   segWire("labelMode", "lm", "labelMode");
+  segWire("layering", "ly", "layering");
   segWire("contours", "ct", "contours");
   segWire("renderQuality", "q", "renderQuality");
 

@@ -39,6 +39,7 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 
 | Section | Controls |
 |---|---|
+| **Roads & labels** | *On top* (default): the relief sits underneath Google's map, and only Google's roads, text, icons and water are kept on top, in their own colours. *Blended*: the relief is multiplied over the whole map, as in earlier versions. |
 | **My presets** | Save the current look under a name. Click to apply; click × twice to delete. |
 | **Filters** (Advanced) | Original, Deep Relief, Topo Paper, Outback, Eucalypt, Bathymetry, Golden Hour, Teal & Orange, Hypsometric, Alpine, Night Ops, Blueprint, Ink Print, Mono Atlas |
 | **Light** | Brightness, contrast, whites, midtones, blacks |
@@ -65,11 +66,24 @@ Google Maps draws the map into a single `<canvas>`. The extension finds the larg
 
 The relief and terrain colours use real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The renderer runs on the graphics card (`gpu.js`, WebGL2), with a JavaScript fallback (`terrain.js`). It smooths the elevation, shades it with several soft light directions, tints shadows and highlights, adds haze to low ground and colours by height. It also draws contour lines: in Auto they appear from about zoom 12 and get closer together as you zoom in (100 m down to 10 m, wider in steep country so no more than about 25 levels show), with every fifth line drawn thicker. The result is multiplied over a washed-out Google map, so roads and labels stay on top. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, but while you drag, the extension tracks how far Google has moved the map and redraws ahead of the edge (at draft resolution, sharpened when the map stops), so the relief never shows blank edges. Elevation tiles are kept in the extension's own storage between sessions (up to ~2,500 tiles), downloaded from three addresses in parallel, nearest-first, and drawn straight away with coarser zoom levels filling any gaps. They stay on the GPU between redraws, and the renderer decodes elevation once per pixel and then shades it (two passes). A mouse-wheel zoom stretches the current relief around the pointer at once (each notch is one zoom level), then swaps in the sharp version when Google settles; trackpad and button zooms hide it briefly instead. **Relief quality: Sharp / Fast** (under While moving) trades resolution for smoother panning.
 
+Speed:
+
+- **Downloads are queued by priority.** Tiles on screen first, then tiles just ahead of a drag, then background prefetch. Prefetch never takes the last few download slots, so it can't delay what you're looking at.
+- **New areas load coarse first.** A few low-detail tiles cover a whole new area in one round trip, so a soft relief appears straight away and the sharp tiles follow.
+- **Look-ahead while dragging.** The extension watches which way and how fast you drag and fetches the area about half a second ahead.
+- **Zooms are predicted.** A mouse-wheel notch, the +/− buttons and the +/− keys each zoom exactly one level, about the pointer or the centre. The extension works out the new view itself and draws it sharp without waiting for Google to update the address bar (about 0.4 s or more).
+- **Trackpad zoom is learned.** After each pinch or two-finger scroll, the extension compares the scroll amount with the zoom change in the address. Once it sees Google zooming smoothly at a steady rate on your machine, it stretches the relief live during pinches.
+
+**Roads and labels on top.** The relief layer goes underneath Google's map canvas, and a colour key turns Google's plain background colours see-through. What stays is anything no land colour matches: dark text and icons, roads (Google draws them blue-grey, the only light colour with more blue than green), water, orange and pink badges, and the white halos around labels. The key is tuned on Google's exact 2026 colours.
+
 **Lakes and rivers** stay blue in every style. The colour wash greys out Google's greens and tans but leaves its blues alone, and the renderer spots lakes and reservoirs (they are stored dead flat in the elevation data across at least ~100 m, which real ground never is) and leaves them unpainted. The slider is under Advanced → Terrain layer; set it to 0 for the old look.
 
 Recolour works by building masks from Google's fixed palette: water is distinctly blue, parks are distinctly green, land and roads are near-white.
 
 ## Limits
+
+- *On top* depends on Google's colours. If Google changes its map palette, roads or labels could drop out; switch to *Blended* until it's retuned. Keep Google's own Terrain layer off: its shading would show as grey smudges. The strength slider and *Keep lakes & rivers blue* only apply to *Blended* (on top, water is always Google's blue). Moonlit uses *Blended* by design.
+- If any part of the view has no relief yet, that gap shows as the style's paper colour, with roads and labels on it.
 
 - Everything is applied to the whole map image, so labels and roads are affected too. Google merges shading, roads and labels into one image, so the shading can't be adjusted on its own.
 - Satellite view is graded too (photos and Street View are not).

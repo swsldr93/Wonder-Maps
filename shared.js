@@ -43,6 +43,7 @@ var RS_DEFAULTS = {
   flatten: 0,             // 0-100, wash out Google's own colours under the relief
   labelMode: "crisp",     // crisp | soft | hidden
   labelContrast: 100,     // %, how much darker labels are drawn under relief styles
+  layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   keepWater: 0,           // %, keep Google's blue lakes and rivers when washing out its colours
   seaColor: "#abcde3",
   seaStrength: 0,         // 0-100, colour the sea inside the relief layer (cheap)
@@ -153,7 +154,7 @@ function rsLoadCustom(cb) {
 // Styles: complete looks built on the relief renderer. Simple controls adjust them.
 var RS_STYLE_BASE = { heightStrength: 100, heightAuto: true, heightBlend: "multiply", flatten: 85,
   terrainLight: "soft", sunAngle: 315, labelMode: "crisp", contours: "auto",
-  labelContrast: 170, sharpen: 70, grain: 100, keepWater: 100 };
+  labelContrast: 170, sharpen: 70, grain: 100, keepWater: 100, layering: "top" };
 var RS_STYLES = [
   { id: "original", name: "Original", swatch: "linear-gradient(135deg,#c8ead1,#f6f6f4 55%,#9fd3ee)", values: null },
   { id: "swiss", name: "Swiss", note: "Imhof-style relief: soft light, blue-violet shadows",
@@ -245,7 +246,7 @@ var RS_STYLES = [
     swatch: "linear-gradient(135deg,#050b14,#12304a 50%,#5fa3a6 85%,#bff0ea)",
     values: { contourColor: "#3e8a86", heightRamp: "moon", heightBlend: "screen", terrainRelief: 70, terrainColour: 100, terrainHaze: 25,
       shadowTint: "#000000", highlightTint: "#a8ece6", hazeColor: "#0b1a2a", neutralColor: "#0d1b2a",
-      flatten: 60, invert: 100, hue: 180, brightness: 80, contrast: 95 } }
+      flatten: 60, invert: 100, hue: 180, brightness: 80, contrast: 95, layering: "blend" } }
 ];
 function rsStyleSettings(style) {
   if (!style.values) return Object.assign({}, RS_DEFAULTS, { enabled: true });
