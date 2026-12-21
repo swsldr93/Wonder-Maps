@@ -18,13 +18,13 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 |---|---|
 | **Swiss** | Eduard Imhof-style relief: soft light, blue-violet shadows, hazy lowlands |
 | **Natural Earth** | Naturalistic greens and tans, after Tom Patterson's maps |
-| **Explorer** | Bold greens, tans and browns, like a classic physical wall map |
+| **Explorer** | Classic airbrushed atlas relief: khaki plains, olive coast, sage ranges, deep olive shadows |
 | **Survey** | Classic grey shaded relief |
 | **Shikisai** | Japanese survey-style colour relief |
 | **Vintage Atlas** | Warm paper, brown shadows, grain |
 | **Moonlit** | Night map with glowing ridges |
 
-Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer.
+Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
 
 ## Controls
 

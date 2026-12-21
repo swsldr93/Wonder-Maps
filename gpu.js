@@ -17,7 +17,10 @@ var RSGpu = (function () {
     " float a=dec(i),b=dec(i+ivec2(1,0)),c=dec(i+ivec2(0,1)),d=dec(i+ivec2(1,1));",
     " return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}",
     "float elevS(vec2 t){float r=uSmooth;",
-    " return (elev(t)*2.+elev(t+vec2(r,0.))+elev(t-vec2(r,0.))+elev(t+vec2(0.,r))+elev(t-vec2(0.,r)))/6.;}"
+    " float c=elev(t)*4.;",
+    " c+=2.*(elev(t+vec2(r,0.))+elev(t-vec2(r,0.))+elev(t+vec2(0.,r))+elev(t-vec2(0.,r)));",
+    " c+=elev(t+vec2(r,r))+elev(t+vec2(-r,r))+elev(t+vec2(r,-r))+elev(t+vec2(-r,-r));",
+    " return c/16.;}"
   ].join("\n");
   // Pass 1 (two-pass mode): decode + smooth elevation once per pixel into a float texture.
   var FS1 = HEAD + "\nout vec4 o;void main(){vec2 q=gl_FragCoord.xy;" +
@@ -76,8 +79,10 @@ var RSGpu = (function () {
     "float elev(vec2 t){t-=.5;ivec2 i=ivec2(floor(t));vec2 f=fract(t);",
     " float a=dec(i),b=dec(i+ivec2(1,0)),c=dec(i+ivec2(0,1)),d=dec(i+ivec2(1,1));",
     " return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}",
-    "float elevS(vec2 t){float r=uSmooth;",
-    " return (elev(t)*2.+elev(t+vec2(r,0.))+elev(t-vec2(r,0.))+elev(t+vec2(0.,r))+elev(t-vec2(0.,r)))/6.;}",
+    "float elevS(vec2 t){float r=uSmooth;float c=elev(t)*4.;",
+    " c+=2.*(elev(t+vec2(r,0.))+elev(t-vec2(r,0.))+elev(t+vec2(0.,r))+elev(t-vec2(0.,r)));",
+    " c+=elev(t+vec2(r,r))+elev(t+vec2(-r,r))+elev(t+vec2(r,-r))+elev(t+vec2(-r,-r));",
+    " return c/16.;}",
     "void main(){",
     " vec2 px=vec2(gl_FragCoord.x,uOut.y-gl_FragCoord.y);",
     " vec2 t=uOrigin+px*uStep;",
@@ -212,7 +217,7 @@ var RSGpu = (function () {
         gl.uniform4fv(P.u("uL"), lv); gl.uniform1i(P.u("uNL"), dirs.length);
         gl.uniform1f(P.u("uFlat"), Math.sin(alt));
         gl.uniform1f(P.u("uGain"), rel > 0 ? 1.2 + 2 * rel : 0); gl.uniform1f(P.u("uSlopeK"), 0.6 * rel);
-        gl.uniform1f(P.u("uEx"), (0.6 + 2.2 * o.relief) * Math.pow(Math.max(plan.pxSize, 4) / 30, 0.3));
+        gl.uniform1f(P.u("uEx"), (0.6 + 2.2 * o.relief) * Math.pow(Math.max(plan.pxSize, 4) / 30, 0.3) * (o.depth || 1));
         gl.uniform1f(P.u("uLo"), o.lo); gl.uniform1f(P.u("uSpan"), o.hi - o.lo);
         gl.uniform1f(P.u("uBands"), o.bands >= 2 ? o.bands : 0);
         gl.uniform1f(P.u("uHaze"), o.haze); gl.uniform1f(P.u("uColour"), o.colour);

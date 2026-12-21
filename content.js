@@ -477,7 +477,7 @@
       return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
-        s.seaColor, s.seaStrength].join("|");
+        s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;
@@ -584,13 +584,16 @@
         }
         if (hi - lo < 20) hi = lo + 20;
         var fade = v.z <= 14 ? 1 : Math.max(0.4, 1 - (v.z - 14) * 0.2);
+        function zoomEase(x, z) { if (x <= 1) return x; var f = Math.max(0, Math.min(1, (14 - z) / 5)); return 1 + (x - 1) * f; }
         var cs = contourSpec(s, v.z);
         var opts = {
           stops: rsRampStops(s), lo: lo, hi: hi,
           relief: s.terrainRelief / 100, reliefFade: fade, colour: s.terrainColour / 100, haze: s.terrainHaze / 100,
           light: s.terrainLight, sun: s.sunAngle, shadow: s.shadowTint, highlight: s.highlightTint,
           hazeColor: s.hazeColor, neutral: s.neutralColor, bands: s.heightBands,
-          smoothTexels: Math.max(0.6, Math.min(4, RSTerrain.smoothRadius(plan.pxSize) * plan.step)),
+          // extra softness/depth suit small-scale (zoomed-out) maps; ease them off by street level
+          smoothTexels: Math.max(0.6, Math.min(8, RSTerrain.smoothRadius(plan.pxSize) * plan.step * zoomEase(s.terrainSoftness / 100, v.z))),
+          depth: zoomEase(s.terrainDepth / 100, v.z),
           contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
           contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
           seaColor: s.seaColor, seaStrength: s.seaStrength / 100
@@ -601,7 +604,7 @@
           var data = {};
           Object.keys(entries).forEach(function (k) { data[k] = tileFloats(entries[k]); });
           var g = RSTerrain.grid(plan, data);
-          if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, RSTerrain.smoothRadius(plan.pxSize), 2);
+          if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, Math.max(1, Math.round(RSTerrain.smoothRadius(plan.pxSize) * s.terrainSoftness / 100)), 2);
           var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, Object.assign({}, opts, { relief: opts.relief * fade }));
           var w = plan.gw - 2, h = plan.gh - 2;
           if (!layer.__ctx2d) layer.__ctx2d = layer.getContext("2d");

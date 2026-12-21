@@ -134,7 +134,7 @@ var RSTerrain = (function () {
       return [Math.sin(az) * Math.cos(alt), -Math.cos(az) * Math.cos(alt), Math.sin(alt), d[1]];
     });
     // Exaggerate more when zoomed out: slopes look flatter as pixels get bigger.
-    var ex = (0.6 + 2.2 * o.relief) * Math.pow(Math.max(pxSize, 4) / 30, 0.3);
+    var ex = (0.6 + 2.2 * o.relief) * Math.pow(Math.max(pxSize, 4) / 30, 0.3) * (o.depth || 1);
     var gain = o.relief > 0 ? 1.2 + 2 * o.relief : 0, slopeK = 0.6 * o.relief;
     var lo = o.lo, span = o.hi - o.lo, bands = o.bands >= 2 ? o.bands : 0;
     var inv2px = 1 / (2 * pxSize);
