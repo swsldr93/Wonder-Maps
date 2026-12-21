@@ -17,7 +17,7 @@
     ".rs-target{filter:var(--rs-filter,none)!important;}" +
     ".rs-layer{position:absolute;pointer-events:none!important;z-index:0;}" +
     ".rs-tint{background:var(--rs-tint-color);mix-blend-mode:var(--rs-tint-blend);opacity:var(--rs-tint-op);display:var(--rs-tint-d,none);}" +
-    ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;image-rendering:auto;}" +
+    ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;}" +
     ".rs-height.rs-show{opacity:var(--rs-h-op);}" +
     ".rs-grain{mix-blend-mode:overlay;opacity:var(--rs-grain);background-size:256px 256px;display:var(--rs-grain-d,none);}" +
     ".rs-vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,var(--rs-vig)) 100%);display:var(--rs-vig-d,none);}";
@@ -527,6 +527,8 @@
     function applyOwn() {
       if (!layer || !drawn) return;
       var o = ownTotal(), dx = o[0] - drawn.own[0], dy = o[1] - drawn.own[1];
+      var r = window.devicePixelRatio || 1;
+      dx = Math.round(dx * r) / r; dy = Math.round(dy * r) / r;
       layer.style.transform = Math.abs(dx) + Math.abs(dy) > 0.5 ? "translate(" + dx + "px," + dy + "px)" : "";
     }
     function rebase() {
@@ -573,14 +575,28 @@
       if (gpu === undefined) gpu = RSGpu.create(layer); // null if WebGL2 is unavailable
       var useGpu = !!gpu;
       var dpr = window.devicePixelRatio || 1;
-      var area = (W + 2 * M) * (H + 2 * M);
-      var scale = useGpu ? Math.min(dpr, 1.5, Math.sqrt(4e6 / area)) : !shaded ? 0.5 : Math.min(1, Math.sqrt(1.6e6 / area));
       var quick = moving && dragging; // mid-drag redraws: lower resolution, sharpened when the map stops
+      var scale;
+      if (useGpu) {
+        // Draw at the screen's real resolution (whole multiples only: stretching blurs).
+        // If that's too many pixels, shrink the off-screen margin before touching resolution.
+        scale = Math.min(Math.round(dpr) || 1, 2);
+        var BUDGET = 6.5e6, tryM = [M, 192, 128, 96, 64].filter(function (m) { return m <= M; });
+        for (var mi = 0; mi < tryM.length; mi++) { M = tryM[mi]; if ((W + 2 * M) * (H + 2 * M) * scale * scale <= BUDGET) break; }
+        var px2 = (W + 2 * M) * (H + 2 * M);
+        if (px2 * scale * scale > BUDGET) scale = Math.sqrt(BUDGET / px2);
+      } else {
+        scale = !shaded ? 0.5 : Math.min(1, Math.sqrt(1.6e6 / ((W + 2 * M) * (H + 2 * M))));
+      }
       if (quick) scale = Math.min(scale, 0.5);
-      var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, 1);
+      // Zoomed out, the elevation data has more detail than one tile pixel per screen point: use it.
+      var tileScale = !quick && v.z <= 11.5 && scale >= 1.5 ? 2 : 1;
+      var plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, tileScale);
+      if (plan.tiles.length > 160 && tileScale > 1) plan = RSTerrain.plan(v, W + 2 * M, H + 2 * M, scale, 1);
       if (plan.tiles.length > 200) { busy = false; hide(); status("View too large"); return; }
-      // where the layer must sit (in wrapper coordinates) for this view, fixed now
-      var posX = box.dx - M, posY = box.dy - M, ownAtPlan = ownTotal();
+      // where the layer must sit (in wrapper coordinates) for this view, fixed now —
+      // snapped to whole screen pixels so the browser doesn't resample (blur) it
+      var posX = Math.round((box.dx - M) * dpr) / dpr, posY = Math.round((box.dy - M) * dpr) / dpr, ownAtPlan = ownTotal();
 
       Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y); })).then(function (tiles) {
         busy = false;
