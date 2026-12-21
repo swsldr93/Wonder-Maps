@@ -54,18 +54,25 @@
     keyMasks,
     el("feColorMatrix", { in: "m3", type: "matrix", result: "ma", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
     keyWhite,
-    el("feComposite", { in: "ma", in2: "mw", operator: "over", result: "mask" }),
+    el("feComposite", { in: "ma", in2: "mw", operator: "over", result: "m0" }),
+    // halo: grow the text mask by a pixel and keep Google's own pixels there, partly. This
+    // bridges the mid-grey edge between each letter and its white outline, which no colour
+    // rule can separate from land.
+    el("feColorMatrix", { in: "m3", type: "matrix", result: "mt", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0" }),
+    el("feMorphology", { in: "mt", operator: "dilate", radius: "1", result: "mtd" }),
+    el("feComponentTransfer", { in: "mtd", result: "mh" }, [el("feFuncA", { type: "linear", slope: "0.85", intercept: "0" })]),
+    el("feComposite", { in: "m0", in2: "mh", operator: "over", result: "mask" }),
     el("feComposite", { in: "SourceGraphic", in2: "mask", operator: "in" })
   ]);
   svg.appendChild(keyFilter);
   // Tuned on Google's exact colours (2026 style): land 246,245,245 / 245,240,229 / greens like
   // 195,241,213; roads blue-grey (207,217,227), water 144,218,238; label halos 253,253,253.
   function setKey(s) {
-    var gT = 6, gC = 50, gY = 6, gH = 25, L = [0.2126, 0.7152, 0.0722];
+    var gT = 3.33, gC = 50, gY = 6, gH = 25, L = [0.2126, 0.7152, 0.0722];
     // R: text and dark icons (darker than any land)   G: roads and water (the only colours with
     // blue above green)   B: orange/pink badges and labels (red far above blue)
     keyMasks.setAttribute("values", [
-      -gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.8,
+      -gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85,
       0, -gC, gC, 0, -gC * 0.008,
       gY, 0, -gY, 0, -gY * 0.2,
       0, 0, 0, 0, 1].map(f4).join(" "));
@@ -294,7 +301,7 @@
     var lite = moving && s.moveMode === "light";
     var parts = ["url(#rs-key)"];
     var lb = (s.labelContrast == null ? 100 : s.labelContrast) / 100;
-    if (lb !== 1) parts.push("contrast(" + Math.round(100 + 30 * (lb - 1)) + "%)");
+    if (lb !== 1) parts.push("contrast(" + Math.round(100 + 12 * (lb - 1)) + "%)");
     if (!lite && buildPre(s, false)) parts.push("url(#rs-pre)");
     if (s.grayscale) parts.push("grayscale(" + s.grayscale + "%)");
     if (s.sepia) parts.push("sepia(" + s.sepia + "%)");
