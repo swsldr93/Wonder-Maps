@@ -511,10 +511,111 @@
       return lut;
     }
 
-    function b64ToBlob(b64) {
+    function b64ToBlob(b64, type) {
       var bin = atob(b64), u = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      return new Blob([u], { type: "image/png" });
+      return new Blob([u], { type: type });
+    }
+    var BMP_OPTS = { premultiplyAlpha: "none", colorSpaceConversion: "none" };
+
+    // ---- Where elevation comes from ----
+    // Mapterhorn 512 px tiles (Cloudflare, close by) are cut into the 256 px tiles used here:
+    // tile z/x/y is one quarter of Mapterhorn tile (z-1)/(x>>1)/(y>>1). Amazon's tiles are the
+    // fallback. Beyond the finest data available (and inside saved areas beyond the detail
+    // saved), a tile is made locally by smoothly enlarging part of a coarser one, which looks
+    // the same as Amazon's high-zoom tiles: those are enlarged from the same 30 m data.
+    var stats = { net: 0, local: 0, made: 0, ms: 0, src: "" };
+    function ask(src, z, x, y, prio, localOnly, k) {
+      return new Promise(function (resolve) {
+        chrome.runtime.sendMessage({ type: "rs-tile", src: src, z: z, x: x, y: y, prio: prio, localOnly: !!localOnly }, function (r) {
+          if (chrome.runtime.lastError || !r || !r.ok) {
+            if (r && /no data/.test(r.error || "") && src === "mt") noData.add(z + "/" + x + "/" + y);
+            resolve(null); return;
+          }
+          if (r.local) stats.local++; else { stats.net++; stats.ms += r.ms || 0; }
+          createImageBitmap(b64ToBlob(r.data, src === "mt" ? "image/webp" : "image/png"), BMP_OPTS)
+            .then(resolve, function () { resolve(null); });
+        });
+      });
+    }
+    var parents = new Map(); // decoded Mapterhorn tiles, shared by their four quarters
+    var noData = new Set();  // Mapterhorn tiles with no data at that zoom (outside its fine-data regions)
+    function mtParent(z, x, y, prio, localOnly) {
+      var k = z + "/" + x + "/" + y + (localOnly ? "L" : "");
+      if (!parents.has(k)) {
+        var p = ask("mt", z, x, y, prio, localOnly, k);
+        parents.set(k, p);
+        p.then(function (bmp) { if (!bmp) parents.delete(k); });
+        if (parents.size > 48) { var old = parents.keys().next().value; parents.get(old).then(function (b) { if (b && b.close) b.close(); }); parents.delete(old); }
+      }
+      return parents.get(k);
+    }
+    function quarter(z, x, y, prio, localOnly) {
+      return mtParent(z - 1, x >> 1, y >> 1, prio, localOnly).then(function (pb) {
+        if (!pb) return null;
+        return createImageBitmap(pb, (x & 1) * 256, (y & 1) * 256, 256, 256, BMP_OPTS).catch(function () { return null; });
+      });
+    }
+    // Enlarge part of an ancestor tile smoothly, working in heights (not colours).
+    function enlarge(anc, dz, x, y) {
+      var f = tileFloats(anc), n = 1 << dz, span = 256 / n, ox = (x & (n - 1)) * span, oy = (y & (n - 1)) * span;
+      var img = new ImageData(256, 256), d = img.data;
+      for (var j = 0; j < 256; j++) {
+        var sy = oy + (j + 0.5) / n - 0.5, y0 = Math.max(0, Math.min(255, Math.floor(sy))), y1 = Math.min(255, y0 + 1), fy = Math.max(0, Math.min(1, sy - y0));
+        for (var i = 0; i < 256; i++) {
+          var sx = ox + (i + 0.5) / n - 0.5, x0 = Math.max(0, Math.min(255, Math.floor(sx))), x1 = Math.min(255, x0 + 1), fx = Math.max(0, Math.min(1, sx - x0));
+          var e = (f[y0 * 256 + x0] * (1 - fx) + f[y0 * 256 + x1] * fx) * (1 - fy) + (f[y1 * 256 + x0] * (1 - fx) + f[y1 * 256 + x1] * fx) * fy;
+          var v = Math.max(0, Math.min(65535.996, e + 32768)), r = Math.floor(v / 256), g = Math.floor(v - r * 256), q = (j * 256 + i) * 4;
+          d[q] = r; d[q + 1] = g; d[q + 2] = Math.floor((v - r * 256 - g) * 256); d[q + 3] = 255;
+        }
+      }
+      stats.made++;
+      return createImageBitmap(img, BMP_OPTS);
+    }
+
+    // Saved areas (from the panel): { bbox:[w,s,e,n], maxz, status }
+    var areas = [];
+    try { chrome.storage.local.get("rs_areas", function (r) { areas = (r && r.rs_areas) || []; }); } catch (e) {}
+    function savedMax(z, x, y) {
+      var n = Math.pow(2, z), lng = (x + 0.5) / n * 360 - 180, m = Math.PI - 2 * Math.PI * (y + 0.5) / n;
+      var lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(m) - Math.exp(-m))), best = -1;
+      areas.forEach(function (a) {
+        if (a.status === "done" && lng >= a.bbox[0] && lng <= a.bbox[2] && lat >= a.bbox[1] && lat <= a.bbox[3]) best = Math.max(best, a.maxz);
+      });
+      return best;
+    }
+
+    // Tiles drawn from a coarser one (the GPU blends its heights smoothly): inside a saved area
+    // past its saved detail, and past Mapterhorn's finest data elsewhere. Returns that zoom, or -1.
+    function standInZ(z, x, y) {
+      var sm = savedMax(z, x, y);
+      if (sm > 0 && z > sm) return z - sm <= 3 ? sm : -1;
+      if (z >= 14 && noData.has((z - 1) + "/" + (x >> 1) + "/" + (y >> 1)) && z - 13 <= 3) return 13;
+      return -1;
+    }
+
+    function loadBitmap(z, x, y, prio) {
+      if (z === 0) return ask("aws", 0, 0, 0, prio);
+      var sm = savedMax(z, x, y);
+      if (standInZ(z, x, y) >= 0) return Promise.resolve(null); // drawn from a coarser tile on the GPU
+      if (sm > 0 && z > sm) {
+        // inside a saved area, past its saved detail: finer data only if already stored, else enlarge
+        return quarter(z, x, y, prio, true).then(function (b) {
+          if (b) return b;
+          var dz = Math.min(z - sm, 4);
+          return getTile(z - dz, x >> dz, y >> dz, prio).then(function (anc) { return anc ? enlarge(anc, dz, x, y) : null; });
+        });
+      }
+      return quarter(z, x, y, prio).then(function (b) {
+        if (b) return b;
+        if (standInZ(z, x, y) >= 0) { var az = standInZ(z, x, y); getTile(az, x >> (z - az), y >> (z - az), prio); return null; }
+        // no Mapterhorn tile: Amazon's up to its zoom 15, else enlarge the level above
+        if (z <= 15) return ask("aws", z, x, y, prio).then(function (b2) {
+          if (b2 || z < 2) return b2;
+          return getTile(z - 1, x >> 1, y >> 1, prio).then(function (anc) { return anc ? enlarge(anc, 1, x, y) : null; });
+        });
+        return getTile(z - 1, x >> 1, y >> 1, prio).then(function (anc) { return anc ? enlarge(anc, 1, x, y) : null; });
+      });
     }
 
     // Each cached tile: { bmp: ImageBitmap (raw Terrarium RGB), small: 64x64 decoded sample, f: full floats (CPU only) }
@@ -525,32 +626,54 @@
       if (cache.has(key)) return Promise.resolve(cache.get(key));
       if (inflight.has(key)) {
         var ip = inflight.get(key);
-        if (prio > ip.__prio) { ip.__prio = prio; chrome.runtime.sendMessage({ type: "rs-tile", z: z, x: x, y: y, prio: prio }, function () { void chrome.runtime.lastError; }); }
+        if (prio > ip.__prio) {
+          ip.__prio = prio;
+          if (z > 0) chrome.runtime.sendMessage({ type: "rs-tile", src: "mt", z: z - 1, x: x >> 1, y: y >> 1, prio: prio }, function () { void chrome.runtime.lastError; });
+        }
         return ip;
       }
-      var p = new Promise(function (resolve) {
-        chrome.runtime.sendMessage({ type: "rs-tile", z: z, x: x, y: y, prio: prio }, function (r) {
-          if (chrome.runtime.lastError || !r || !r.ok) { resolve(null); return; }
-          createImageBitmap(b64ToBlob(r.data), { premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(function (bmp) {
-            var oc = new OffscreenCanvas(64, 64), g = oc.getContext("2d");
-            g.imageSmoothingEnabled = false;
-            g.drawImage(bmp, 0, 0, 256, 256, 0, 0, 64, 64);
-            var d = g.getImageData(0, 0, 64, 64).data, sm = new Float32Array(4096);
-            for (var i = 0; i < 4096; i++) sm[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-            var entry = { bmp: bmp, small: sm, f: null };
-            if (cache.size > 400) { var old = cache.keys().next().value; var oe = cache.get(old); if (oe && oe.bmp.close) oe.bmp.close(); cache.delete(old); }
-            cache.set(key, entry);
-            resolve(entry);
-          }).catch(function () { resolve(null); });
-        });
-      });
+      var p = loadBitmap(z, x, y, prio).then(function (bmp) {
+        if (!bmp) return null;
+        var oc = new OffscreenCanvas(64, 64), g = oc.getContext("2d");
+        g.imageSmoothingEnabled = false;
+        g.drawImage(bmp, 0, 0, 256, 256, 0, 0, 64, 64);
+        var d = g.getImageData(0, 0, 64, 64).data, sm = new Float32Array(4096);
+        for (var i = 0; i < 4096; i++) sm[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+        var entry = { bmp: bmp, small: sm, f: null };
+        if (cache.size > 400) { var old = cache.keys().next().value; var oe = cache.get(old); if (oe && oe.bmp.close) oe.bmp.close(); cache.delete(old); }
+        cache.set(key, entry);
+        return entry;
+      }).catch(function () { return null; });
       p.__prio = prio;
       inflight.set(key, p);
       p.then(function () { inflight.delete(key); });
       return p;
     }
+    // A quarter (eighth...) of a coarser tile, as a tile entry: small samples and, if the CPU
+    // renderer asks, full heights blended up from the coarser tile.
+    function subEntry(anc, dz, sx, sy) {
+      var k = "_" + dz + "_" + sx + "_" + sy;
+      if (anc[k]) return anc[k];
+      var n = 1 << dz, sm = new Float32Array(4096), span = 64 / n;
+      for (var j = 0; j < 64; j++) for (var i = 0; i < 64; i++)
+        sm[j * 64 + i] = anc.small[Math.min(63, Math.floor(sy * span + j / n)) * 64 + Math.min(63, Math.floor(sx * span + i / n))];
+      var e = { small: sm, f: null, anc: anc, dz: dz, sx: sx, sy: sy };
+      anc[k] = e;
+      return e;
+    }
     function tileFloats(entry) {
       if (entry.f) return entry.f;
+      if (entry.anc) {
+        var af = tileFloats(entry.anc), n = 1 << entry.dz, span = 256 / n, ox = entry.sx * span, oy = entry.sy * span, out = new Float32Array(65536);
+        for (var j = 0; j < 256; j++) {
+          var yy = oy + (j + 0.5) / n - 0.5, y0 = Math.max(0, Math.min(255, Math.floor(yy))), y1 = Math.min(255, y0 + 1), fy = Math.max(0, Math.min(1, yy - Math.floor(yy)));
+          for (var i = 0; i < 256; i++) {
+            var xx = ox + (i + 0.5) / n - 0.5, x0 = Math.max(0, Math.min(255, Math.floor(xx))), x1 = Math.min(255, x0 + 1), fx = Math.max(0, Math.min(1, xx - Math.floor(xx)));
+            out[j * 256 + i] = (af[y0 * 256 + x0] * (1 - fx) + af[y0 * 256 + x1] * fx) * (1 - fy) + (af[y1 * 256 + x0] * (1 - fx) + af[y1 * 256 + x1] * fx) * fy;
+          }
+        }
+        entry.f = out; return out;
+      }
       var oc = new OffscreenCanvas(256, 256), g = oc.getContext("2d");
       g.drawImage(entry.bmp, 0, 0);
       var d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
@@ -705,7 +828,14 @@
       var ordered = plan.tiles.slice().sort(function (p1, p2) {
         return Math.hypot(p1.x * 256 + 128 - ccx, p1.y * 256 + 128 - ccy) - Math.hypot(p2.x * 256 + 128 - ccx, p2.y * 256 + 128 - ccy);
       });
-      var missing = ordered.filter(function (t) { return !cache.has(t.z + "/" + t.wx + "/" + t.y); });
+      var missing = [], seenA = {};
+      ordered.forEach(function (t) {
+        if (cache.has(t.z + "/" + t.wx + "/" + t.y)) return;
+        var az = standInZ(t.z, t.wx, t.y);
+        if (az < 0) { missing.push(t); return; }
+        var d = t.z - az, ak = az + "/" + (t.wx >> d) + "/" + (t.y >> d);
+        if (!cache.has(ak) && !seenA[ak]) { seenA[ak] = 1; missing.push({ z: az, wx: t.wx >> d, y: t.y >> d, x: t.x, standIn: true }); }
+      });
 
       function compose(final) {
         var entries = {}, list = [], covered = 0;
@@ -716,6 +846,7 @@
             var pk = (t.z - dz) + "/" + (t.wx >> dz) + "/" + (t.y >> dz), pe = cache.get(pk);
             if (pe) {
               list.push({ x: t.x, y: t.y, key: pk, bmp: pe.bmp, dz: dz, sx: t.wx & ((1 << dz) - 1), sy: t.y & ((1 << dz) - 1) });
+              if (standInZ(t.z, t.wx, t.y) >= 0) entries[t.x + "," + t.y] = subEntry(pe, dz, t.wx & ((1 << dz) - 1), t.y & ((1 << dz) - 1));
               covered++; return;
             }
           }
@@ -776,7 +907,9 @@
         var t2 = performance.now();
         if (!firstShown) firstShown = Math.round(t2 - t0);
         if (final) {
-          chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), first: firstShown, gpu: !!ok && useGpu, n: plan.tiles.length, fetched: missing.length, at: Date.now() } });
+          chrome.storage.local.set({ rs_perf: { tiles: Math.round(t1 - t0), draw: Math.round(t2 - t1), first: firstShown, gpu: !!ok && useGpu, n: plan.tiles.length, fetched: missing.length, at: Date.now(),
+            net: stats.net, local: stats.local, made: stats.made, netMs: stats.net ? Math.round(stats.ms / stats.net) : 0 } });
+          stats = { net: 0, local: 0, made: 0, ms: 0 };
           prefetch(v, W + 2 * M, H + 2 * M);
           var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
           status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") +
@@ -843,6 +976,7 @@
         if (href !== lastHref2) {
           lastHref2 = href;
           // address updated: the map has settled. Re-anchor; redraw only if it really differs.
+          var pv = parseView(); if (pv) chrome.storage.local.set({ rs_view: pv });
           var before = currentView();
           var wasPredicted = base && base.predicted;
           rebase();
@@ -973,6 +1107,7 @@
 
     return {
       onTrackpad: onTrackpad,
+      setAreas: function (a) { areas = a || []; drawn = null; if (!moving) draw(); },
       onWheelNotch: function (dir, cx, cy) {
         // only if there's a relief on screen to stretch
         if (!layer || !drawn || !layer.classList.contains("rs-show") && !zs) return false;
@@ -1130,6 +1265,14 @@
     if (area !== "local") return;
     if (changes.rs_settings) state = Object.assign({}, RS_DEFAULTS, changes.rs_settings.newValue);
     if (changes.rs_compare) comparing = !!changes.rs_compare.newValue;
+    if (changes.rs_areas) {
+      // only when an area finishes or is removed (not on every progress update)
+      var o = (changes.rs_areas.oldValue || []).filter(function (a) { return a.status === "done"; }).length;
+      var n = (changes.rs_areas.newValue || []).filter(function (a) { return a.status === "done"; }).length;
+      if (o !== n || (changes.rs_areas.oldValue || []).length !== (changes.rs_areas.newValue || []).length) Height.setAreas(changes.rs_areas.newValue);
+    }
+    // status and progress writes don't change how the map looks
+    if (!changes.rs_settings && !changes.rs_compare) return;
     apply();
   });
 })();

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Relief Studio for Google Maps",
-  "version": "1.15.1",
+  "version": "1.16.0",
   "description": "Colour-grade Google Maps: relief, colour by height, recolour, presets. Settings stick between visits.",
   "permissions": [
     "storage",
@@ -51,6 +51,7 @@
     }
   ],
   "host_permissions": [
+    "https://tiles.mapterhorn.com/*",
     "https://s3.amazonaws.com/elevation-tiles-prod/*",
     "https://elevation-tiles-prod.s3.amazonaws.com/*",
     "https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/*"

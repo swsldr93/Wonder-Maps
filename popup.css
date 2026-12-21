@@ -300,3 +300,16 @@ details.advanced > summary::before {
 }
 details.advanced[open] > summary::before { transform: rotate(45deg); }
 .adv-sub { font-weight: 400; font-size: 11px; color: var(--muted); }
+
+/* ---- Save area ---- */
+.arearow { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 0; }
+#areaPick { flex: 1; height: 30px; background: #11161c; color: var(--text); border: 1px solid #2a333d; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 12px; }
+.estimate { font: 10.5px var(--mono); color: var(--muted); }
+.arealist { list-style: none; margin: 6px 0 0; padding: 0; }
+.arealist li { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid #1d242c; font-size: 12px; }
+.arealist .aname { color: var(--text); }
+.arealist .ainfo { display: block; font: 10px var(--mono); color: var(--muted); margin-top: 2px; }
+.arealist .bar { height: 3px; background: #1d242c; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.arealist .bar i { display: block; height: 100%; background: var(--grad); }
+.arealist button { height: 24px; padding: 0 8px; font-size: 11px; }
+.speed { font: 10px var(--mono); color: var(--muted); margin: 8px 0 0; min-height: 12px; }

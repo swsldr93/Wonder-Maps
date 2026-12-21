@@ -326,3 +326,101 @@
   rsLoad(function (s) { state = s; render(); });
   chrome.storage.local.set({ rs_compare: false });
 })();
+
+// ---- Save area ----
+(function () {
+  var REGIONS = {
+    sydney: ["Sydney & Blue Mountains", [149.9, -34.4, 151.5, -33.3]],
+    nsw: ["New South Wales", [140.9, -37.6, 153.7, -28.1]],
+    vic: ["Victoria", [140.9, -39.3, 150.1, -33.9]],
+    qld: ["Queensland", [137.9, -29.2, 153.6, -9.9]],
+    tas: ["Tasmania", [143.5, -43.8, 148.6, -39.4]],
+    aus: ["Australia", [112.8, -43.8, 153.8, -9.9]],
+    nz: ["New Zealand", [166.2, -47.4, 178.7, -34.3]]
+  };
+  var AVG_KB = 96; // typical size of one stored tile (measured)
+  var pick = document.getElementById("areaPick"), est = document.getElementById("areaEst");
+  var saveBtn = document.getElementById("areaSave"), list = document.getElementById("areaList");
+  var detail = "12", view = null;
+  function tx(lng, z) { return Math.floor((lng + 180) / 360 * Math.pow(2, z)); }
+  function ty(lat, z) { var r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z)); }
+  function units(b, maxz) {
+    var n = 0;
+    for (var z = 0; z <= maxz - 1; z++) n += (tx(b[2], z) - tx(b[0], z) + 1) * (ty(b[1], z) - ty(b[3], z) + 1);
+    return n;
+  }
+  function mb(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(bytes / 1e6)) + " MB"; }
+  function current() {
+    var k = pick.value;
+    if (k === "view") {
+      if (!view) return null;
+      var dl = 1, dg = 1 / Math.cos(view.lat * Math.PI / 180);
+      return { name: "Around " + view.lat.toFixed(2) + ", " + view.lng.toFixed(2), bbox: [view.lng - dg, Math.max(-85, view.lat - dl), view.lng + dg, Math.min(85, view.lat + dl)] };
+    }
+    return { name: REGIONS[k][0], bbox: REGIONS[k][1] };
+  }
+  function estimate() {
+    var c = current();
+    if (!c) { est.textContent = "Open Google Maps first"; saveBtn.disabled = true; return; }
+    saveBtn.disabled = false;
+    est.textContent = "≈ " + mb(units(c.bbox, +detail) * AVG_KB * 1000);
+  }
+  var seg = document.getElementById("areaDetail");
+  function paintSeg() { seg.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.dataset.d === detail); }); }
+  seg.querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { detail = b.dataset.d; paintSeg(); estimate(); }); });
+  pick.addEventListener("change", estimate);
+  saveBtn.addEventListener("click", function () {
+    var c = current(); if (!c) return;
+    var area = { id: "a" + Date.now(), name: c.name + (detail === "11" ? " (half detail)" : ""), bbox: c.bbox.map(function (v) { return Math.round(v * 1e4) / 1e4; }), maxz: +detail };
+    chrome.runtime.sendMessage({ type: "rs-area-save", area: area });
+  });
+
+  var armed = null;
+  function render(areas) {
+    list.textContent = "";
+    areas.forEach(function (a) {
+      var li = document.createElement("li"), info = document.createElement("div");
+      var pct = a.total ? Math.min(100, Math.round(100 * a.done / a.total)) : 0;
+      var nm = document.createElement("span"); nm.className = "aname"; nm.textContent = a.name;
+      var sub = document.createElement("span"); sub.className = "ainfo";
+      sub.textContent = a.status === "done" ? "Saved · " + mb(a.bytes) : (a.status === "paused" ? "Paused · " : "Downloading · ") + pct + "% · " + mb(a.bytes);
+      info.appendChild(nm); info.appendChild(sub);
+      if (a.status !== "done") { var bar = document.createElement("div"); bar.className = "bar"; var i = document.createElement("i"); i.style.width = pct + "%"; bar.appendChild(i); info.appendChild(bar); }
+      li.appendChild(info);
+      var act = document.createElement("button"); act.className = "ghost sm";
+      if (a.status === "downloading") { act.textContent = "Pause"; act.onclick = function () { chrome.runtime.sendMessage({ type: "rs-area-pause", id: a.id }); }; }
+      else if (a.status === "paused") { act.textContent = "Resume"; act.onclick = function () { chrome.runtime.sendMessage({ type: "rs-area-resume", id: a.id }); }; }
+      else act.style.visibility = "hidden";
+      li.appendChild(act);
+      var del = document.createElement("button"); del.className = "ghost sm";
+      del.textContent = armed === a.id ? "Sure?" : "Delete";
+      del.onclick = function () {
+        if (armed !== a.id) { armed = a.id; render(areas); return; }
+        armed = null; chrome.runtime.sendMessage({ type: "rs-area-delete", id: a.id });
+      };
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  // speed readout from the last redraw on the map
+  var speed = document.getElementById("speed");
+  function showSpeed(p) {
+    if (!p) { speed.textContent = ""; return; }
+    var parts = ["first relief " + (p.first || 0) + " ms", "tiles " + p.tiles + " ms", "draw " + p.draw + " ms"];
+    if (p.net) parts.push(p.net + " downloaded (avg " + p.netMs + " ms)");
+    if (p.local) parts.push(p.local + " from this computer");
+    speed.textContent = "Last redraw: " + parts.join(" · ");
+  }
+
+  chrome.storage.local.get(["rs_areas", "rs_view", "rs_perf"], function (r) {
+    view = r.rs_view || null; render(r.rs_areas || []); showSpeed(r.rs_perf); paintSeg(); estimate();
+  });
+  chrome.storage.onChanged.addListener(function (ch, area) {
+    if (area !== "local") return;
+    if (ch.rs_areas) render(ch.rs_areas.newValue || []);
+    if (ch.rs_view) { view = ch.rs_view.newValue; estimate(); }
+    if (ch.rs_perf) showSpeed(ch.rs_perf.newValue);
+  });
+})();
+

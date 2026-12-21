@@ -131,6 +131,33 @@
       </div>
     </section>
 
+    <section id="offline">
+      <h2>Save area</h2>
+      <p class="hint">Keeps an area's elevation on this computer, so the relief there never waits on downloads.</p>
+      <div class="arearow">
+        <select id="areaPick">
+          <option value="view">Around this view (~200 km)</option>
+          <option value="sydney">Sydney &amp; Blue Mountains</option>
+          <option value="nsw">New South Wales</option>
+          <option value="vic">Victoria</option>
+          <option value="qld">Queensland</option>
+          <option value="tas">Tasmania</option>
+          <option value="aus">All of Australia</option>
+          <option value="nz">New Zealand</option>
+        </select>
+      </div>
+      <div class="seg seg2x2" id="areaDetail">
+        <button data-d="12">Full detail</button>
+        <button data-d="11">Half detail</button>
+      </div>
+      <div class="arearow">
+        <span class="estimate" id="areaEst"></span>
+        <button type="button" class="ghost sm" id="areaSave">Save area</button>
+      </div>
+      <ul class="arealist" id="areaList"></ul>
+      <p class="speed" id="speed"></p>
+    </section>
+
     <details class="advanced" id="advanced">
       <summary><span>Advanced</span><span class="adv-sub">filters, colour, layers, effects</span></summary>
 

@@ -31,6 +31,12 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Cyanotype** | Prussian-blue relief, like an old sun print |
 | **Ink Wash** | Soft ink-brush greys on cream paper, misty valleys |
 | **Topographic** | Printed topo sheet: pale land, brown contours always on |
+| **Watercolour** | Soft washes of sage, ochre and rose bleeding into damp paper |
+| **Pen & Ink** | Sepia pen contours over light ink shading |
+| **Risograph** | Two-ink print look: teal valleys to pink peaks, in steps |
+| **Coloured Pencil** | Graphite shading and soft pencil colour on rough paper |
+| **Motor Atlas** | Mid-century road atlas: stepped layer tints, green to brown |
+| **Linocut** | Bold carved relief, black ink on warm paper |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
@@ -40,6 +46,7 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 | Section | Controls |
 |---|---|
 | **Roads & labels** | *On top* (default): the relief sits underneath Google's map, and only Google's roads, text, icons and water are kept on top, in their own colours. *Blended*: the relief is multiplied over the whole map, as in earlier versions. |
+| **Save area** | Pick a region (around this view, Sydney & Blue Mountains, a state, Australia, New Zealand) and full or half detail. Its elevation downloads to this computer in the background (it carries on after a restart), so the relief there never waits on the network. Shows progress and size; pause, resume or delete. Below it, a speed readout shows how long the last redraw waited for tiles and drew. |
 | **My presets** | Save the current look under a name. Click to apply; click × twice to delete. |
 | **Filters** (Advanced) | Original, Deep Relief, Topo Paper, Outback, Eucalypt, Bathymetry, Golden Hour, Teal & Orange, Hypsometric, Alpine, Night Ops, Blueprint, Ink Print, Mono Atlas |
 | **Light** | Brightness, contrast, whites, midtones, blacks |
@@ -67,6 +74,9 @@ Google Maps draws the map into a single `<canvas>`. The extension finds the larg
 The relief and terrain colours use real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The renderer runs on the graphics card (`gpu.js`, WebGL2), with a JavaScript fallback (`terrain.js`). It smooths the elevation, shades it with several soft light directions, tints shadows and highlights, adds haze to low ground and colours by height. It also draws contour lines: in Auto they appear from about zoom 12 and get closer together as you zoom in (100 m down to 10 m, wider in steep country so no more than about 25 levels show), with every fifth line drawn thicker. The result is multiplied over a washed-out Google map, so roads and labels stay on top. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, but while you drag, the extension tracks how far Google has moved the map and redraws ahead of the edge (at draft resolution, sharpened when the map stops), so the relief never shows blank edges. Elevation tiles are kept in the extension's own storage between sessions (up to ~2,500 tiles), downloaded from three addresses in parallel, nearest-first, and drawn straight away with coarser zoom levels filling any gaps. They stay on the GPU between redraws, and the renderer decodes elevation once per pixel and then shades it (two passes). A mouse-wheel zoom stretches the current relief around the pointer at once (each notch is one zoom level), then swaps in the sharp version when Google settles; trackpad and button zooms hide it briefly instead. **Relief quality: Sharp / Fast** (under While moving) trades resolution for smoother panning.
 
 Speed:
+
+- **Elevation comes from nearby servers.** Mapterhorn's terrain tiles are served by Cloudflare, which has servers in Sydney and most other cities, and each 512 px tile covers four of the 256 px tiles the renderer uses, so a view needs a quarter of the downloads. Amazon's tiles (one US data centre) are the fallback.
+- **Saved areas are fully local.** Past the detail an area was saved at, the renderer blends the saved heights smoothly on the graphics card instead of downloading more. The data is 30 m almost everywhere, so finer zoom levels add no real detail.
 
 - **Downloads are queued by priority.** Tiles on screen first, then tiles just ahead of a drag, then background prefetch. Prefetch never takes the last few download slots, so it can't delay what you're looking at.
 - **New areas load coarse first.** A few low-detail tiles cover a whole new area in one round trip, so a soft relief appears straight away and the sharp tiles follow.
@@ -96,7 +106,7 @@ Recolour works by building masks from Google's fixed palette: water is distinctl
 
 ## Data
 
-Elevation: Terrain Tiles on AWS Open Data (Tilezen/Mapzen), compiled from SRTM, GMTED2010, NED, ETOPO1 and other public sources.
+Elevation: [Mapterhorn](https://mapterhorn.com) (© Mapterhorn; sources listed at [mapterhorn.com/attribution](https://mapterhorn.com/attribution)), global 30 m Copernicus data plus finer regional data. Fallback: Terrain Tiles on AWS Open Data (Tilezen/Mapzen), compiled from SRTM, GMTED2010, NED, ETOPO1 and other public sources.
 
 ## Licence
 
