@@ -1,28 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <clipPath id="g"><circle cx="64" cy="66" r="42"/></clipPath>
+    <linearGradient id="roll" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8773f"/><stop offset=".42" stop-color="#f3e1b6"/><stop offset="1" stop-color="#8e6033"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7e9c8"/><stop offset="1" stop-color="#e6cb98"/>
+    </linearGradient>
+    <clipPath id="c"><path d="M20 26 Q64 32 108 26 L108 102 Q64 96 20 102 Z"/></clipPath>
   </defs>
-  <!-- orbit ring, back half -->
-  <ellipse cx="64" cy="66" rx="60" ry="17" transform="rotate(-18 64 66)" fill="none" stroke="#3b2414" stroke-width="4"/>
-  <!-- globe -->
-  <circle cx="64" cy="66" r="42" fill="#8a6a44"/>
-  <g clip-path="url(#g)">
-    <g fill="none" stroke="#efdfbf" stroke-width="2.2" opacity=".85">
-      <ellipse cx="64" cy="66" rx="14" ry="42"/>
-      <ellipse cx="64" cy="66" rx="30" ry="42"/>
-      <line x1="64" y1="20" x2="64" y2="112"/>
-      <path d="M20 52 Q64 44 108 52"/>
-      <path d="M20 80 Q64 72 108 80"/>
-    </g>
+  <path d="M20 26 Q64 32 108 26 L108 102 Q64 96 20 102 Z" fill="url(#sheet)" stroke="#3b2414" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#c)">
+    <!-- sea on the left -->
+    <path d="M14 20 L40 20 Q34 34 42 44 Q50 54 38 64 Q30 74 40 86 Q46 96 36 110 L14 110 Z" fill="#9fb3a3"/>
+    <path d="M22 50 q3 -2.5 6 0 M24 78 q3 -2.5 6 0 M20 94 q3 -2.5 6 0" stroke="#4f6658" stroke-width="2" fill="none" stroke-linecap="round"/>
     <!-- mountains -->
-    <path d="M14 112 L46 62 L58 78 L76 46 L114 112 Z" fill="#c9973f"/>
-    <path d="M76 46 L114 112 L84 112 L80 84 L70 74 Z" fill="#a5582e"/>
-    <path d="M46 62 L58 78 L52 112 L40 112 L44 88 Z" fill="#a5582e" opacity=".9"/>
-    <path d="M76 46 L83 59 L78 57 L74 62 L70 56 Z" fill="#f6ead0"/>
+    <path d="M44 76 L58 48 L68 66 L76 54 L92 78 Z" fill="#c9973f" stroke="#3b2414" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M58 48 L62.5 57 L58 60 L53.5 57 Z" fill="#fffaf0"/>
+    <path d="M58 48 L68 66 L62 72 Z M76 54 L92 78 L83 78 Z" fill="#a5582e"/>
+    <!-- route to the X -->
+    <path d="M46 88 Q64 80 76 88 T96 84" stroke="#a5582e" stroke-width="2.8" fill="none" stroke-dasharray="1 5.5" stroke-linecap="round"/>
+    <path d="M93 79 l7 7 M100 79 l-7 7" stroke="#a5582e" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- compass star -->
+    <path d="M94 32 L96.5 40 L104 42.5 L96.5 45 L94 53 L91.5 45 L84 42.5 L91.5 40 Z" fill="#c9973f" stroke="#3b2414" stroke-width="2" stroke-linejoin="round"/>
   </g>
-  <circle cx="64" cy="66" r="42" fill="none" stroke="#3b2414" stroke-width="4"/>
-  <!-- orbit ring, front half -->
-  <path d="M7.2 84.4 A60 17 -18 0 0 120.8 47.6" transform="" fill="none" stroke="#3b2414" stroke-width="4" stroke-linecap="round"/>
-  <!-- star -->
-  <path d="M106 14 L109 24 L119 27 L109 30 L106 40 L103 30 L93 27 L103 24 Z" fill="#c9973f" stroke="#3b2414" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- rolls -->
+  <rect x="10" y="12" width="108" height="18" rx="9" fill="url(#roll)" stroke="#3b2414" stroke-width="4"/>
+  <rect x="10" y="98" width="108" height="18" rx="9" fill="url(#roll)" stroke="#3b2414" stroke-width="4"/>
+  <ellipse cx="18" cy="21" rx="3" ry="5" fill="#6e4628"/><ellipse cx="18" cy="107" rx="3" ry="5" fill="#6e4628"/>
 </svg>
