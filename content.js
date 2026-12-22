@@ -59,6 +59,7 @@
   // roads (whiter than any land colour), yellow/orange main roads and badges, and blue water.
   // Masks are computed per colour channel, summed into alpha, and the original pixels kept there.
   var keyMasks = el("feColorMatrix", { type: "matrix", result: "m3", values: "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" });
+  var keyGlacier = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mg", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -50 50 0 0" });
   var keyWhite = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mw", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
   // water on its own, so a style can fade Google's blue sea (to show its own) without losing roads
   var keyWater = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mwW", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
@@ -69,7 +70,13 @@
   var keyWaterPick = el("feComponentTransfer", { in: "wsrc", result: "wpick" });
   var keyFilter = el("filter", { id: "rs-key", "color-interpolation-filters": "sRGB", x: "0", y: "0", width: "1", height: "1" }, [
     keyMasks,
-    el("feColorMatrix", { in: "m3", type: "matrix", result: "ma", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
+    el("feColorMatrix", { in: "m3", type: "matrix", result: "ma0", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
+    // Google's glacier and ice-field fill is bluish white: drop it where it is wide (thin
+    // bluish-white bits are road casings and must stay)
+    keyGlacier,
+    el("feMorphology", { in: "mg", operator: "erode", radius: "2.5", result: "mgE" }),
+    el("feMorphology", { in: "mgE", operator: "dilate", radius: "4", result: "mgB" }),
+    el("feComposite", { in: "ma0", in2: "mgB", operator: "out", result: "ma" }),
     keyWhite,
     // keep white only where it is thin (label halos, icon strokes): wide white areas such as
     // glaciers and ice fields are Google's fill, not labels, and must let the relief through
@@ -113,18 +120,25 @@
     var S = [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]], tm = [];
     for (var ri = 0; ri < 3; ri++) { for (var ci = 0; ci < 3; ci++) tm.push(f4((ri === ci ? 1 - t : 0) + t * S[ri][ci])); tm.push("0", "0"); }
     tm.push("0", "0", "0", "1", "0");
+    if (s.decorLamp) { // Lamplight: roads become dim gold lines on the dark paper
+      var gold = [0.62, 0.48, 0.27]; tm = [];
+      for (var gi = 0; gi < 3; gi++) tm.push(f4(0.2126 * gold[gi]), f4(0.7152 * gold[gi]), f4(0.0722 * gold[gi]), "0", "0");
+      tm.push("0", "0", "0", "1", "0");
+    }
     keyTone.setAttribute("values", tm.join(" "));
     keyWaterFlood.setAttribute("flood-color", s.waterTint || "#6f9a96");
     keyWaterPick.setAttribute("in", s.waterTint ? "wtint" : "wsrc");
     // R: text and dark icons (darker than any land)   G: roads and water (the only colours with
     // blue above green)   B: orange/pink badges and labels (red far above blue)
-    keyMasks.setAttribute("values", [
-      -gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85,
-      -20, -gC, gC, 0, -gC * 0.008 + 20 * 0.9,   // ...but not near-white (Google's bluish glacier fill)
-      gY, 0, -gY, 0, -gY * 0.2,
-      0, 0, 0, 0, 1].map(f4).join(" "));
+    var own = s.decor === "fantasy" && s.decorLabels !== "google"; // Fantasy letters its own names
+    keyMasks.setAttribute("values", (own ? [0, 0, 0, 0, 0] : [-gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85]).concat([
+      0, -gC, gC, 0, -gC * 0.008,
+    ]).concat(own ? [0, 0, 0, 0, 0] : [gY, 0, -gY, 0, -gY * 0.2]).concat([
+      0, 0, 0, 0, 1]).map(f4).join(" "));
+    keyGlacier.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", [20, -gC, gC, 0, -gC * 0.008 - 20 * 0.9].map(f4).join(" ")].join(" "));
     // alpha: white label halos and icon symbols (red and blue both near full: no land is that white)
-    keyWhite.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", [gH, 0, gH, 0, -gH * 1.945].map(f4).join(" ")].join(" "));
+    // (styles with their own lettering keep none: Google's white outlines would be left as boxes)
+    keyWhite.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", (own ? [0, 0, 0, 0, 0] : [gH, 0, gH, 0, -gH * 1.945]).map(f4).join(" ")].join(" "));
   }
   (document.body || document.documentElement).appendChild(svg);
 
@@ -469,7 +483,9 @@
   // Folds, torn edges and the compass rose: fixed to the screen, like the edges of the sheet.
   function drawFrame(cv, w, h) {
     var s = state, on = s.enabled && !comparing && isMapView() && s.heightStrength > 0 && RSDecor.wanted(s);
-    var key = [w, h, on, s.decor, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, window.devicePixelRatio].join("|");
+    var key = [w, h, on, s.decor, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, s.decorLamp, window.devicePixelRatio,
+      s.decor === "fantasy" && typeof RSEngrave !== "undefined" ? RSEngrave.last.key + "|" + fontsReady : ""].join("|");
+    cv.__w = w; cv.__h = h;
     if (cv.__key === key) return;
     cv.__key = key;
     var any = on && RSDecor.frame(cv, w, h, s, Math.min(2, window.devicePixelRatio || 1));
@@ -1061,6 +1077,7 @@
           try { RSDecor.draw(dctx, decorInfo(plan, c.entries, scale, dc.width, dc.height, v, lo, hi), s); } catch (e) { console.warn("Wonder Maps drawings:", e); }
         }
         document.documentElement.classList.toggle("rs-trails-on", !!dc && s.trails === "on" && v.z >= 12.5);
+        if (dc && s.decor === "fantasy") document.querySelectorAll("canvas.rs-frame").forEach(function (fc) { if (fc.__w) drawFrame(fc, fc.__w, fc.__h); });
         // place the image where this view was, inside the moving wrapper
         layer.__margin = M;
         layer.style.left = posX + "px"; layer.style.top = posY + "px";
@@ -1094,10 +1111,25 @@
     }
 
     function decorInfo(plan, entries, scale, W, H, v, lo, hi) {
-      var t0 = plan.tiles[0], offx = (t0.wx - t0.x) * 256, step = plan.step;
+      var t0 = plan.tiles[0], offx = (t0.wx - t0.x) * 256, step = plan.step, nT = Math.pow(2, t0.z), fb = {};
+      // a tile that failed or hasn't arrived: borrow a coarser one already loaded, so the
+      // drawings never mistake the gap for land
+      function entryAt(ix, iy) {
+        var en = entries[ix + "," + iy];
+        if (en) return en;
+        var key = ix + "," + iy;
+        if (key in fb) return fb[key];
+        var wx = ((ix % nT) + nT) % nT, got = null;
+        for (var dz = 1; dz <= 4 && t0.z - dz >= 0 && !got; dz++) {
+          var pe = cache.get((t0.z - dz) + "/" + (wx >> dz) + "/" + (iy >> dz));
+          if (pe) got = subEntry(pe, dz, wx & ((1 << dz) - 1), iy & ((1 << dz) - 1));
+        }
+        fb[key] = got;
+        return got;
+      }
       function elevPx(px, py) {
         var tx = plan.x0 + (px + 1.5) * step, ty = plan.y0 + (py + 1.5) * step;
-        var ix = Math.floor(tx / 256), iy = Math.floor(ty / 256), en = entries[ix + "," + iy];
+        var ix = Math.floor(tx / 256), iy = Math.floor(ty / 256), en = entryAt(ix, iy);
         if (!en) return NaN;
         var fx = (tx - ix * 256) / 4 - 0.5, fy = (ty - iy * 256) / 4 - 0.5;
         var x0 = Math.max(0, Math.min(63, Math.floor(fx))), y0 = Math.max(0, Math.min(63, Math.floor(fy)));
@@ -1105,8 +1137,21 @@
         var sm = en.small;
         return (sm[y0 * 64 + x0] * (1 - ax) + sm[y0 * 64 + x1] * ax) * (1 - ay) + (sm[y1 * 64 + x0] * (1 - ax) + sm[y1 * 64 + x1] * ax) * ay;
       }
+      // full-resolution heights (for the engraved hachures)
+      var lix = NaN, liy = NaN, lf = null;
+      function elevHi(px, py) {
+        var tx = plan.x0 + (px + 1.5) * step, ty = plan.y0 + (py + 1.5) * step;
+        var ix = Math.floor(tx / 256), iy = Math.floor(ty / 256), f;
+        if (ix === lix && iy === liy) f = lf;
+        else { var en = entryAt(ix, iy); f = en ? (en.f || tileFloats(en)) : null; lix = ix; liy = iy; lf = f; }
+        if (!f) return NaN;
+        var fx = tx - ix * 256 - 0.5, fy = ty - iy * 256 - 0.5;
+        var x0 = Math.max(0, Math.min(255, Math.floor(fx))), y0 = Math.max(0, Math.min(255, Math.floor(fy)));
+        var x1 = Math.min(255, x0 + 1), y1 = Math.min(255, y0 + 1), ax = Math.max(0, Math.min(1, fx - x0)), ay = Math.max(0, Math.min(1, fy - y0));
+        return (f[y0 * 256 + x0] * (1 - ax) + f[y0 * 256 + x1] * ax) * (1 - ay) + (f[y1 * 256 + x0] * (1 - ax) + f[y1 * 256 + x1] * ax) * ay;
+      }
       return {
-        W: W, H: H, scale: scale, tz: t0.z, vz: v.z, lo: lo, hi: hi,
+        W: W, H: H, scale: scale, tz: t0.z, vz: v.z, lo: lo, hi: hi, elevHi: elevHi,
         tilePxPerCss: step * scale,
         mPerTilePx: 40075016.686 * Math.cos(v.lat * Math.PI / 180) / (256 * Math.pow(2, t0.z)),
         elevPx: elevPx,
@@ -1464,6 +1509,21 @@
     requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { reply({ ok: true, view: Height && location.href }); }, 30); }); });
     return true;
   });
+
+  // ---- Period typefaces for the Fantasy lettering ----
+  var fontsReady = false;
+  (function loadFonts() {
+    var list = [["RSFell", "fonts/fell.woff2", "normal"], ["RSFell", "fonts/fell-italic.woff2", "italic"], ["RSFellSC", "fonts/fell-sc.woff2", "normal"]];
+    Promise.all(list.map(function (f) {
+      return fetch(chrome.runtime.getURL(f[1])).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+        var ff = new FontFace(f[0], buf, { style: f[2] }); document.fonts.add(ff); return ff.load();
+      });
+    })).then(function () {
+      fontsReady = true;
+      if (typeof RSEngrave !== "undefined") RSEngrave.setFontsReady();
+      if (state && state.decor === "fantasy") Height.refresh();
+    }, function (e) { console.warn("Wonder Maps fonts:", e); });
+  })();
 
   // ---- Storage sync ----
   // sea-creature woodcuts for the fantasy drawings (packaged with the extension)

@@ -37,7 +37,8 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Coloured Pencil** | Crayon colours on white paper, dark graphite shading |
 | **Motor Atlas** | 1950s road atlas: flat pastel layer tints, mint to lilac |
 | **Linocut** | Bold carved relief, black ink on kraft paper |
-| **Fantasy Realm** | An old hand-drawn chart: mottled vellum, a ruled border, wave-hatched seas, one compass rose with rhumb lines, hand-coloured coasts, mountain ranges drawn as massed hatched peaks along the real ridgelines, a few genuine 16th-century sea monsters (woodcuts from Olaus Magnus's Carta Marina, 1539) in open water, teal-washed water, and roads and labels in sepia ink printed into the paper |
+| **Fantasy Realm** | An engraved explorer's chart in the manner of 18th and 19th-century survey maps. Relief is drawn as hachures: fine strokes running down every real slope between unseen contour levels, heavy on steep ground and finer on slopes facing the light, as on the Swiss Dufour map. Cliffs are drawn as lines with ticks on the drop side; woodland as small trees on gentler ground. Google's own text is replaced by period lettering in IM Fell English: towns with engraved circle symbols, peaks with small triangles, seas and rivers in spaced italics along their course, ranges and parks in small capitals. Copperplate water (fine ripple lines widening from the shore, ruled open sea), an uneven hand-coloured coastal wash, a portolan compass rose with its web of rhumb lines, a title cartouche naming the country in view with a scale in leagues, miles, furlongs or chains, a few 16th-century sea creatures (Olaus Magnus, *Carta Marina*, 1539), and pictorial mountains only at continental scale. |
+| **Lamplight** | The same engraved chart in gold ink on dark umber paper, with sea-green water lettering, dim gold roads and a warm pool of lamplight. |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
@@ -112,6 +113,10 @@ Recolour works by building masks from Google's fixed palette: water is distinctl
 ## Data
 
 Elevation: [Mapterhorn](https://mapterhorn.com) (© Mapterhorn; sources listed at [mapterhorn.com/attribution](https://mapterhorn.com/attribution)), global 30 m Copernicus data plus finer regional data. Fallback: Terrain Tiles on AWS Open Data (Tilezen/Mapzen), compiled from SRTM, GMTED2010, NED, ETOPO1 and other public sources.
+
+Lettering, cliffs and woodland in Fantasy Realm and Lamplight: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
+Typeface: IM Fell English and IM Fell English SC by Igino Marini, revivals of the 17th-century Fell types, under the SIL Open Font License (`fonts/OFL.txt`).
 
 Hiking trails: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
 

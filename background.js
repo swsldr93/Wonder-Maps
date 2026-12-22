@@ -145,7 +145,7 @@ async function getTrails(z, x, y) {
         if (keys.length > VT_MAX) await Promise.all(keys.slice(0, keys.length - VT_MAX).map(function (k) { return cache.delete(k); }));
       }
     }
-    return buf.byteLength ? RSVT.decode(await gunzipIfNeeded(buf)) : { ext: 4096, lines: [] };
+    return buf.byteLength ? RSVT.decode(await gunzipIfNeeded(buf), z) : { ext: 4096, lines: [] };
   })();
   vtPending.set(key, job);
   job.finally(function () { vtPending.delete(key); });

@@ -130,10 +130,26 @@ var RSDecor = (function () {
     if (!cg.Dland) return;
     var c = document.createElement("canvas"); c.width = cg.gw; c.height = cg.gh;
     var x = c.getContext("2d"), img = x.createImageData(cg.gw, cg.gh), d = img.data, L = hexRgb(landCol), S = hexRgb(seaCol);
-    for (var q = 0; q < cg.sea.length; q++) {
-      var o = q * 4;
-      if (cg.sea[q]) { var ds = cg.Dsea[q]; if (ds < 7) { d[o] = S[0]; d[o + 1] = S[1]; d[o + 2] = S[2]; d[o + 3] = Math.round(255 * 0.30 * Math.pow(1 - ds / 7, 1.4)); } }
-      else { var dl = cg.Dland[q]; if (dl < 6) { d[o] = L[0]; d[o + 1] = L[1]; d[o + 2] = L[2]; d[o + 3] = Math.round(255 * 0.42 * Math.pow(1 - dl / 6, 1.2)); } }
+    // brush unevenness: world-anchored noise (~90 screen px), so the wash pans with the map
+    var nc = 90 * info.tilePxPerCss;
+    function noise(px, py) {
+      var w = info.toWorld(px, py), fx = w[0] / nc, fy = w[1] / nc, i = Math.floor(fx), j = Math.floor(fy), ax = fx - i, ay = fy - j;
+      ax = ax * ax * (3 - 2 * ax); ay = ay * ay * (3 - 2 * ay);
+      return (hash(i, j, 71) * (1 - ax) + hash(i + 1, j, 71) * ax) * (1 - ay) + (hash(i, j + 1, 71) * (1 - ax) + hash(i + 1, j + 1, 71) * ax) * ay;
+    }
+    for (var jj = 0; jj < cg.gh; jj++) for (var ii = 0; ii < cg.gw; ii++) {
+      var q = jj * cg.gw + ii, o = q * 4, nz = noise(ii * cg.cs, jj * cg.cs);
+      if (cg.sea[q]) {
+        var ds = cg.Dsea[q], lim = 5 + nz * 4;
+        if (ds < lim) { d[o] = S[0]; d[o + 1] = S[1]; d[o + 2] = S[2]; d[o + 3] = Math.round(255 * 0.24 * Math.pow(1 - ds / lim, 1.3) * (0.6 + 0.8 * nz)); }
+      } else {
+        var dl = cg.Dland[q], lim2 = 4 + nz * 5;
+        if (dl < lim2) {
+          // watercolour pools darker at the edge where the wash dried
+          var pool = 1 + 0.9 * Math.exp(-Math.pow((dl - lim2 * 0.82) / (lim2 * 0.12), 2));
+          d[o] = L[0]; d[o + 1] = L[1]; d[o + 2] = L[2]; d[o + 3] = Math.min(255, Math.round(255 * 0.36 * Math.pow(1 - dl / lim2, 0.8) * (0.55 + 0.9 * nz) * pool));
+        }
+      }
     }
     x.putImageData(img, 0, 0);
     g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
@@ -294,79 +310,74 @@ var RSDecor = (function () {
   }
 
   function fantasy(g, info, s) {
-    var k = info.scale, ink = s.decorInk || "#3a2a1c", paperCol = s.decorPaper || s.neutralColor || "#efe2c4";
+    var k = info.scale, ink = s.decorInk || "#2b1d12", paperCol = s.decorPaper || s.neutralColor || "#efe2c4";
     var wash = rgba(s.decorWash || "#8a6234", 0.22);
-    var tz = info.tz, mpp = info.mPerTilePx;
+    var tz = info.tz, mpp = info.mPerTilePx, vz = info.vz || tz;
     g.save();
     g.lineCap = "round"; g.lineJoin = "round";
-    paper(g, info, s, 0.8 + (s.paperWear || 0) * 0.07);
+    paper(g, info, s, (s.decorPaperTex == null ? 1 : s.decorPaperTex) * (0.8 + (s.paperWear || 0) * 0.07));
     var cg = coastGrid(info);
     coastWash(g, info, cg, s.decorCoast || "#7f9a4f", s.decorSea || "#5f9493");
-    seaHatch(g, info, cg, k, ink);
-    waterLines(g, cg, k, ink);
-
-    // ---- mountains along the real ridgelines ----
-    // Sample a world-fixed grid ~15 screen px apart. A sample becomes a peak if it rises well
-    // above the low ground within ~3 cells AND is the highest of its neighbours, so peaks land
-    // on summits and ridge crests and chain along ranges; lesser rises become foothills.
-    var cellCss = 14, cell = cellCss * info.tilePxPerCss;
-    var mPerCss = info.tilePxPerCss * mpp, zoomIn = Math.max(0, Math.min(1, (15.5 - tz) / 3.5));
     var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
-    var cx0 = Math.floor(a0[0] / cell) - 2, cx1 = Math.ceil(a1[0] / cell) + 2, cy0 = Math.floor(a0[1] / cell) - 2, cy1 = Math.ceil(a1[1] / cell) + 4;
-    var nx = cx1 - cx0 + 1, ny = cy1 - cy0 + 1, glyphs = [];
-    if (zoomIn > 0 && nx * ny < 40000) {
-      var E = new Float32Array(nx * ny), PX = new Float32Array(nx * ny), PY = new Float32Array(nx * ny);
-      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
-        var cx = cx0 + i, cy = cy0 + j, q = j * nx + i;
-        var p = info.fromWorld((cx + 0.2 + hash(cx, cy, tz * 7 + 1) * 0.6) * cell, (cy + 0.2 + hash(cx, cy, tz * 7 + 2) * 0.6) * cell);
-        PX[q] = p[0]; PY[q] = p[1]; E[q] = info.elevPx(p[0], p[1]);
-      }
-      var need = Math.max(60, Math.min(350, 0.05 * mPerCss * 24 * 3));
-      for (j = 2; j < ny - 2; j++) for (i = 2; i < nx - 2; i++) {
-        q = j * nx + i; var e = E[q];
-        if (!(e > 0.5)) continue;
-        var mn = e, mx = e;
-        for (var dj = -3; dj <= 3; dj++) for (var di = -3; di <= 3; di++) {
-          var jj = j + dj, ii = i + di; if (jj < 0 || ii < 0 || jj >= ny || ii >= nx) continue;
-          var v = E[jj * nx + ii]; if (v !== v) continue;
-          if (v < mn) mn = v; if (v > mx) mx = v;
-        }
-        // "top": how near this spot is to the local crest (1 = the highest point around)
-        var sc = (e - mn) / need, top = (e - mn) / Math.max(1, mx - mn), hh = hash(cx0 + i, cy0 + j, tz * 7 + 3);
-        if (hh > zoomIn) continue;
-        if (sc > 1.6 && top > 0.66 && hh < zoomIn * 0.7) glyphs.push({ x: PX[q], y: PY[q], m: true, sz: Math.min(2.2, 0.6 + sc * 0.16 + top * 0.4), h: hash(cx0 + i, cy0 + j, 77), rel: Math.max(0, Math.min(1, (e - info.lo) / Math.max(50, info.hi - info.lo))) });
-        else if (sc > 0.8 && top > 0.5 && hh < 0.45) glyphs.push({ x: PX[q], y: PY[q], m: false, sz: Math.min(1.2, 0.6 + sc * 0.2), h: hash(cx0 + i, cy0 + j, 78) });
-      }
-    }
-    glyphs.sort(function (a, b) { return a.y - b.y; });
-    glyphs.forEach(function (gl) {
-      var r = rng(gl.h);
-      if (gl.m) mountain(g, r, gl.x, gl.y + 10 * k, (16 + 20 * gl.sz) * k, (20 + 15 * gl.sz) * k, k, ink, paperCol, wash, gl.rel, Math.max(0, 1 - gl.sz / 1.4) * 0.8);
-      else hill(g, r, gl.x, gl.y + 4 * k, (3.5 + 3 * gl.sz) * k, (14 + 8 * gl.sz) * k, k, ink, paperCol, wash);
-    });
 
-    // ---- sea creatures: few, in open water only (world cells ~650 px apart) ----
-    if (spritesReady && SPRITES.length) {
-      var big = 650 * info.tilePxPerCss;
-      var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
-      for (var by = by0; by <= by1; by++) for (var bx = bx0; bx <= bx1; bx++) {
-        if (hash(bx, by, tz * 13 + 5) > 0.55) continue;
-        var q2 = info.fromWorld((bx + 0.2 + hash(bx, by, tz * 13 + 6) * 0.6) * big, (by + 0.2 + hash(bx, by, tz * 13 + 7) * 0.6) * big);
-        var sp = SPRITES[Math.floor(hash(bx, by, 99) * SPRITES.length)];
-        var sw = (110 + hash(bx, by, 97) * 40) * k, sh = sw * sp.img.naturalHeight / sp.img.naturalWidth;
-        var clear = seaDist(cg, q2[0], q2[1]) >= 0;
-        for (var t2 = 0; t2 < 16 && clear; t2++) {
-          var ang = t2 * 0.3927;
-          if (seaDist(cg, q2[0] + Math.cos(ang) * sw * 0.65, q2[1] + Math.sin(ang) * sh * 0.75) < 0) clear = false;
+    function peaksAndCreatures() {
+      // ---- a few pictorial peaks, only for the great ranges when zoomed out ----
+      if (vz <= 8.5) {
+        var cellCss = 26, cell = cellCss * info.tilePxPerCss, mPerCss = info.tilePxPerCss * mpp;
+        var cx0 = Math.floor(a0[0] / cell) - 2, cx1 = Math.ceil(a1[0] / cell) + 2, cy0 = Math.floor(a0[1] / cell) - 2, cy1 = Math.ceil(a1[1] / cell) + 3;
+        var nx = cx1 - cx0 + 1, ny = cy1 - cy0 + 1, glyphs = [];
+        if (nx * ny < 30000) {
+          var E = new Float32Array(nx * ny), PX = new Float32Array(nx * ny), PY = new Float32Array(nx * ny), i, j, q;
+          for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+            var cx = cx0 + i, cy = cy0 + j; q = j * nx + i;
+            var p = info.fromWorld((cx + 0.3 + hash(cx, cy, tz * 7 + 1) * 0.4) * cell, (cy + 0.3 + hash(cx, cy, tz * 7 + 2) * 0.4) * cell);
+            PX[q] = p[0]; PY[q] = p[1]; E[q] = info.elevPx(p[0], p[1]);
+          }
+          var need = Math.max(250, 0.12 * mPerCss * cellCss * 3);
+          for (j = 2; j < ny - 2; j++) for (i = 2; i < nx - 2; i++) {
+            q = j * nx + i; var e = E[q], best = true, mn = e;
+            if (!(e > 300)) continue;
+            for (var dj = -2; dj <= 2 && best; dj++) for (var di = -2; di <= 2; di++) {
+              var v = E[(j + dj) * nx + i + di]; if (v !== v) continue;
+              if (v > e) { best = false; break; } if (v < mn) mn = v;
+            }
+            if (best && e - mn > need) glyphs.push({ x: PX[q], y: PY[q], pr: e - mn, h: hash(cx0 + i, cy0 + j, 77), rel: Math.max(0, Math.min(1, (e - info.lo) / Math.max(50, info.hi - info.lo))) });
+          }
         }
-        if (!clear) continue;
-        g.save(); g.translate(q2[0], q2[1]);
-        if (hash(bx, by, 98) < 0.5) g.scale(-1, 1);
-        g.globalAlpha = 0.95;
-        g.drawImage(sp.img, -sw / 2, -sh / 2, sw, sh);
-        g.restore();
+        glyphs.sort(function (a, b) { return b.pr - a.pr; });
+        var kept = [];
+        glyphs.forEach(function (gl) { if (kept.length < 9 && kept.every(function (o) { return Math.hypot(o.x - gl.x, o.y - gl.y) > 150 * k; })) kept.push(gl); });
+        kept.sort(function (a, b) { return a.y - b.y; });
+        kept.forEach(function (gl) {
+          var r = rng(gl.h), sz = Math.min(1.6, 0.8 + gl.pr / (need * 6));
+          mountain(g, r, gl.x, gl.y + 8 * k, (20 + 14 * sz) * k, (22 + 12 * sz) * k, k, ink, paperCol, wash, gl.rel, 0);
+        });
+      }
+      // ---- sea creatures: few and large, in open water only ----
+      if (spritesReady && SPRITES.length) {
+        var big = 950 * info.tilePxPerCss;
+        var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
+        for (var by = by0; by <= by1; by++) for (var bx = bx0; bx <= bx1; bx++) {
+          if (hash(bx, by, tz * 13 + 5) > 0.45) continue;
+          var q2 = info.fromWorld((bx + 0.2 + hash(bx, by, tz * 13 + 6) * 0.6) * big, (by + 0.2 + hash(bx, by, tz * 13 + 7) * 0.6) * big);
+          var sp = SPRITES[Math.floor(hash(bx, by, 99) * SPRITES.length)];
+          var sw = (150 + hash(bx, by, 97) * 60) * k, sh = sw * sp.img.naturalHeight / sp.img.naturalWidth;
+          var clear = seaDist(cg, q2[0], q2[1]) >= 14;
+          for (var t2 = 0; t2 < 16 && clear; t2++) {
+            var ang = t2 * 0.3927;
+            if (seaDist(cg, q2[0] + Math.cos(ang) * sw * 0.65, q2[1] + Math.sin(ang) * sh * 0.75) < 4) clear = false;
+          }
+          if (!clear) continue;
+          g.save(); g.translate(q2[0], q2[1]);
+          if (hash(bx, by, 98) < 0.5) g.scale(-1, 1);
+          g.globalCompositeOperation = "multiply"; g.globalAlpha = 0.85;
+          g.drawImage(sp.img, -sw / 2, -sh / 2, sw, sh);
+          g.restore();
+        }
       }
     }
+    if (typeof RSEngrave !== "undefined") RSEngrave.draw(g, info, s, cg, { ink: ink, paper: paperCol, beforeLabels: peaksAndCreatures });
+    else peaksAndCreatures();
     g.restore();
   }
 
@@ -472,11 +483,17 @@ var RSDecor = (function () {
     // yellowing: the whole sheet warms and dulls with age
     if (lv) { g.fillStyle = "rgba(196,150,80," + Math.min(0.2, lv * 0.017) + ")"; g.fillRect(0, 0, w, h); }
     // edge darkening, like old paper (more with age)
-    var age = fantasyOn ? 0.18 + lv * 0.035 : lv * 0.05;
+    var age = fantasyOn ? 0.34 + lv * 0.035 : lv * 0.05;
     if (age > 0) {
-      var gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) * 0.6);
-      gr.addColorStop(0, "rgba(120,80,40,0)"); gr.addColorStop(0.7, "rgba(120,80,40," + (age * 0.35) + ")"); gr.addColorStop(1, "rgba(95,60,25," + Math.min(0.6, age) + ")");
+      var lamp = !!s.decorLamp, ec = lamp ? "8,5,2" : "95,60,25", mc = lamp ? "20,12,5" : "120,80,40";
+      var gr = g.createRadialGradient(w * 0.46, h * 0.44, Math.min(w, h) * 0.22, w / 2, h / 2, Math.hypot(w, h) * 0.6);
+      gr.addColorStop(0, "rgba(" + mc + ",0)"); gr.addColorStop(0.62, "rgba(" + mc + "," + (age * 0.3) + ")"); gr.addColorStop(1, "rgba(" + ec + "," + Math.min(0.75, age * (lamp ? 1.6 : 1)) + ")");
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      if (lamp) { // a warm pool of lamplight towards the middle
+        var gl2 = g.createRadialGradient(w * 0.45, h * 0.42, 0, w * 0.45, h * 0.42, Math.min(w, h) * 0.55);
+        gl2.addColorStop(0, "rgba(255,190,110,0.10)"); gl2.addColorStop(1, "rgba(255,190,110,0)");
+        g.save(); g.globalCompositeOperation = "screen"; g.fillStyle = gl2; g.fillRect(0, 0, w, h); g.restore();
+      }
     }
     // ruled border with a graduated band, as on old charts
     if (fantasyOn) {
@@ -526,19 +543,80 @@ var RSDecor = (function () {
     }
     // ---- the sheet's edge: torn (7+), scorched (9+), burnt away with a tear (11) ----
     if (fantasyOn) {
-      // one compass rose, with faint rhumb lines running out from it across the chart
-      var cx = w - 95, cy = h - 250, L = Math.hypot(w, h);
-      g.save(); g.lineWidth = 0.6;
-      for (var ri = 0; ri < 32; ri++) {
-        var an = ri / 32 * 6.2832;
-        g.strokeStyle = ri % 4 === 0 ? ink : (ri % 2 === 0 ? (s.decorRed || "#9b3a26") : "#3f6b4c");
-        g.globalAlpha = ri % 4 === 0 ? 0.2 : 0.14;
-        g.beginPath(); g.moveTo(cx + Math.cos(an) * 30, cy + Math.sin(an) * 30); g.lineTo(cx + Math.cos(an) * L, cy + Math.sin(an) * L); g.stroke();
-      }
+      var red = s.decorRed || "#8e2f1e", green = s.decorGreen || "#3f6b4c";
+      // portolan network: the main rose and sixteen satellite points on a circle about it,
+      // each sending out faint rhumb lines across the chart
+      var cx = w - 105, cy = h - 260, L = Math.hypot(w, h), RR = Math.min(w, h) * 0.42;
+      g.save(); g.lineWidth = 0.55;
+      var nodes = [[cx, cy]];
+      for (var ni = 0; ni < 16; ni++) nodes.push([cx + Math.cos(ni / 16 * 6.2832) * RR, cy + Math.sin(ni / 16 * 6.2832) * RR]);
+      nodes.forEach(function (nd, idx) {
+        for (var ri = 0; ri < 16; ri++) {
+          var an = ri / 16 * 6.2832;
+          g.strokeStyle = ri % 4 === 0 ? ink : (ri % 2 === 0 ? red : green);
+          g.globalAlpha = (ri % 4 === 0 ? 0.16 : 0.1) * (idx ? 0.75 : 1);
+          g.beginPath(); g.moveTo(nd[0] + Math.cos(an) * (idx ? 4 : 30), nd[1] + Math.sin(an) * (idx ? 4 : 30)); g.lineTo(nd[0] + Math.cos(an) * L, nd[1] + Math.sin(an) * L); g.stroke();
+        }
+      });
       g.restore();
-      compass(g, cx, cy, 46, ink, paperCol, s.decorRed || "#9b3a26", true);
+      compass(g, cx, cy, 52, ink, paperCol, red, true);
+      cartouche(g, w, h, s, ink, paperCol, red);
     }
     return true;
+  }
+  // Title cartouche (top right, clear of Google's search box) with a scale bar in period units.
+  var ROMAN = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  function roman(n) { var o = ""; ROMAN.forEach(function (p) { while (n >= p[0]) { o += p[1]; n -= p[0]; } }); return o; }
+  function cartouche(g, w, h, s, ink, paperCol, red) {
+    if (typeof RSEngrave === "undefined") return;
+    var last = RSEngrave.last, t = last.title, F = RSEngrave.face;
+    var name = t ? t.name : "Terra Incognita", sea = t && t.kind === "sea";
+    var line1 = sea ? "A New Chart of" : !t ? "A Chart of the Unknown Country" : t.kind === "island" ? "A New Map of the Isle of" :
+      (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "A New Map of the Country about" : "A New Map of";
+    if (t && t.kind === "island") name = name.replace(/^(Isle of|Island of)\s+/i, "");
+    var big = name.toUpperCase(), line3 = "Drawn from the latest Surveys \u00b7 " + roman(new Date().getFullYear());
+    g.save();
+    g.font = F("sc", 22); g.letterSpacing = "3px";
+    var bw = Math.max(g.measureText(big).width, 150) + 70;
+    g.letterSpacing = "0px"; g.font = F("it", 11.5); bw = Math.max(bw, g.measureText(line1).width + 60, g.measureText(line3).width + 60);
+    bw = Math.min(bw, w * 0.42);
+    var bh = 128, x = w - bw - 38, y = 74;
+    // shadow, scroll-ended ribbon frame
+    g.fillStyle = "rgba(40,25,10,0.18)"; g.fillRect(x + 4, y + 5, bw, bh);
+    g.fillStyle = paperCol; g.globalAlpha = 0.96; g.fillRect(x, y, bw, bh); g.globalAlpha = 1;
+    g.strokeStyle = ink; g.lineWidth = 1.6; g.strokeRect(x, y, bw, bh);
+    g.lineWidth = 0.6; g.strokeRect(x + 5, y + 5, bw - 10, bh - 10);
+    // curled corners
+    [[x, y, 1, 1], [x + bw, y, -1, 1], [x, y + bh, 1, -1], [x + bw, y + bh, -1, -1]].forEach(function (c) {
+      g.beginPath(); g.arc(c[0] + c[2] * 9, c[1] + c[3] * 9, 6, 0, 6.2832); g.fillStyle = paperCol; g.fill(); g.lineWidth = 1; g.stroke();
+      g.beginPath(); g.arc(c[0] + c[2] * 9, c[1] + c[3] * 9, 2.5, 0, 6.2832); g.stroke();
+    });
+    g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = ink;
+    g.font = F("it", 11.5); g.fillText(line1, x + bw / 2, y + 28);
+    g.font = F("sc", 22); g.letterSpacing = "3px"; g.fillStyle = red;
+    var fit = Math.min(1, (bw - 30) / Math.max(1, g.measureText(big).width));
+    g.save(); g.translate(x + bw / 2, y + 56); g.scale(fit, 1); g.fillText(big, 0, 0); g.restore();
+    g.letterSpacing = "0px"; g.fillStyle = ink;
+    // flourishes either side of the rule
+    g.lineWidth = 0.8; g.beginPath(); g.moveTo(x + 22, y + 66); g.quadraticCurveTo(x + bw / 2, y + 62, x + bw - 22, y + 66); g.stroke();
+    g.font = F("it", 10.5); g.fillText(line3, x + bw / 2, y + 82);
+    // scale bar
+    var mpc = last.mPerCss;
+    if (mpc > 0) {
+      var units = [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
+      for (var u = 0; u < units.length && !pick; u++) {
+        var px1 = units[u][1] / mpc;
+        if (px1 <= (bw - 90) / 2) { var n = [1, 2, 3, 4, 5, 10, 20, 50, 100].filter(function (v) { return v * px1 <= bw - 90; }).pop(); if (n && n * px1 > 50) pick = [units[u][0], n, px1]; }
+      }
+      if (!pick) { var u0 = units[units.length - 1]; pick = [u0[0], 1, u0[1] / mpc]; }
+      var sbw = pick[1] * pick[2], sx = x + (bw - sbw) / 2, sy = y + 98, segs = Math.min(pick[1], 5), sw2 = sbw / segs;
+      for (var si = 0; si < segs; si++) { g.fillStyle = si % 2 ? paperCol : ink; g.fillRect(sx + si * sw2, sy, sw2, 4); }
+      g.strokeStyle = ink; g.lineWidth = 0.8; g.strokeRect(sx, sy, sbw, 4);
+      g.fillStyle = ink; g.font = F("rm", 9.5); g.textAlign = "center";
+      g.fillText("0", sx, sy + 15); g.fillText(String(pick[1]), sx + sbw, sy + 15);
+      g.font = F("it", 9.5); g.fillText(pick[0], sx + sbw / 2, sy + 16);
+    }
+    g.restore();
   }
   function compass(g, x, y, R, ink, paperCol, red, withN) {
     g.save(); g.translate(x, y); g.strokeStyle = ink; g.lineJoin = "round";
@@ -639,6 +717,8 @@ var RSDecor = (function () {
     }
     g.restore();
   }
+
+  if (typeof RSEngrave !== "undefined") RSEngrave.init({ hash: hash, rng: rng, rgba: rgba, hexRgb: hexRgb, vtTile: function (z, x, y) { return trailTile(z, x, y); } });
 
   function draw(g, info, s) {
     if (s.decor === "fantasy") fantasy(g, info, s);
