@@ -431,6 +431,22 @@
 (function () {
   var btn = document.getElementById("snap");
   if (!btn) return;
+  // credit line in the corner: map data belongs to Google, elevation to its open-data sources
+  function stamp(url, done) {
+    var im = new Image();
+    im.onload = function () {
+      var c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+      var g = c.getContext("2d"); g.drawImage(im, 0, 0);
+      var k = Math.max(1, im.width / 1400), text = "Map data \u00a9 Google \u00b7 Elevation: Mapterhorn, AWS Terrain Tiles \u00b7 Wonder Maps";
+      g.font = Math.round(11 * k) + "px system-ui, sans-serif";
+      var tw = g.measureText(text).width, pad = 6 * k, h = 18 * k;
+      g.fillStyle = "rgba(255,255,255,0.72)"; g.fillRect(im.width - tw - pad * 2, im.height - h, tw + pad * 2, h);
+      g.fillStyle = "rgba(30,30,30,0.9)"; g.textBaseline = "middle"; g.fillText(text, im.width - tw - pad, im.height - h / 2);
+      done(c.toDataURL("image/png"));
+    };
+    im.onerror = function () { done(url); };
+    im.src = url;
+  }
   function send(tabId, msg) { return new Promise(function (res) { chrome.tabs.sendMessage(tabId, msg, function (r) { void chrome.runtime.lastError; res(r); }); }); }
   btn.addEventListener("click", function () {
     var label = btn.lastChild;
@@ -443,15 +459,15 @@
           var err = chrome.runtime.lastError;
           send(tab.id, { type: "rs-clean", on: false });
           if (err || !url) { label.textContent = " Couldn't capture"; return; }
-          chrome.storage.local.get(["rs_view", "rs_settings"], function (st) {
-            var v = st.rs_view, styleName = (RS_STYLES.find(function (x) { return st.rs_settings && x.id === st.rs_settings.styleId; }) || {}).name || "Relief Studio";
+          stamp(url, function (url) { chrome.storage.local.get(["rs_view", "rs_settings"], function (st) {
+            var v = st.rs_view, styleName = (RS_STYLES.find(function (x) { return st.rs_settings && x.id === st.rs_settings.styleId; }) || {}).name || "Wonder Maps";
             var place = v ? v.lat.toFixed(3) + " " + v.lng.toFixed(3) + " z" + Math.round(v.z) : "map";
             var a = document.createElement("a");
-            a.href = url; a.download = ("Relief Studio - " + styleName + " - " + place + ".png").replace(/[^A-Za-z0-9 ._-]/g, "");
+            a.href = url; a.download = ("Wonder Maps - " + styleName + " - " + place + ".png").replace(/[^A-Za-z0-9 ._-]/g, "");
             document.body.appendChild(a); a.click(); a.remove();
             label.textContent = " Saved";
-            setTimeout(function () { label.textContent = " Save picture"; }, 1800);
-          });
+            setTimeout(function () { label.textContent = " Picture"; }, 1800);
+          }); });
         });
       });
     });

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="g"><circle cx="64" cy="66" r="42"/></clipPath>
+  </defs>
+  <!-- orbit ring, back half -->
+  <ellipse cx="64" cy="66" rx="60" ry="17" transform="rotate(-18 64 66)" fill="none" stroke="#1f3a4d" stroke-width="4"/>
+  <!-- globe -->
+  <circle cx="64" cy="66" r="42" fill="#2f8a83"/>
+  <g clip-path="url(#g)">
+    <g fill="none" stroke="#f3e6c8" stroke-width="2.2" opacity=".85">
+      <ellipse cx="64" cy="66" rx="14" ry="42"/>
+      <ellipse cx="64" cy="66" rx="30" ry="42"/>
+      <line x1="64" y1="20" x2="64" y2="112"/>
+      <path d="M20 52 Q64 44 108 52"/>
+      <path d="M20 80 Q64 72 108 80"/>
+    </g>
+    <!-- mountains -->
+    <path d="M14 112 L46 62 L58 78 L76 46 L114 112 Z" fill="#e9a83a"/>
+    <path d="M76 46 L114 112 L84 112 L80 84 L70 74 Z" fill="#d6603f"/>
+    <path d="M46 62 L58 78 L52 112 L40 112 L44 88 Z" fill="#d6603f" opacity=".9"/>
+    <path d="M76 46 L83 59 L78 57 L74 62 L70 56 Z" fill="#f8efdc"/>
+  </g>
+  <circle cx="64" cy="66" r="42" fill="none" stroke="#1f3a4d" stroke-width="4"/>
+  <!-- orbit ring, front half -->
+  <path d="M7.2 84.4 A60 17 -18 0 0 120.8 47.6" transform="" fill="none" stroke="#1f3a4d" stroke-width="4" stroke-linecap="round"/>
+  <!-- star -->
+  <path d="M106 14 L109 24 L119 27 L109 30 L106 40 L103 30 L93 27 L103 24 Z" fill="#e9a83a" stroke="#1f3a4d" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

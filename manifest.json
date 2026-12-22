@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Relief Studio for Google Maps",
+  "name": "Wonder Maps for Google Maps™",
   "version": "1.20.0",
-  "description": "Colour-grade Google Maps: relief, colour by height, recolour, presets. Settings stick between visits.",
+  "description": "Explore Google Maps™ as a beautiful paper map: shaded relief, classic atlas colours and hand-drawn charts of landforms worldwide.",
   "permissions": [
     "storage",
     "unlimitedStorage",
@@ -10,7 +10,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Relief Studio",
+    "default_title": "Wonder Maps",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -71,5 +71,6 @@
         "https://maps.google.com/*"
       ]
     }
-  ]
+  ],
+  "short_name": "Wonder Maps"
 }
