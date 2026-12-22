@@ -65,10 +65,12 @@ var RSVT = (function () {
     if (cur && cur.length >= 2) parts.push(cur);
     return parts;
   }
-  var LAYERS = { transportation: 1, place: 1, mountain_peak: 1, water_name: 1, waterway: 1, park: 1, landcover: 1 };
+  var LAYERS = { transportation: 1, place: 1, mountain_peak: 1, water_name: 1, waterway: 1, park: 1, landcover: 1, boundary: 1 };
+  // roads for the engraved styles: 1 motorway/trunk, 2 primary, 3 secondary, 4 tertiary, 5 minor, 6 railway
+  var ROAD = { motorway: 1, trunk: 1, primary: 2, secondary: 3, tertiary: 4, minor: 5 };
 
   function decode(u8, z) {
-    var r = new Reader(u8), out = { ext: 4096, lines: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], de: {} };
+    var r = new Reader(u8), out = { ext: 4096, lines: [], roads: [], borders: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], de: {} };
     while (r.p < u8.length) {
       var t = r.varint();
       if ((t >> 3) !== 3 || (t & 7) !== 2) { r.skip(t & 7); continue; }
@@ -97,8 +99,20 @@ var RSVT = (function () {
         var p = {};
         for (var k = 0; k + 1 < tags.length; k += 2) p[keys[tags[k]]] = vals[tags[k + 1]];
         var parts, q;
+        if (name === "boundary") {
+          if (type !== 2 || p.maritime || (p.admin_level !== 2 && p.admin_level !== 4)) continue;
+          parts = geomParts(geom);
+          for (q = 0; q < parts.length; q++) if (parts[q].length > 3) out.borders.push([p.admin_level].concat(parts[q]));
+          continue;
+        }
         if (name === "transportation") {
           if (type !== 2) continue;
+          var rk = ROAD[p.class] || (p.class === "rail" && p.subclass === "rail" ? 6 : 0);
+          if (rk && p.brunnel !== "tunnel" && (rk < 5 || z == null || z >= 12) && p.service !== "yard" && p.service !== "siding") {
+            parts = geomParts(geom);
+            for (q = 0; q < parts.length; q++) if (parts[q].length > 3) out.roads.push([rk].concat(parts[q]));
+            continue;
+          }
           var kind = kindOf(p);
           if (!kind) continue;
           parts = geomParts(geom);

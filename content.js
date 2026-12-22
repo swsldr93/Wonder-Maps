@@ -131,9 +131,7 @@
     // R: text and dark icons (darker than any land)   G: roads and water (the only colours with
     // blue above green)   B: orange/pink badges and labels (red far above blue)
     var own = s.decor === "fantasy" && s.decorLabels !== "google"; // Fantasy letters its own names
-    keyMasks.setAttribute("values", (own ? [0, 0, 0, 0, 0] : [-gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85]).concat([
-      0, -gC, gC, 0, -gC * 0.008,
-    ]).concat(own ? [0, 0, 0, 0, 0] : [gY, 0, -gY, 0, -gY * 0.2]).concat([
+    keyMasks.setAttribute("values", (own ? [0, 0, 0, 0, 0] : [-gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85]).concat(own ? [0, 0, 0, 0, 0] : [0, -gC, gC, 0, -gC * 0.008]).concat(own ? [0, 0, 0, 0, 0] : [gY, 0, -gY, 0, -gY * 0.2]).concat([
       0, 0, 0, 0, 1]).map(f4).join(" "));
     keyGlacier.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", [20, -gC, gC, 0, -gC * 0.008 - 20 * 0.9].map(f4).join(" ")].join(" "));
     // alpha: white label halos and icon symbols (red and blue both near full: no land is that white)

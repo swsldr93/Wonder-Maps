@@ -232,6 +232,52 @@ var RSEngrave = (function () {
     g.restore();
   }
 
+  // ---------- roads, railways and borders ----------
+  function polyPath2(list) {
+    var P = new Path2D();
+    list.forEach(function (p) { P.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); });
+    return P;
+  }
+  // hand-tinted band along frontiers (under the hachures)
+  function borderBands(g, info, borders, col, vz) {
+    var k = info.scale, c2 = [], c4 = [];
+    borders.forEach(function (b) { (b.lv === 2 ? c2 : c4).push(b.pts); });
+    g.save(); g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = col;
+    if (c2.length) { g.globalAlpha = 0.26; g.lineWidth = 8 * k; g.stroke(polyPath2(c2)); }
+    if (c4.length && vz >= 5) { g.globalAlpha = 0.13; g.lineWidth = 5 * k; g.stroke(polyPath2(c4)); }
+    g.restore();
+  }
+  function borderLines(g, info, borders, ink, vz) {
+    var k = info.scale, c2 = [], c4 = [];
+    borders.forEach(function (b) { (b.lv === 2 ? c2 : c4).push(b.pts); });
+    g.save(); g.strokeStyle = ink; g.lineCap = "butt"; g.lineJoin = "round";
+    if (c4.length && vz >= 5) { g.globalAlpha = 0.6; g.lineWidth = 0.85 * k; g.setLineDash([5 * k, 3 * k]); g.stroke(polyPath2(c4)); }
+    if (c2.length) { g.globalAlpha = 0.9; g.lineWidth = 1.4 * k; g.setLineDash([9 * k, 3 * k, 2 * k, 3 * k]); g.stroke(polyPath2(c2)); }
+    g.restore();
+  }
+  // roads as on engraved maps: main roads double-ruled (inked edges, coloured or paper centre),
+  // lesser roads single lines, railways the black-and-white chequered line
+  function roads(g, info, list, ink, paperCol, fill, vz) {
+    if (!list.length) return;
+    var k = info.scale, zf = Math.max(0.55, Math.min(1.15, (vz - 5) / 8)), maxRank = vz < 8 ? 2 : vz < 10 ? 3 : vz < 12 ? 4 : 6;
+    var by = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+    list.forEach(function (r) { if (r.rk <= maxRank || r.rk === 6 && vz >= 9) by[r.rk].push(r.pts); });
+    var P = {}; for (var r = 1; r <= 6; r++) P[r] = by[r].length ? polyPath2(by[r]) : null;
+    g.save(); g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = ink;
+    if (P[5]) { g.globalAlpha = 0.6; g.lineWidth = 0.6 * k * zf; g.stroke(P[5]); }
+    if (P[4]) { g.globalAlpha = 0.85; g.lineWidth = 1.0 * k * zf; g.stroke(P[4]); }
+    // casings first, so junctions join cleanly, then the centres
+    var cas = { 1: 3.8, 2: 3.1, 3: 2.5 }, mid = { 1: 2.1, 2: 1.6, 3: 1.2 };
+    g.globalAlpha = 1;
+    [3, 2, 1].forEach(function (rk) { if (P[rk]) { g.strokeStyle = ink; g.lineWidth = cas[rk] * k * zf; g.stroke(P[rk]); } });
+    [3, 2, 1].forEach(function (rk) { if (P[rk]) { g.strokeStyle = rk === 3 ? paperCol : fill; g.lineWidth = mid[rk] * k * zf; g.stroke(P[rk]); } });
+    if (P[6]) {
+      g.lineCap = "butt"; g.strokeStyle = ink; g.lineWidth = 2.3 * k * zf; g.stroke(P[6]);
+      g.strokeStyle = paperCol; g.lineWidth = 1.1 * k * zf; g.setLineDash([5 * k, 5 * k]); g.stroke(P[6]); g.setLineDash([]);
+    }
+    g.restore();
+  }
+
   // ---------- engraved water ----------
   // Fine ripple lines following the coast, spreading wider apart away from the shore.
   function ripples(g, cg, k, ink, soft) {
@@ -444,7 +490,7 @@ var RSEngrave = (function () {
     var k = info.scale, vz = info.vz || 0;
     // features from the coarser tiles
     var zl = Math.max(0, Math.min(14, Math.floor(vz) - 1));
-    var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [], de: {} }, cl = [], wd = [];
+    var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [], de: {} }, cl = [], wd = [], rd = [], bd = [];
     viewTiles(info, zl, function (d, P) {
       if (d.de) for (var dk in d.de) feats.de[dk] = d.de[dk];
       (d.places || []).forEach(function (p) { var q = P(p[0], p[1]); feats.places.push({ x: q[0], y: q[1], cls: p[2], rank: p[3], name: p[4], capital: p[5] }); });
@@ -454,13 +500,19 @@ var RSEngrave = (function () {
       (d.rivers || []).forEach(function (r) { feats.rivers.push({ cls: r[0], name: r[1], pts: toPts(r, 2, P) }); });
       (d.parks || []).forEach(function (p) { var q = P(p[0], p[1]); feats.parks.push({ x: q[0], y: q[1], cls: p[2], name: p[3] }); });
       if (vz >= 12) (d.cliffs || []).forEach(function (c) { cl.push(toPts(c, 0, P)); });
+      (d.roads || []).forEach(function (r) { rd.push({ rk: r[0], pts: toPts(r, 1, P) }); });
+      (d.borders || []).forEach(function (b) { bd.push({ lv: b[0], pts: toPts(b, 1, P) }); });
       if (vz >= 10.5) (d.woods || []).forEach(function (w) { wd.push(toPts(w, 0, P)); });
     });
+    var red = s.decorRed || "#8e2f1e", roadFill = s.decorRoadFill || red, band = s.decorBorder || red;
     seaRuling(g, info, cg, k, waterInk);
     ripples(g, cg, k, waterInk, s.decorLamp ? 0.5 : 1);
+    borderBands(g, info, bd, band, vz);
     var G = hachures(g, info, s, ink);
     woods(g, info, wd, ink, paperCol, G);
     cliffs(g, info, cl, ink);
+    roads(g, info, rd, ink, paperCol, roadFill, vz);
+    borderLines(g, info, bd, ink, vz);
     if (opt.beforeLabels) opt.beforeLabels();
     var title = lettering(g, info, s, feats, ink, waterInk, paperCol);
     LAST.mPerCss = info.mPerTilePx * info.tilePxPerCss;
