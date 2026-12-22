@@ -150,7 +150,7 @@
     var own = s.decor === "fantasy" && s.decorLabels !== "google"; // Fantasy letters its own names
     keyMasks.setAttribute("values", (own ? [0, 0, 0, 0, 0] : [-gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85]).concat(own ? [0, 0, 0, 0, 0] : [0, -gC, gC, 0, -gC * 0.008]).concat(own ? [0, 0, 0, 0, 0] : [gY, 0, -gY, 0, -gY * 0.2]).concat([
       0, 0, 0, 0, 1]).map(f4).join(" "));
-    var icons = own && s.decorIcons !== "off";
+    var icons = own && s.icons !== "off";
     // R: magenta, pink, purple, red   G: orange   B: blue      (ic4 alpha: green)
     keyIcon.setAttribute("values", icons ? [3, -6, 1, 0, -0.5, 4, -2, -4, 0, -1.4, -4, -3, 4, 0, -0.2, 0, 0, 0, 1, 0].map(f4).join(" ") : "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0");
     keyIcon2.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", (icons ? [-5, 5, -2, 0, -1.2] : [0, 0, 0, 0, 0]).map(f4).join(" ")].join(" "));

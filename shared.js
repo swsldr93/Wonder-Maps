@@ -45,6 +45,7 @@ var RS_DEFAULTS = {
   labelContrast: 100,     // %, how much darker labels are drawn under relief styles
   layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   decor: "off",           // "fantasy": sketched mountains, coast ripples, sea creatures, compass
+  icons: "on",            // "on": Google's place icons stay visible (inked) on styles with their own lettering
   trails: "on",           // "on": hiking trails from OpenStreetMap (OpenFreeMap tiles) from zoom 13
   paperWear: 0,           // 0-11: foxing, stains, coffee rings, splatters, folds, tears, burns
   decorInk: "#3a2a1c",
@@ -361,7 +362,7 @@ var RS_STYLES = [
     swatch: "radial-gradient(ellipse at 40% 55%,#e6d3a8 0 30%,#2a1d10 31% 32%,#e6d3a8 33%),linear-gradient(135deg,#e6d3a8,#c9ad7c)",
     values: { heightRamp: "parchment", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
       contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e6d3a8", neutralColor: "#e6d3a8",
-      seaColor: "#e6d3a8", seaStrength: 100, decor: "fantasy", decorKind: "hollandia", decorIcons: "off", decorCoast: "#9b7b45", decorSea: "#7b8f84",
+      seaColor: "#e6d3a8", seaStrength: 100, decor: "fantasy", decorKind: "hollandia", decorCoast: "#9b7b45", decorSea: "#7b8f84",
       paperWear: 2, keepWater: 0, inkSepia: 85, labelContrast: 100, labelBlend: "multiply", decorInk: "#2a1d10", decorPaper: "#e9d7ae",
       decorWaterInk: "#2a1d10", decorRed: "#8e2f1e", grain: 40, vignette: 25 } },
   { id: "goldenage", name: "Golden Age Atlas", note: "After Blaeu and Ortelius: molehill mountains, stippled seas, galleons, the Maelstrom, hand-coloured frontiers",
@@ -392,7 +393,7 @@ var RS_STYLES = [
     swatch: "repeating-conic-gradient(from 0deg at 50% 50%,rgba(163,38,27,.55) 0 1deg,transparent 1deg 22.5deg),repeating-conic-gradient(from 11deg at 50% 50%,rgba(61,107,58,.5) 0 1deg,transparent 1deg 22.5deg),#e6d3a8",
     values: { heightRamp: "vellum", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
       contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e6d3a8", neutralColor: "#e6d3a8",
-      seaColor: "#e6d3a8", seaStrength: 100, decor: "fantasy", decorKind: "portolan", decorIcons: "off", decorCoast: "#b48a4a", decorSea: "#8aa092",
+      seaColor: "#e6d3a8", seaStrength: 100, decor: "fantasy", decorKind: "portolan", decorCoast: "#b48a4a", decorSea: "#8aa092",
       decorShips: true, decorCreatures: "off", paperWear: 2, keepWater: 0, inkSepia: 85, labelContrast: 100, labelBlend: "multiply",
       decorInk: "#2a1d10", decorPaper: "#e9d7ae", decorWaterInk: "#2a1d10", decorRed: "#a3261b", decorGreen: "#3d6b3a", grain: 40, vignette: 22 } },
   { id: "genshtab", name: "General Staff", note: "A Soviet General Staff topographic sheet: brown contours, green woods, Cyrillic names, kilometre grid, sheet number",
@@ -407,7 +408,7 @@ var RS_STYLES = [
     swatch: "radial-gradient(circle at 50% 50%,#ecd9b0 0 38%,#4f7f5c 39% 60%,#b3261e 61% 66%,#ecd9b0 67%)",
     values: { heightRamp: "vellum", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
       contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e8d3a6", neutralColor: "#e8d3a6",
-      seaColor: "#4f7f5c", seaStrength: 100, decor: "fantasy", decorKind: "mappa", decorScript: "fraktur", decorIcons: "off",
+      seaColor: "#4f7f5c", seaStrength: 100, decor: "fantasy", decorKind: "mappa", decorScript: "fraktur",
       decorCoast: "none", decorMount: "#b07a3e", decorRiver: "#2f5e9e", paperWear: 3, keepWater: 0, inkSepia: 85, waterTint: "#4f7f5c",
       labelContrast: 100, labelBlend: "multiply", decorInk: "#2a1a10", decorPaper: "#ecd9b0", decorWaterInk: "#1f3a6b", decorRed: "#b3261e",
       grain: 40, vignette: 25 } },
