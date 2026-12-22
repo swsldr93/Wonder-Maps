@@ -1314,15 +1314,18 @@
     // steady rate, the relief is stretched live during pinches; until then it hides as before.
     var tp = null, cal = { plain: [], ctrl: [] };
     try { chrome.storage.local.get("rs_zoomcal", function (r) { if (r && r.rs_zoomcal) cal = r.rs_zoomcal; }); } catch (e) {}
+    // Until a rate is learned, start from what Chrome reports: a pinch arrives as ctrl+wheel with
+    // deltaY = -100·ln(scale), and Google follows the fingers, so levels = -deltaY / (100·ln 2).
+    // Two-finger scrolling has no such rule; this is a typical Google Maps rate, corrected after one gesture.
+    var RATE0 = { ctrl: 1 / (100 * Math.LN2), plain: 0.0035 };
     function calRate(kind) {
       var a = cal[kind] || [];
-      if (a.length < 2) return 0;
+      if (!a.length) return RATE0[kind];
       var recent = a.slice(-4);
-      if (!recent.some(function (x) { return Math.abs(x.dz - Math.round(x.dz)) > 0.05; })) return 0; // whole levels only
+      if (!recent.some(function (x) { return Math.abs(x.dz - Math.round(x.dz)) > 0.05; })) return a.length >= 2 ? 0 : RATE0[kind]; // whole levels only
       var ks = recent.map(function (x) { return x.k; }).sort(function (p, q) { return p - q; });
       var mid = ks[ks.length >> 1];
-      if (!(mid > 0) || ks[0] < mid * 0.6 || ks[ks.length - 1] > mid * 1.6) return 0; // not steady yet
-      return mid;
+      return mid > 0 ? mid : RATE0[kind];
     }
     function learnZoom() {
       clearTimeout(predTimer); pred = null;
@@ -1515,7 +1518,11 @@
       if (/zoom[ -]?in|widget-zoom-in/i.test(lab)) centreZoom(1);
       else if (/zoom[ -]?out|widget-zoom-out/i.test(lab)) centreZoom(-1);
     }, true);
-    window.addEventListener("dblclick", function (e) { if (onMap(e)) { start("zoom"); scheduleEnd(350); } }, true);
+    window.addEventListener("dblclick", function (e) {
+      if (!onMap(e)) return;
+      if (Height.onWheelNotch(e.shiftKey ? -1 : 1, e.clientX, e.clientY)) { clearTimeout(endTimer); if (!moving) { moving = true; apply(); } scheduleEnd(600); return; }
+      start("zoom"); scheduleEnd(350);
+    }, true);
     window.addEventListener("keydown", function (e) {
       var t = e.target;
       if (t && (t.isContentEditable || /INPUT|TEXTAREA/.test(t.tagName))) return;
