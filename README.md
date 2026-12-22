@@ -46,6 +46,7 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Tanaka** | Illuminated contours after Kitiro Tanaka (1950): on grey paper, each contour is white where the slope faces the light and black where it faces away, thicker the more squarely it faces, so the land reads as lit terraces. Best on volcanoes and smooth uplands (Fuji, Aso, Izu). |
 | **Dufour** | In the manner of the Dufour map of Switzerland: black copperplate hachures on white, fine on slopes facing the north-west light and heavy in shadow, roman lettering, no colour. |
 | **Hollandia Nova** | A Dutch discovery chart of the 1640s: an engraved shoreline with ripple lines, coastal places named at right angles to the shore, the interior left blank, rhumb lines, a compass rose and the odd sea creature. |
+| **Golden Age Atlas** | After Blaeu and Ortelius: rows of molehill mountains shaded on one side, stippled seas, galleons, the Maelstrom and sea creatures, each frontier washed in its own colour, a strapwork cartouche with a Latin title and a scale in German miles. |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.

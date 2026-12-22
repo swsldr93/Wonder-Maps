@@ -303,12 +303,71 @@ var RSDecor = (function () {
   // ---- sea creatures: woodcuts from Olaus Magnus's Carta Marina (1539), public domain ----
   var SPRITES = [], spritesReady = false;
   function loadSprites(urlFor, done) {
-    var names = ["serpent", "maned", "ziphius", "swine", "swallow"], left = names.length;
+    var names = ["serpent", "maned", "ziphius", "swine", "swallow", "lobster"], left = names.length;
     names.forEach(function (n) {
       var im = new Image();
       im.onload = im.onerror = function () { if (im.naturalWidth) SPRITES.push({ name: n, img: im }); if (!--left) { spritesReady = true; if (done) done(); } };
       im.src = urlFor("img/creatures/" + n + ".png");
     });
+  }
+
+  // An engraved galleon, sailing before the wind (units ~100 wide, scaled by S)
+  function galleon(g, x, y, S, ink, paperCol, red, flip) {
+    g.save(); g.translate(x, y); g.scale(flip ? -S : S, S); g.lineJoin = "round"; g.lineCap = "round"; g.strokeStyle = ink;
+    // sea under the bow and stern
+    g.lineWidth = 0.9; g.globalAlpha = 0.7; g.beginPath();
+    for (var wv = -50; wv < 56; wv += 12) { g.moveTo(wv, 14); g.quadraticCurveTo(wv + 6, 10, wv + 12, 14); }
+    g.stroke(); g.globalAlpha = 1;
+    // hull, with planking
+    var hull = new Path2D("M-44 -8 L-31 -8 L-27 -3 L30 -3 L38 -12 L45 -14 Q41 4 30 12 L-27 12 Q-41 8 -44 -8 Z");
+    g.fillStyle = paperCol; g.fill(hull);
+    g.save(); g.clip(hull); g.lineWidth = 0.7; g.beginPath();
+    for (var pl = -6; pl < 13; pl += 3) { g.moveTo(-46, pl); g.lineTo(46, pl - 2); }
+    g.stroke(); g.restore();
+    g.lineWidth = 1.3; g.stroke(hull);
+    // masts, bowsprit, rigging
+    var masts = [[-18, 46], [4, 64], [25, 52]];
+    g.lineWidth = 1.4; g.beginPath();
+    masts.forEach(function (m) { g.moveTo(m[0], -3); g.lineTo(m[0], -m[1]); });
+    g.moveTo(38, -12); g.lineTo(60, -24); g.stroke();
+    g.lineWidth = 0.45; g.globalAlpha = 0.8; g.beginPath();
+    masts.forEach(function (m) { g.moveTo(m[0], -m[1]); g.lineTo(-40, -6); g.moveTo(m[0], -m[1]); g.lineTo(44, -12); });
+    g.stroke(); g.globalAlpha = 1;
+    // square sails bellying to the right, shaded on the lee side
+    function sail(cx, top, bot, w) {
+      var P = new Path2D();
+      P.moveTo(cx - w / 2, top); P.quadraticCurveTo(cx, top - 3, cx + w / 2, top);
+      P.quadraticCurveTo(cx + w / 2 + 7, (top + bot) / 2, cx + w / 2, bot); P.quadraticCurveTo(cx, bot + 5, cx - w / 2, bot);
+      P.quadraticCurveTo(cx - w / 2 + 5, (top + bot) / 2, cx - w / 2, top); P.closePath();
+      g.fillStyle = paperCol; g.fill(P); g.save(); g.clip(P); g.lineWidth = 0.55; g.beginPath();
+      for (var h = cx + w * 0.15; h < cx + w / 2 + 8; h += 2.2) { g.moveTo(h, top); g.lineTo(h + 2, bot + 4); }
+      g.stroke(); g.restore(); g.lineWidth = 1; g.stroke(P);
+    }
+    sail(4, -60, -42, 26); sail(4, -38, -12, 36); sail(25, -48, -33, 22); sail(25, -30, -10, 28);
+    // lateen on the mizzen
+    var lat = new Path2D("M-18 -44 L-34 -8 L-18 -10 Z"); g.fillStyle = paperCol; g.fill(lat); g.lineWidth = 1; g.stroke(lat);
+    // pennants
+    g.fillStyle = red;
+    masts.forEach(function (m) { g.beginPath(); g.moveTo(m[0], -m[1]); g.lineTo(m[0] + 12, -m[1] - 2); g.lineTo(m[0], -m[1] - 5); g.closePath(); g.fill(); });
+    g.restore();
+  }
+  // The Maelstrom: an engraved whirlpool spiral with breaking water round it
+  function whirlpool(g, x, y, R, ink) {
+    g.save(); g.translate(x, y); g.strokeStyle = ink; g.lineCap = "round";
+    for (var arm = 0; arm < 3; arm++) {
+      g.beginPath();
+      for (var t = 0; t <= 1.001; t += 0.01) {
+        var a = arm * 2.094 + t * 9.4, r = R * (1 - t * 0.92), px = Math.cos(a) * r, py = Math.sin(a) * r * 0.7;
+        if (t === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.globalAlpha = 0.75; g.lineWidth = Math.max(0.6, R / 40); g.stroke();
+    }
+    g.globalAlpha = 0.5; g.lineWidth = Math.max(0.5, R / 60);
+    for (var c = 0; c < 18; c++) {
+      var b = c / 18 * 6.2832, cx = Math.cos(b) * R * 1.12, cy = Math.sin(b) * R * 0.78;
+      g.beginPath(); g.arc(cx, cy, R * 0.09, b + 2.2, b + 4.2); g.stroke();
+    }
+    g.restore();
   }
 
   function fantasy(g, info, s) {
@@ -356,11 +415,25 @@ var RSDecor = (function () {
         });
       }
       // ---- sea creatures: few and large, in open water only ----
+      var golden = s.decorKind === "golden";
+      if (golden) {
+        var red = s.decorRed || "#9b2f22";
+        var sc = 620 * info.tilePxPerCss;
+        var sx0 = Math.floor(a0[0] / sc) - 1, sx1 = Math.ceil(a1[0] / sc) + 1, sy0 = Math.floor(a0[1] / sc) - 1, sy1 = Math.ceil(a1[1] / sc) + 1;
+        for (var shy = sy0; shy <= sy1; shy++) for (var shx = sx0; shx <= sx1; shx++) {
+          var hv = hash(shx, shy, tz * 17 + 3);
+          if (hv > 0.62) continue;
+          var sp2 = info.fromWorld((shx + 0.2 + hash(shx, shy, tz * 17 + 4) * 0.6) * sc, (shy + 0.2 + hash(shx, shy, tz * 17 + 5) * 0.6) * sc);
+          if (seaDist(cg, sp2[0], sp2[1]) < 9) continue;
+          if (hv < 0.12) { if (seaDist(cg, sp2[0], sp2[1]) >= 16) whirlpool(g, sp2[0], sp2[1], 34 * k, s.decorWaterInk || ink); continue; }
+          galleon(g, sp2[0], sp2[1], 0.95 * k, ink, paperCol, red, hash(shx, shy, 6) < 0.5);
+        }
+      }
       if (spritesReady && SPRITES.length && s.decorCreatures !== "off") {
-        var big = 950 * info.tilePxPerCss;
+        var big = (golden ? 760 : 950) * info.tilePxPerCss;
         var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
         for (var by = by0; by <= by1; by++) for (var bx = bx0; bx <= bx1; bx++) {
-          if (hash(bx, by, tz * 13 + 5) > 0.45) continue;
+          if (hash(bx, by, tz * 13 + 5) > (golden ? 0.55 : 0.45)) continue;
           var q2 = info.fromWorld((bx + 0.2 + hash(bx, by, tz * 13 + 6) * 0.6) * big, (by + 0.2 + hash(bx, by, tz * 13 + 7) * 0.6) * big);
           var sp = SPRITES[Math.floor(hash(bx, by, 99) * SPRITES.length)];
           var sw = (150 + hash(bx, by, 97) * 60) * k, sh = sw * sp.img.naturalHeight / sp.img.naturalWidth;
@@ -595,6 +668,9 @@ var RSDecor = (function () {
     } else if (kind === "admiralty") {
       line1 = sea ? "Chart of" : t && t.kind === "island" ? "Chart of the Island of" : "Chart of the Coast about";
       line3 = "Soundings in Fathoms \u00b7 Surveyed by the Officers of H.M. Ships \u00b7 " + new Date().getFullYear();
+    } else if (kind === "golden") {
+      line1 = "Nova et Accurata Descriptio";
+      line3 = "Amstelodami \u00b7 Anno " + roman(new Date().getFullYear());
     } else if (kind === "dufour") {
       line1 = "Topographic Map of";
       line3 = "Engraved from the Federal Survey \u00b7 " + new Date().getFullYear();
@@ -624,6 +700,7 @@ var RSDecor = (function () {
     g.fillStyle = paperCol; g.globalAlpha = 0.96; g.fillRect(x, y, bw, bh); g.globalAlpha = 1;
     g.strokeStyle = ink; g.lineWidth = 1.6; g.strokeRect(x, y, bw, bh);
     g.lineWidth = 0.6; g.strokeRect(x + 5, y + 5, bw - 10, bh - 10);
+    if (kind === "golden") strapwork(g, x, y, bw, bh, ink, paperCol, red);
     // curled corners
     [[x, y, 1, 1], [x + bw, y, -1, 1], [x, y + bh, 1, -1], [x + bw, y + bh, -1, -1]].forEach(function (c) {
       g.beginPath(); g.arc(c[0] + c[2] * 9, c[1] + c[3] * 9, 6, 0, 6.2832); g.fillStyle = paperCol; g.fill(); g.lineWidth = 1; g.stroke();
@@ -643,6 +720,7 @@ var RSDecor = (function () {
     if (mpc > 0) {
       var units = de ? [["Deutsche Meilen", 7532.5], ["Kilometer", 1000], ["Ruthen", 3.766 * 10]] :
         kind === "admiralty" ? [["Nautical Miles", 1852], ["Cables", 185.2]] :
+        kind === "golden" ? [["Milliaria Germanica", 7408], ["Milliaria Italica", 1480], ["Stadia", 185]] :
         kind === "frontier" ? [["Miles", 1609.344], ["Rods", 5.0292 * 10]] :
         [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
       for (var u = 0; u < units.length && !pick; u++) {
@@ -657,6 +735,31 @@ var RSDecor = (function () {
       g.fillText("0", sx, sy + 15); g.fillText(String(pick[1]), sx + sbw, sy + 15);
       g.font = F("it", 9.5); g.fillText(pick[0] === "Ruthen" ? "Zehn Ruthen" : pick[0] === "Rods" ? "Ten Rods" : pick[0], sx + sbw / 2, sy + 16);
     }
+    g.restore();
+  }
+  // Dutch strapwork round the cartouche: scrolled brackets at the sides, a shell above, a drop below
+  function strapwork(g, x, y, bw, bh, ink, paperCol, red) {
+    g.save(); g.strokeStyle = ink; g.fillStyle = paperCol; g.lineJoin = "round"; g.lineCap = "round";
+    function volute(cx, cy, r, dir) {
+      g.beginPath();
+      for (var t = 0; t <= 1.001; t += 0.02) { var a = t * 11 * dir, rr = r * (1 - t * 0.85); var px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr; if (t === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+      g.lineWidth = 1.1; g.stroke();
+    }
+    [[-1, x], [1, x + bw]].forEach(function (sd) {
+      var ox = sd[1], d = sd[0];
+      var P = new Path2D();
+      P.moveTo(ox, y + 14); P.bezierCurveTo(ox + d * 26, y + 10, ox + d * 30, y + bh * 0.4, ox + d * 14, y + bh / 2);
+      P.bezierCurveTo(ox + d * 30, y + bh * 0.6, ox + d * 26, y + bh - 10, ox, y + bh - 14); P.closePath();
+      g.fill(P); g.lineWidth = 1.2; g.stroke(P);
+      volute(ox + d * 18, y + 20, 8, d); volute(ox + d * 18, y + bh - 20, 8, -d);
+      g.beginPath(); g.arc(ox + d * 16, y + bh / 2, 3, 0, 6.2832); g.fillStyle = red; g.fill(); g.fillStyle = paperCol;
+    });
+    // shell crest above and a drop below
+    var cx = x + bw / 2, R = 20;
+    g.beginPath(); g.moveTo(cx - R, y); g.arc(cx, y, R, Math.PI, 0); g.closePath(); g.fill(); g.lineWidth = 1.1; g.stroke();
+    g.lineWidth = 0.6; for (var f = 1; f < 9; f++) { var a = Math.PI + f / 9 * Math.PI; g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + Math.cos(a) * R, y + Math.sin(a) * R); g.stroke(); }
+    g.beginPath(); g.moveTo(cx - 16, y + bh); g.quadraticCurveTo(cx, y + bh + 26, cx + 16, y + bh); g.closePath(); g.fill(); g.lineWidth = 1.1; g.stroke();
+    volute(cx, y + bh + 11, 5, 1);
     g.restore();
   }
   // Edo: a tall paper title slip (daisen) with the name, a red seal, and a small scale in ri

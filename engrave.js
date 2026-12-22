@@ -243,16 +243,33 @@ var RSEngrave = (function () {
     return P;
   }
   // hand-tinted band along frontiers (under the hachures)
-  function borderBands(g, info, borders, col, vz) {
+  function borderBands(g, info, borders, col, vz, palette) {
     var k = info.scale, c2 = [], c4 = [];
+    if (palette) {   // each frontier washed in its own colour, as the colourists did
+      g.save(); g.lineCap = "round"; g.lineJoin = "round";
+      borders.forEach(function (b) {
+        var p = b.pts; if (p.length < 4) return;
+        g.strokeStyle = palette[Math.floor(jit(Math.round(p[0] / 50), Math.round(p[1] / 50), 81) * palette.length)];
+        g.globalAlpha = b.lv === 2 ? 0.42 : 0.22; g.lineWidth = (b.lv === 2 ? 10 : 6) * k;
+        var P = new Path2D(); P.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); g.stroke(P);
+      });
+      g.restore(); return;
+    }
     borders.forEach(function (b) { (b.lv === 2 ? c2 : c4).push(b.pts); });
     g.save(); g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = col;
     if (c2.length) { g.globalAlpha = 0.26; g.lineWidth = 8 * k; g.stroke(polyPath2(c2)); }
     if (c4.length && vz >= 5) { g.globalAlpha = 0.13; g.lineWidth = 5 * k; g.stroke(polyPath2(c4)); }
     g.restore();
   }
-  function borderLines(g, info, borders, ink, vz) {
+  function borderLines(g, info, borders, ink, vz, dotted) {
     var k = info.scale, c2 = [], c4 = [];
+    if (dotted) {
+      borders.forEach(function (b) { (b.lv === 2 ? c2 : c4).push(b.pts); });
+      g.save(); g.strokeStyle = ink; g.lineCap = "round";
+      if (c4.length && vz >= 5) { g.globalAlpha = 0.6; g.lineWidth = 1.1 * k; g.setLineDash([0.1, 3.2 * k]); g.stroke(polyPath2(c4)); }
+      if (c2.length) { g.globalAlpha = 0.9; g.lineWidth = 1.7 * k; g.setLineDash([0.1, 3.4 * k]); g.stroke(polyPath2(c2)); }
+      g.restore(); return;
+    }
     borders.forEach(function (b) { (b.lv === 2 ? c2 : c4).push(b.pts); });
     g.save(); g.strokeStyle = ink; g.lineCap = "butt"; g.lineJoin = "round";
     if (c4.length && vz >= 5) { g.globalAlpha = 0.6; g.lineWidth = 0.85 * k; g.setLineDash([5 * k, 3 * k]); g.stroke(polyPath2(c4)); }
@@ -433,6 +450,69 @@ var RSEngrave = (function () {
     lg.globalCompositeOperation = "destination-in"; lg.globalAlpha = 1; lg.imageSmoothingEnabled = true;
     lg.drawImage(m, -cg.cs / 2, -cg.cs / 2, cg.gw * cg.cs, cg.gh * cg.cs);
     g.drawImage(layer, 0, 0);
+  }
+
+  // ---------- Golden Age atlas: molehill mountains, stippled sea, coloured frontiers ----------
+  function molehills(g, info, G, ink, paperCol) {
+    if (!G) return;
+    var k = info.scale, cell = 30 * info.tilePxPerCss, a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
+    var x0 = Math.floor(a0[0] / cell) - 1, x1 = Math.ceil(a1[0] / cell) + 1, y0 = Math.floor(a0[1] / cell) - 1, y1 = Math.ceil(a1[1] / cell) + 2;
+    if ((x1 - x0) * (y1 - y0) > 20000) return;
+    var mPerPx = info.mPerTilePx * info.tilePxPerCss / k, cand = [], r = 18 * k;
+    for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) {
+      var p = info.fromWorld((xx + 0.2 + jit(xx, yy, 61) * 0.6) * cell, (yy + 0.2 + jit(xx, yy, 62) * 0.6) * cell);
+      var e = sampleE(G, p[0], p[1]);
+      if (!(e > 5)) continue;
+      var n = 0, mx = e, mn = e;
+      for (var a = 0; a < 12; a++) {
+        var rr = a < 6 ? r : r * 0.5, an = a * 1.047 + (a < 6 ? 0 : 0.52);
+        var v = sampleE(G, p[0] + Math.cos(an) * rr, p[1] + Math.sin(an) * rr);
+        if (v === v) { n++; if (v > mx) mx = v; if (v < mn) mn = v; }
+      }
+      if (n < 9 || mx > e + 0.35 * (mx - mn) + 1) continue;    // on the upper part of the ground, not in the valleys
+      cand.push([p[0], p[1], mx - mn, jit(xx, yy, 63)]);
+    }
+    if (!cand.length) return;
+    var rs = cand.map(function (c) { return c[2]; }).sort(function (a2, b2) { return a2 - b2; });
+    var thr = Math.max(rs[Math.floor(rs.length * 0.6)], Math.min(300, 0.1 * r * mPerPx));
+    var hills = cand.filter(function (c) { return c[2] >= thr; });
+    hills.sort(function (a2, b2) { return a2[1] - b2[1]; });
+    g.save(); g.lineJoin = "round"; g.lineCap = "round"; g.strokeStyle = ink;
+    hills.forEach(function (h) {
+      var f = Math.min(1.6, 0.7 + 0.45 * Math.log2(h[2] / thr));
+      var w = (17 + 9 * h[3]) * k * f, ht = (11 + 7 * h[3]) * k * f, x = h[0], y = h[1] + ht * 0.45;
+      var path = new Path2D();
+      path.moveTo(x - w / 2, y);
+      path.bezierCurveTo(x - w * 0.36, y - ht * 0.9, x - w * 0.1, y - ht * 1.05, x + w * 0.02, y - ht);
+      path.bezierCurveTo(x + w * 0.2, y - ht * 0.95, x + w * 0.4, y - ht * 0.65, x + w / 2, y);
+      g.globalAlpha = 0.22; g.fillStyle = ink;                // cast shadow to the lower right
+      g.beginPath(); g.ellipse(x + w * 0.35, y - ht * 0.02, w * 0.4, ht * 0.14, 0, 0, 6.2832); g.fill();
+      g.globalAlpha = 0.55; g.fillStyle = paperCol; g.fill(path);
+      g.save(); g.clip(path); g.globalAlpha = 0.85; g.lineWidth = 0.75 * k; g.beginPath();
+      var step = Math.max(1.7 * k, w / 9);
+      for (var t = x + w * 0.08; t < x + w * 0.6; t += step) { g.moveTo(t, y - ht * 1.1); g.quadraticCurveTo(t + w * 0.02, y - ht * 0.4, t + w * 0.12, y + 1); }
+      g.stroke(); g.restore();
+      g.globalAlpha = 1; g.lineWidth = 1.15 * k; g.stroke(path);
+    });
+    g.restore();
+  }
+  function seaStipple(g, info, cg, k, ink) {
+    if (!cg.anySea) return;
+    var sp = 3.2 * info.tilePxPerCss, a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
+    var x0 = Math.floor(a0[0] / sp), x1 = Math.ceil(a1[0] / sp), y0 = Math.floor(a0[1] / sp), y1 = Math.ceil(a1[1] / sp);
+    if ((x1 - x0) * (y1 - y0) > 900000) return;
+    var o = info.fromWorld(0, 0), q = info.fromWorld(sp, sp), sx = q[0] - o[0], sy = q[1] - o[1], P = new Path2D(), r = 0.45 * k;
+    for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) {
+      var px = o[0] + (xx + jit(xx, yy, 71)) * sx, py = o[1] + (yy + jit(xx, yy, 72)) * sy;
+      var i = Math.round(px / cg.cs), j = Math.round(py / cg.cs);
+      if (i < 0 || j < 0 || i >= cg.gw || j >= cg.gh) continue;
+      var qq = j * cg.gw + i;
+      if (!cg.sea[qq]) continue;
+      var ds = cg.Dsea ? cg.Dsea[qq] : 99, pr = 0.08 + 0.7 * Math.exp(-ds / 5);   // denser towards the shore
+      if (jit(xx, yy, 73) > pr) continue;
+      P.moveTo(px + r, py); P.arc(px, py, r, 0, 6.2832);
+    }
+    g.save(); g.fillStyle = ink; g.globalAlpha = 0.55; g.fill(P); g.restore();
   }
 
   // ---------- Frontier: rivers traced heavily, explorer's notes in empty country ----------
@@ -794,7 +874,17 @@ var RSEngrave = (function () {
     });
     var red = s.decorRed || "#8e2f1e", roadFill = s.decorRoadFill || red, band = s.decorBorder || red, G = null;
     feats.cg = cg;
-    if (kind === "hollandia") {
+    if (kind === "golden") {
+      seaStipple(g, info, cg, k, waterInk);
+      ripples(g, cg, k, waterInk, 0.75);
+      shoreline(g, cg, k, ink, 1.3);
+      borderBands(g, info, bd, band, vz, ["#d98c8c", "#e0bd52", "#86ad72", "#c79ad0", "#e39f62"]);
+      G = elevGrid(info, 3);
+      molehills(g, info, G, ink, paperCol);
+      woods(g, info, wd, ink, paperCol, null);
+      roads(g, info, rd, ink, paperCol, roadFill, vz, "thin");
+      borderLines(g, info, bd, ink, vz, true);
+    } else if (kind === "hollandia") {
       seaRuling(g, info, cg, k, waterInk);
       ripples(g, cg, k, waterInk, 1.35);
       shoreline(g, cg, k, ink, 1.5);
