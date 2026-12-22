@@ -123,7 +123,7 @@ Elevation: [Mapterhorn](https://mapterhorn.com) (© Mapterhorn; sources listed a
 
 Lettering, cliffs and woodland in Fantasy Realm and Lamplight: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
-Typefaces: IM Fell English and IM Fell English SC by Igino Marini, revivals of the 17th-century Fell types (`fonts/OFL.txt`); UnifrakturMaguntia by j. 'mach' wust and Peter Wiegel, and UnifrakturCook (`fonts/OFL-Unifraktur*.txt`); Pinyon Script (`fonts/OFL-PinyonScript.txt`); Yuji Syuku (`fonts/OFL-YujiSyuku.txt`). All under the SIL Open Font License. Kanji in the Edo style use the fonts already on your computer.
+Typefaces: IM Fell English and IM Fell English SC by Igino Marini, revivals of the 17th-century Fell types (`fonts/OFL.txt`); UnifrakturMaguntia by j. 'mach' wust and Peter Wiegel, and UnifrakturCook (`fonts/OFL-Unifraktur*.txt`); Pinyon Script (`fonts/OFL-PinyonScript.txt`); Yuji Syuku (`fonts/OFL-YujiSyuku.txt`); Cinzel by Natanael Gama and Marcellus by Brian J. Bonislawsky, used for the panel and logo (`fonts/OFL-Cinzel.txt`, `fonts/OFL-Marcellus.txt`). All under the SIL Open Font License. Kanji in the Edo style use the fonts already on your computer.
 
 Engraved styles keep Google's place icons, recoloured in the style's ink, so they stay clickable while Google's text is hidden.
 
