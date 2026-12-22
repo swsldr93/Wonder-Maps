@@ -397,7 +397,7 @@ var RSDecor = (function () {
 
     function peaksAndCreatures() {
       // ---- a few pictorial peaks, only for the great ranges when zoomed out ----
-      if (vz <= 8.5 && !s.decorKind) {
+      if (false) {   // pictorial peaks retired: they read as clip-art
         var cellCss = 26, cell = cellCss * info.tilePxPerCss, mPerCss = info.tilePxPerCss * mpp;
         var cx0 = Math.floor(a0[0] / cell) - 2, cx1 = Math.ceil(a1[0] / cell) + 2, cy0 = Math.floor(a0[1] / cell) - 2, cy1 = Math.ceil(a1[1] / cell) + 3;
         var nx = cx1 - cx0 + 1, ny = cy1 - cy0 + 1, glyphs = [];

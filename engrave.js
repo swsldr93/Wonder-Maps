@@ -1293,7 +1293,6 @@ var RSEngrave = (function () {
       ripples(g, cg, k, waterInk, 0.45);
       shoreline(g, cg, k, M.red, 1.3);
       G = elevGrid(info, 3);
-      molehills(g, info, G, ink, paperCol, inkPeaks(s.decorMount || "#5d7a5a"), 40);
       riverLines(g, info, feats.rivers, waterInk, vz, 0.7);
       surveyLines(g, info, rd, M.red, vz);
     } else if (kind === "idrisi") {
@@ -1301,7 +1300,6 @@ var RSEngrave = (function () {
       shoreline(g, cg, k, ink, 1.4);
       riverLines(g, info, feats.rivers, s.decorRiver || "#4f8f6a", vz, 1.8);
       G = elevGrid(info, 3);
-      molehills(g, info, G, ink, paperCol, bandedRange(["#b5452f", "#c98f2e", "#7a4f8a", "#a8643a"], ink), 36);
     } else if (kind === "silk") {
       shoreline(g, cg, k, waterInk, 0.9);
       LAST.sheet = sheetName(info);
@@ -1318,7 +1316,6 @@ var RSEngrave = (function () {
       riverLines(g, info, feats.rivers, waterInk, vz, 0.8);
       G = elevGrid(info, 3);
       woods(g, info, wd, ink, paperCol, null);
-      molehills(g, info, G, ink, paperCol, inkPeaks(ink), 34);
     } else if (kind === "portolan") {
       islandColours(g, info, cg, [M.red, "#c99a2e", "#3d6b3a", "#2f5d8c"]);
       shoreline(g, cg, k, ink, 1.6);
@@ -1345,14 +1342,12 @@ var RSEngrave = (function () {
       shoreline(g, cg, k, ink, 2.2);
       riverLines(g, info, feats.rivers, s.decorRiver || "#2f5e9e", vz, 2.2);
       G = elevGrid(info, 3);
-      molehills(g, info, G, ink, paperCol, curlRange(ink, s.decorMount || "#b07a3e"), 32);
     } else if (kind === "golden") {
       seaStipple(g, info, cg, k, waterInk);
       ripples(g, cg, k, waterInk, 0.75);
       shoreline(g, cg, k, ink, 1.3);
       borderBands(g, info, bd, band, vz, ["#d98c8c", "#e0bd52", "#86ad72", "#c79ad0", "#e39f62"]);
       G = elevGrid(info, 3);
-      molehills(g, info, G, ink, paperCol);
       woods(g, info, wd, ink, paperCol, null);
       roads(g, info, rd, ink, paperCol, roadFill, vz, "thin");
       borderLines(g, info, bd, ink, vz, true);
@@ -1364,7 +1359,6 @@ var RSEngrave = (function () {
       seigaiha(g, info, cg, s);
       borderBands(g, info, bd, band, vz);
       G = elevGrid(info, 3);
-      edoMountains(g, info, G, s);
       woods(g, info, wd, s.decorMount || ink, paperCol, null);
       roads(g, info, rd, ink, paperCol, roadFill, vz, "red");
       borderLines(g, info, bd, ink, vz);
