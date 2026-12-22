@@ -40,3 +40,7 @@ Like any web request, these servers can see your IP address and which map tiles 
 Questions: open an issue at https://github.com/swsldr93/googlereliefmaps/issues
 
 Google Maps is a trademark of Google LLC. Wonder Maps is not made, endorsed or sponsored by Google.
+
+## Payments
+
+The figurative maps and watermark-free pictures are a one-time purchase, handled by ExtensionPay (extensionpay.com) with Stripe. When you choose to buy or restore a purchase, a page from ExtensionPay opens where you enter your email address and payment details. Wonder Maps itself never sees your card details. The extension asks ExtensionPay whether this browser has paid and stores only that yes/no answer on your computer. ExtensionPay's own privacy policy covers the data it holds.

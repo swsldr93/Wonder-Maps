@@ -142,3 +142,8 @@ MIT License. See [LICENSE](LICENSE).
 ---
 
 Google Maps is a trademark of Google LLC. Use of this trademark is subject to Google Permissions. Wonder Maps is not made, endorsed or sponsored by Google.
+
+## Free and paid
+
+The relief maps, trails and offline areas are free. The nine figurative maps are a one-time unlock (US$9.99), handled by [ExtensionPay](https://extensionpay.com) and Stripe. Free users can preview every figurative map, with a small "Preview" sticker on the map, and saved pictures carry a "Made with Wonder Maps" label until the unlock. The paid check runs in the extension, so it is honest-user protection, not DRM. The personal build (`tools/make_personal.py`) is always unlocked. `WM_PAY_ID` in `shared.js` must match the extension's id at extensionpay.com.
+

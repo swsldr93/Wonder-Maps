@@ -1,4 +1,23 @@
-importScripts("shared.js", "vt.js");
+importScripts("shared.js", "vt.js", "ExtPay.js");
+
+// ---- Payments: ExtensionPay (Stripe). The paid flag is cached in storage for the page and panel. ----
+var extpay = ExtPay(WM_PAY_ID);
+extpay.startBackground();
+function refreshPaid() {
+  if (WM_PERSONAL) { chrome.storage.local.set({ rs_paid: true }); return Promise.resolve(true); }
+  return ExtPay(WM_PAY_ID).getUser().then(function (u) {
+    chrome.storage.local.set({ rs_paid: !!u.paid }); return !!u.paid;
+  }).catch(function () { return null; });   // offline: keep whatever was last known
+}
+extpay.onPaid.addListener(function () { chrome.storage.local.set({ rs_paid: true }); });
+chrome.runtime.onStartup.addListener(refreshPaid);
+chrome.runtime.onInstalled.addListener(refreshPaid);
+chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+  if (!msg) return;
+  if (msg.type === "rs-upgrade") { ExtPay(WM_PAY_ID).openPaymentPage(); reply({ ok: true }); return; }
+  if (msg.type === "rs-restore") { ExtPay(WM_PAY_ID).openLoginPage(); reply({ ok: true }); return; }
+  if (msg.type === "rs-checkpaid") { refreshPaid().then(function (p) { reply({ paid: p }); }); return true; }
+});
 
 chrome.commands.onCommand.addListener(function (command) {
   if (command !== "toggle-grade") return;

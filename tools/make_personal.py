@@ -25,4 +25,7 @@ m["content_scripts"] += [
 for w in m.get("web_accessible_resources", []):
     w["matches"] = list(dict.fromkeys(w.get("matches", []) + SITES))
 json.dump(m, open(os.path.join(OUT, "manifest.json"), "w"), indent=2, ensure_ascii=False)
+sp = os.path.join(OUT, "shared.js"); src = open(sp).read()
+assert "var WM_PERSONAL = false;" in src
+open(sp, "w").write(src.replace("var WM_PERSONAL = false;", "var WM_PERSONAL = true;"))
 print("built", OUT)

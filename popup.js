@@ -207,7 +207,7 @@
     if (drawn(st) && !drawn(ordered[i - 1])) catHead("Figurative maps");
     var b = document.createElement("button");
     b.className = "stylecard"; b.dataset.id = st.id;
-    b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name;
+    b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name + (drawn(st) ? '<span class="pv">Preview</span>' : "");
     b.addEventListener("click", function () {
       var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons;
       state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
@@ -435,6 +435,24 @@
   });
 })();
 
+// ---- Paid tier: the unlock box, Preview badges, and the paid flag for saved pictures ----
+var wmPaid = WM_PERSONAL;
+(function () {
+  var box = document.getElementById("unlock");
+  if (!box) return;
+  document.getElementById("u-price").textContent = WM_PRICE;
+  function show(paid) {
+    wmPaid = WM_PERSONAL || !!paid;
+    box.hidden = wmPaid;
+    document.querySelectorAll(".stylecard .pv").forEach(function (p) { p.hidden = wmPaid; });
+  }
+  chrome.storage.local.get("rs_paid", function (r) { show(r && r.rs_paid); });
+  chrome.storage.onChanged.addListener(function (ch, area) { if (area === "local" && ch.rs_paid) show(ch.rs_paid.newValue); });
+  if (!WM_PERSONAL) chrome.runtime.sendMessage({ type: "rs-checkpaid" }, function () { void chrome.runtime.lastError; });
+  document.getElementById("u-buy").addEventListener("click", function () { chrome.runtime.sendMessage({ type: "rs-upgrade" }); });
+  document.getElementById("u-restore").addEventListener("click", function () { chrome.runtime.sendMessage({ type: "rs-restore" }); });
+})();
+
 // ---- Save picture: the map alone, without Google's interface ----
 (function () {
   var btn = document.getElementById("snap");
@@ -451,6 +469,21 @@
       var tw = g.measureText(text).width, pad = 6 * k, h = 18 * k;
       g.fillStyle = "rgba(255,255,255,0.72)"; g.fillRect(im.width - tw - pad * 2, im.height - h, tw + pad * 2, h);
       g.fillStyle = "rgba(30,30,30,0.9)"; g.textBaseline = "middle"; g.fillText(text, im.width - tw - pad, im.height - h / 2);
+      if (!wmPaid) {   // free tier: a small poster-style label, bottom left
+        var t1 = "MADE WITH WONDER MAPS", t2 = "Feel like an explorer from your desktop";
+        var f1 = Math.round(20 * k) + "px 'WM Goudy', Georgia, serif", f2 = Math.round(12 * k) + "px 'WM Goudy', Georgia, serif";
+        g.font = f1; var w1 = g.measureText(t1).width + 4 * k * t1.length * 0.12; g.font = f2; var w2 = g.measureText(t2).width;
+        var bw = Math.max(w1, w2) + 36 * k, bh = 60 * k, bx = 18 * k, by = im.height - bh - 28 * k;
+        g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(bx + 4 * k, by + 5 * k, bw, bh);
+        g.fillStyle = "#f4e8c8"; g.fillRect(bx, by, bw, bh);
+        g.strokeStyle = "#241c14"; g.lineWidth = 2 * k; g.strokeRect(bx, by, bw, bh);
+        g.strokeStyle = "#2e5434"; g.lineWidth = 1 * k; g.strokeRect(bx + 4 * k, by + 4 * k, bw - 8 * k, bh - 8 * k);
+        g.textAlign = "center"; g.textBaseline = "alphabetic";
+        g.fillStyle = "#b2281f"; g.font = f1; if ("letterSpacing" in g) g.letterSpacing = (2 * k) + "px"; g.fillText(t1, bx + bw / 2, by + 29 * k);
+        if ("letterSpacing" in g) g.letterSpacing = "0px";
+        g.fillStyle = "#241c14"; g.font = f2; g.fillText(t2, bx + bw / 2, by + 48 * k);
+        g.textAlign = "start";
+      }
       done(c.toDataURL("image/png"));
     };
     im.onerror = function () { done(url); };

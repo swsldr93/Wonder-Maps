@@ -21,6 +21,12 @@
     ":root.rs-keyed .rs-height{transition:none;}" +
     ":root.rs-keyed:has(.rs-height.rs-show) .rs-paper{background:var(--rs-paper)!important;}" +
     ".rs-paper{filter:var(--rs-grade,none);}" +
+    // upgrade sticker for figurative maps on the free tier
+    ".rs-upsell{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:2;pointer-events:auto!important;display:none;cursor:pointer;" +
+    "background:#f4e8c8;color:#241c14;border:2px solid #241c14;box-shadow:inset 0 0 0 3px #f4e8c8,inset 0 0 0 4px #2e5434,0 3px 10px rgba(0,0,0,.28);" +
+    "padding:7px 16px 8px;text-align:center;font:13px/1.25 RSFell,Georgia,serif;white-space:nowrap;}" +
+    ".rs-upsell b{display:block;color:#b2281f;font:17px/1.1 RSFellSC,Georgia,serif;letter-spacing:2px;}" +
+    ".rs-upsell:hover{background:#fbf2d8;}html.rs-preview .rs-upsell{display:block;}" +
     ".rs-layer{position:absolute;pointer-events:none!important;z-index:0;}" +
     ".rs-tint{background:var(--rs-tint-color);mix-blend-mode:var(--rs-tint-blend);opacity:var(--rs-tint-op);display:var(--rs-tint-d,none);}" +
     ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;}" +
@@ -463,6 +469,7 @@
     var root = document.documentElement.style;
     root.setProperty("--rs-filter", filterString(s));
     root.setProperty("--rs-grade", gradeString(s));
+    document.documentElement.classList.toggle("rs-preview", !!(s.enabled && !comparing && isMapView() && rsIsFigurative(s) && !paidTier));
     var k = keyed(s) && !(moving && s.moveMode === "off");
     document.documentElement.classList.toggle("rs-keyed", k);
     if (k) { setKey(s); root.setProperty("--rs-filter-k", keyedFilterString(s)); root.setProperty("--rs-paper", s.neutralColor || "#efe9da"); }
@@ -593,6 +600,11 @@
           '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from ' +
           '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
         (box || c.parentElement).appendChild(credit);
+        var up = document.createElement("div");
+        up.className = "rs-upsell"; up.setAttribute("role", "button"); up.title = "Unlock every figurative map";
+        up.innerHTML = "<b>PREVIEW</b>Unlock all the figurative maps \u00b7 " + WM_PRICE + ", once";
+        up.addEventListener("click", function (e) { e.stopPropagation(); chrome.runtime.sendMessage({ type: "rs-upgrade" }); }, true);
+        (box || c.parentElement).appendChild(up);
         (box || c.parentElement).classList.add("rs-paper"); // backdrop for any gap in the relief
         c.__rsLayers = [hc, tint, grain, vig, frameCv];
         if (keyed(state)) c.insertAdjacentElement("beforebegin", hc);
@@ -1553,6 +1565,13 @@
     requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { reply({ ok: true, view: Height && location.href }); }, 30); }); });
     return true;
   });
+
+  // ---- Paid tier: cached by the background from ExtensionPay ----
+  var paidTier = WM_PERSONAL;
+  try {
+    chrome.storage.local.get("rs_paid", function (r) { paidTier = WM_PERSONAL || !!(r && r.rs_paid); apply(); });
+    chrome.storage.onChanged.addListener(function (ch, area) { if (area === "local" && ch.rs_paid) { paidTier = WM_PERSONAL || !!ch.rs_paid.newValue; apply(); } });
+  } catch (e) {}
 
   // ---- Period typefaces for the Fantasy lettering ----
   var fontsReady = false;
