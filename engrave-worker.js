@@ -85,6 +85,9 @@
   function lastSnapshot() {
     var L = RSEngrave.last, o = {};
     for (var k in L) if (k !== "boxes" && typeof L[k] !== "function") o[k] = L[k];
+    var Mo = RSEngrave.mode, mo = {};   // the lettering mode too: the page letters the title box in the same hand
+    for (var j in Mo) if (typeof Mo[j] !== "function" && typeof Mo[j] !== "object") mo[j] = Mo[j];
+    o.__mode = mo;
     return o;
   }
   function run() {

@@ -443,18 +443,29 @@
 })();
 
 // ---- Paid tier: the unlock box, Preview badges, and the paid flag for saved pictures ----
-var wmPaid = WM_PERSONAL;
+var wmPaid = WM_PERSONAL, wmWall = null;
 (function () {
+  // No sales box up front: the offer appears where you meet a Pro feature, by previewing a
+  // figurative map or asking for a poster, and goes again once you move on.
   var box = document.getElementById("unlock");
   if (!box) return;
+  var styleId = null, asked = "";
   document.getElementById("u-price").textContent = WM_PRICE;
-  function show(paid) {
-    wmPaid = WM_PERSONAL || !!paid;
-    box.hidden = wmPaid;
+  function render() {
+    var st = RS_STYLES.find(function (x) { return x.id === styleId; }), fig = st && rsIsFigurative(st.values);
+    var why = asked || (fig ? "Previewing " + st.name : "");
+    box.hidden = wmPaid || !why;
+    document.getElementById("u-title").textContent = why;
     document.querySelectorAll(".stylecard .pv").forEach(function (p) { p.hidden = wmPaid; });
   }
-  chrome.storage.local.get("rs_paid", function (r) { show(r && r.rs_paid); });
-  chrome.storage.onChanged.addListener(function (ch, area) { if (area === "local" && ch.rs_paid) show(ch.rs_paid.newValue); });
+  function show(paid) { wmPaid = WM_PERSONAL || !!paid; render(); }
+  wmWall = function (what) { asked = what; render(); box.scrollIntoView({ block: "center", behavior: "smooth" }); };
+  chrome.storage.local.get(["rs_paid", "rs_settings"], function (r) { styleId = r.rs_settings && r.rs_settings.styleId; show(r && r.rs_paid); });
+  chrome.storage.onChanged.addListener(function (ch, area) {
+    if (area !== "local") return;
+    if (ch.rs_paid) show(ch.rs_paid.newValue);
+    if (ch.rs_settings && ch.rs_settings.newValue && ch.rs_settings.newValue.styleId !== styleId) { styleId = ch.rs_settings.newValue.styleId; asked = ""; render(); }
+  });
   if (!WM_PERSONAL) chrome.runtime.sendMessage({ type: "rs-checkpaid" }, function () { void chrome.runtime.lastError; });
   document.getElementById("u-buy").addEventListener("click", function () { chrome.runtime.sendMessage({ type: "rs-upgrade" }); });
   document.getElementById("u-restore").addEventListener("click", function () { chrome.runtime.sendMessage({ type: "rs-restore" }); });
@@ -537,8 +548,8 @@ var wmPaid = WM_PERSONAL;
             var a = document.createElement("a");
             a.href = url; a.download = ("Wonder Maps - " + styleName + " - " + place + ".png").replace(/[^A-Za-z0-9 ._-]/g, "");
             document.body.appendChild(a); a.click(); a.remove();
-            label.textContent = " Saved";
-            setTimeout(function () { label.textContent = " Picture"; }, 1800);
+            label.textContent = wmPaid ? " Saved" : " Saved, watermarked";
+            setTimeout(function () { label.textContent = " Picture"; }, 2200);
           }); });
         });
       });
@@ -593,7 +604,7 @@ var wmPaid = WM_PERSONAL;
   }
   btn.addEventListener("click", function () {
     var label = btn.lastChild;
-    if (!wmPaid) { label.textContent = " Pro: unlock to save posters"; chrome.runtime.sendMessage({ type: "rs-upgrade" }); return; }
+    if (!wmPaid) { if (wmWall) wmWall("Posters are a Pro feature"); return; }
     chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
       var tab = tabs && tabs[0];
       if (!tab) return;

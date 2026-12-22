@@ -991,7 +991,10 @@
       if (bmp.close) bmp.close();
       dc.__place = place; dc.__has = true;
       placeDecor(dc);
-      if (last && typeof RSEngrave !== "undefined") for (var k in last) RSEngrave.last[k] = last[k];
+      if (last && typeof RSEngrave !== "undefined") {
+        for (var k in last) if (k !== "__mode") RSEngrave.last[k] = last[k];
+        if (last.__mode) for (var mk in last.__mode) RSEngrave.mode[mk] = last.__mode[mk];
+      }
       if (state.decor === "fantasy") document.querySelectorAll("canvas.rs-frame").forEach(function (fc) { if (fc.__w) drawFrame(fc, fc.__w, fc.__h); });
     }
     function margin() { return state.terrainRelief > 0 ? MARGIN : 0; }

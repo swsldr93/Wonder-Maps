@@ -699,7 +699,8 @@ var RSDecor = (function () {
       var own = {}; for (var lk in last) own[lk] = last[lk];
       own.title = { name: String(s.customTitle).slice(0, 60), kind: "land" }; last = own;
     }
-    var de = !!last.de, fr = !!last.fr, kind = s.decorKind || "";
+    var de = !!last.de, fr = !!last.fr || s.decorScript === "fraktur", kind = s.decorKind || "";
+    if (fr) F = function (k, px) { return RSEngrave.face(k, px, true); };   // a German sheet is lettered in Fraktur throughout
     if (kind === "swiss" || kind === "usgs" || kind === "directory" || kind === "ostown") return sheetHeader(g, w, h, s, kind, ink, paperCol, red, last);
     if (kind === "edo" || kind === "shanshui" || kind === "ino" || kind === "daedong") return edoSlip(g, w, h, s, ink, paperCol, red, last, F);
     if (kind === "sanborn") return sanbornHeader(g, w, h, ink, paperCol, last, F);
