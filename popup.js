@@ -427,3 +427,34 @@
   });
 })();
 
+// ---- Save picture: the map alone, without Google's interface ----
+(function () {
+  var btn = document.getElementById("snap");
+  if (!btn) return;
+  function send(tabId, msg) { return new Promise(function (res) { chrome.tabs.sendMessage(tabId, msg, function (r) { void chrome.runtime.lastError; res(r); }); }); }
+  btn.addEventListener("click", function () {
+    var label = btn.lastChild;
+    chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var tab = tabs && tabs[0];
+      if (!tab) return;
+      send(tab.id, { type: "rs-clean", on: true }).then(function (r) {
+        if (!r) { label.textContent = " Open Google Maps first"; return; }
+        chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }, function (url) {
+          var err = chrome.runtime.lastError;
+          send(tab.id, { type: "rs-clean", on: false });
+          if (err || !url) { label.textContent = " Couldn't capture"; return; }
+          chrome.storage.local.get(["rs_view", "rs_settings"], function (st) {
+            var v = st.rs_view, styleName = (RS_STYLES.find(function (x) { return st.rs_settings && x.id === st.rs_settings.styleId; }) || {}).name || "Relief Studio";
+            var place = v ? v.lat.toFixed(3) + " " + v.lng.toFixed(3) + " z" + Math.round(v.z) : "map";
+            var a = document.createElement("a");
+            a.href = url; a.download = ("Relief Studio - " + styleName + " - " + place + ".png").replace(/[^A-Za-z0-9 ._-]/g, "");
+            document.body.appendChild(a); a.click(); a.remove();
+            label.textContent = " Saved";
+            setTimeout(function () { label.textContent = " Save picture"; }, 1800);
+          });
+        });
+      });
+    });
+  });
+})();
+

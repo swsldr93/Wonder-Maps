@@ -47,6 +47,9 @@ var RSDecor = (function () {
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.4) * l * 0.5, y + Math.sin(a + 0.4) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
     }
     for (i = 0; i < 400; i++) { g.fillStyle = "rgba(100,70,35," + (0.04 + r() * 0.08) + ")"; g.fillRect(r() * 256, r() * 256, 0.8 + r(), 0.8 + r()); }
+    // laid paper: fine close lines left by the mould's wires, and wider-spaced chain lines
+    for (var y = 0; y < 256; y += 4) { g.fillStyle = "rgba(255,250,236,0.13)"; g.fillRect(0, y, 256, 1.3); g.fillStyle = "rgba(90,60,25,0.07)"; g.fillRect(0, y + 2, 256, 1); }
+    for (var x = 0; x < 256; x += 128) { g.fillStyle = "rgba(90,60,25,0.1)"; g.fillRect(x + 60, 0, 1.6, 256); g.fillStyle = "rgba(255,250,236,0.14)"; g.fillRect(x + 62, 0, 2.4, 256); }
     fibreTile = c;
     return c;
   }
@@ -73,8 +76,10 @@ var RSDecor = (function () {
   }
   function paper(g, info, s, strength) {
     if (strength <= 0) return;
+    mottle(g, info, 520, 0.22 * strength, 10, "#8a5f2a");
     mottle(g, info, 260, 0.30 * strength, 11, "#6e4a22");
     mottle(g, info, 70, 0.16 * strength, 12, "#7a5328");
+    mottle(g, info, 22, 0.08 * strength, 13, "#6a4520");
     // fibres: a repeating texture anchored to the world so it slides with the map
     var t = fibres(), a0 = info.toWorld(0, 0), k = info.scale;
     var pat = g.createPattern(t, "repeat"), ox = -((a0[0] / info.tilePxPerCss) % 256) * k, oy = -((a0[1] / info.tilePxPerCss) % 256) * k;
@@ -187,44 +192,82 @@ var RSDecor = (function () {
   // In the manner of classic hand-drawn fantasy maps: peaks seen side-on, a clean lit face on
   // the left, the right face shaded with close hatching running down the slope, a crisp outline
   // with a notch or two on the ridge, peaks overlapping back to front along the real ridgelines.
-  function peakPath(r, x, y, h, w) {
-    var ax = x + wob(r, w * 0.08), ay = y - h;
-    var lx = x - w * (0.48 + r() * 0.1), rx = x + w * (0.48 + r() * 0.12);
-    // left ridge with a shoulder, right ridge with a notch
-    var l1 = [lx + (ax - lx) * 0.45 + wob(r, w * 0.04), y - h * (0.42 + r() * 0.12)];
-    var l2 = [lx + (ax - lx) * 0.8, y - h * (0.82 + r() * 0.06)];
-    var r1 = [ax + (rx - ax) * 0.22, y - h * (0.8 + r() * 0.05)];
-    var r2 = [ax + (rx - ax) * 0.34, y - h * (0.84 + r() * 0.06)];
-    var r3 = [ax + (rx - ax) * 0.62, y - h * (0.42 + r() * 0.12)];
-    return { L: [[lx, y], l1, l2, [ax, ay]], R: [[ax, ay], r1, r2, r3, [rx, y]], ax: ax, ay: ay, lx: lx, rx: rx };
+  // A crag: main summit plus 0-2 lesser summits, with small rocky notches along the ridges.
+  function cragOutline(r, x, y, h, w) {
+    var ax = x + wob(r, w * 0.06), ay = y - h, lx = x - w * (0.5 + r() * 0.08), rx = x + w * (0.52 + r() * 0.1);
+    var pts = [[lx, y]];
+    function ridge(x0, y0, x1, y1, n, rough) {
+      for (var i = 1; i < n; i++) {
+        var t = i / n, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t;
+        // concave flanks: sag the middle of each ridge a little, then notch it
+        py += Math.sin(t * Math.PI) * h * 0.06 + (i % 2 ? -1 : 1) * rough * h * (0.03 + r() * 0.05);
+        pts.push([px + wob(r, w * 0.02), py]);
+      }
+    }
+    var subL = r() < 0.65, subR = r() < 0.55;
+    if (subL) { var sx = lx + (ax - lx) * 0.42, sy = y - h * (0.55 + r() * 0.12); ridge(lx, y, sx, sy, 3, 0.8); pts.push([sx, sy]); ridge(sx, sy, ax, ay, 3, 1); }
+    else ridge(lx, y, ax, ay, 5, 1);
+    pts.push([ax, ay]);
+    var apex = pts.length - 1;
+    if (subR) { var tx = ax + (rx - ax) * 0.45, ty = y - h * (0.6 + r() * 0.12); ridge(ax, ay, tx, ty, 3, 1); pts.push([tx, ty]); ridge(tx, ty, rx, y, 4, 0.7); }
+    else ridge(ax, ay, rx, y, 5, 0.9);
+    pts.push([rx, y]);
+    return { pts: pts, apex: apex, ax: ax, ay: ay, lx: lx, rx: rx };
   }
   function polyPath(g, pts) { g.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); }
-  function mountain(g, r, x, y, h, w, k, ink, paperCol, wash) {
-    var P = peakPath(r, x, y, h, w);
+  // rel: 0..1 how high this peak is within the view (for snow); depth: 0 front .. 1 back (paler)
+  function mountain(g, r, x, y, h, w, k, ink, paperCol, wash, rel, depth) {
+    var C = cragOutline(r, x, y, h, w), pts = C.pts;
+    var inkA = 1 - depth * 0.35;
+    // soft shadow cast on the paper, away from the light (upper left)
+    g.save(); g.globalAlpha = 0.16 * inkA; g.fillStyle = "#5a3d1e";
+    g.beginPath(); g.moveTo(C.ax, y); g.lineTo(C.rx + w * 0.55, y + h * 0.12); g.lineTo(C.rx + w * 0.15, y + 1 * k); g.lineTo(C.ax, y); g.closePath(); g.fill();
+    g.restore();
     // body in paper colour hides peaks behind
-    g.beginPath(); polyPath(g, P.L.concat(P.R.slice(1))); g.closePath(); g.fillStyle = paperCol; g.fill();
-    // shadow face: wash, then hatching parallel to the left ridge, running down the slope
-    var face = [[P.ax, P.ay]].concat(P.R.slice(1)).concat([[x + w * 0.04, y]]);
-    g.beginPath(); polyPath(g, face); g.closePath(); g.fillStyle = wash; g.fill();
+    g.beginPath(); polyPath(g, pts); g.closePath(); g.fillStyle = paperCol; g.fill();
+    // shadow face = everything right of the line from summit down to the base
+    var footX = x + w * (0.08 + r() * 0.08);
+    var face = [[C.ax, C.ay]].concat(pts.slice(C.apex + 1)).concat([[footX, y]]);
     g.save(); g.beginPath(); polyPath(g, face); g.closePath(); g.clip();
-    g.strokeStyle = ink; g.lineWidth = 0.7 * k; g.globalAlpha = 0.85;
-    var dx = P.ax - P.lx, dy = P.ay - y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-    var step = Math.max(1.6 * k, w / 11);
+    g.fillStyle = wash; g.fillRect(C.ax - w, C.ay - h, w * 3, h * 3);
+    g.strokeStyle = ink; g.globalAlpha = 0.85 * inkA; g.lineWidth = 0.65 * k;
+    var step = Math.max(1.5 * k, w / 13), sl = (C.ax - C.lx) / h;
     g.beginPath();
-    for (var t = P.ax - w * 0.1; t < P.rx + w * 0.5; t += step) {
-      var x0 = t + wob(r, 0.3 * k), y0 = P.ay - 2 * k;
-      g.moveTo(x0, y0); g.lineTo(x0 - ux * h * 1.6, y0 - uy * h * 1.6);
+    for (var t = C.ax - w * 0.3; t < C.rx + w * 0.6; t += step) {
+      var x0 = t + wob(r, 0.25 * k);
+      g.moveTo(x0, C.ay - 2 * k); g.lineTo(x0 - sl * h * 1.3, C.ay + h * 1.3);
     }
-    g.stroke(); g.restore();
-    // a few short strokes on the lit face, near the ridge
-    g.strokeStyle = ink; g.globalAlpha = 0.6; g.lineWidth = 0.6 * k;
-    for (var j = 0; j < 2; j++) { var f = 0.35 + j * 0.25, px = P.lx + (P.ax - P.lx) * f, py = y + (P.ay - y) * f; inkLine(g, r, [[px + 1.5 * k, py + 1 * k], [px + 1.5 * k + w * 0.06, py + h * 0.22]], 0.6 * k, 0.3 * k); }
+    g.stroke();
+    // cross-hatch the deepest shadow, low on the face
+    g.globalAlpha = 0.55 * inkA; g.beginPath();
+    for (t = footX; t < C.rx + w * 0.3; t += step * 1.4) { g.moveTo(t, y - h * 0.45); g.lineTo(t + h * 0.35, y + 1); }
+    g.stroke();
+    g.restore();
+    // snowcap on the highest peaks: a jagged snowline, left bright
+    if (rel > 0.72) {
+      var sh = h * (0.22 + (rel - 0.72) * 0.9);
+      g.save(); g.beginPath(); polyPath(g, pts); g.closePath(); g.clip();
+      g.beginPath(); g.moveTo(C.lx - w, C.ay - h);
+      var n = 9;
+      for (var i = 0; i <= n; i++) { var px = C.ax - w * 0.6 + w * 1.2 * i / n; g.lineTo(px, C.ay + sh * (0.7 + (i % 2 ? 0.45 : 0) * r())); }
+      g.lineTo(C.rx + w, C.ay - h); g.closePath();
+      g.fillStyle = "#fbf7ee"; g.globalAlpha = 0.95; g.fill();
+      g.restore();
+    }
+    // a few short contour strokes on the lit face
+    g.strokeStyle = ink; g.globalAlpha = 0.5 * inkA;
+    for (var j = 0; j < 3; j++) {
+      var f = 0.3 + j * 0.2, qx = C.lx + (C.ax - C.lx) * f + w * 0.06, qy = y + (C.ay - y) * f + h * 0.06;
+      inkLine(g, r, [[qx, qy], [qx + w * 0.05, qy + h * 0.16]], 0.55 * k, 0.25 * k);
+    }
+    // outline: tapered, heavier down the shadow side; ridge from the summit into the face
+    g.globalAlpha = inkA;
+    inkLine(g, r, pts.slice(0, C.apex + 1), 1.15 * k, 0.25 * k);
+    inkLine(g, r, pts.slice(C.apex), 1.6 * k, 0.25 * k);
+    inkLine(g, r, [[C.ax, C.ay + 1 * k], [C.ax + w * 0.04, C.ay + h * 0.5], [footX, y - h * 0.04]], 0.9 * k, 0.35 * k);
+    // scrubby ground line at the foot
+    inkLine(g, r, [[C.lx - w * 0.05, y + 0.5 * k], [x, y + 1.2 * k], [C.rx + w * 0.2, y + 0.6 * k]], 0.6 * k, 0.5 * k);
     g.globalAlpha = 1;
-    // outline: heavier on the shadow side
-    inkLine(g, r, P.L, 1.25 * k, 0.35 * k);
-    inkLine(g, r, P.R, 1.55 * k, 0.35 * k);
-    // the ridge line dropping from the summit into the face
-    inkLine(g, r, [[P.ax, P.ay + 1 * k], [P.ax + w * 0.05, P.ay + h * 0.45], [x + w * 0.04, y - h * 0.05]], 0.9 * k, 0.4 * k);
   }
   function hill(g, r, x, y, h, w, k, ink, paperCol, wash) {
     var top = y - h * 2;
@@ -291,14 +334,14 @@ var RSDecor = (function () {
         // "top": how near this spot is to the local crest (1 = the highest point around)
         var sc = (e - mn) / need, top = (e - mn) / Math.max(1, mx - mn), hh = hash(cx0 + i, cy0 + j, tz * 7 + 3);
         if (hh > zoomIn) continue;
-        if (sc > 1.5 && top > 0.6) glyphs.push({ x: PX[q], y: PY[q], m: true, sz: Math.min(1.8, 0.5 + sc * 0.12 + top * 0.3), h: hash(cx0 + i, cy0 + j, 77) });
+        if (sc > 1.6 && top > 0.66 && hh < zoomIn * 0.7) glyphs.push({ x: PX[q], y: PY[q], m: true, sz: Math.min(2.2, 0.6 + sc * 0.16 + top * 0.4), h: hash(cx0 + i, cy0 + j, 77), rel: Math.max(0, Math.min(1, (e - info.lo) / Math.max(50, info.hi - info.lo))) });
         else if (sc > 0.8 && top > 0.5 && hh < 0.45) glyphs.push({ x: PX[q], y: PY[q], m: false, sz: Math.min(1.2, 0.6 + sc * 0.2), h: hash(cx0 + i, cy0 + j, 78) });
       }
     }
     glyphs.sort(function (a, b) { return a.y - b.y; });
     glyphs.forEach(function (gl) {
       var r = rng(gl.h);
-      if (gl.m) mountain(g, r, gl.x, gl.y + 8 * k, (14 + 16 * gl.sz) * k, (18 + 13 * gl.sz) * k, k, ink, paperCol, wash);
+      if (gl.m) mountain(g, r, gl.x, gl.y + 10 * k, (16 + 20 * gl.sz) * k, (20 + 15 * gl.sz) * k, k, ink, paperCol, wash, gl.rel, Math.max(0, 1 - gl.sz / 1.4) * 0.8);
       else hill(g, r, gl.x, gl.y + 4 * k, (3.5 + 3 * gl.sz) * k, (14 + 8 * gl.sz) * k, k, ink, paperCol, wash);
     });
 
@@ -378,25 +421,11 @@ var RSDecor = (function () {
     }
     g.globalAlpha = 1;
   }
-  function burn(g, r, x, y, rad, k, hole) {
-    var n = edgeNoise(Math.floor(r() * 1e6)), pts = [], m = 64;
-    for (var i = 0; i < m; i++) { var a = i / m * 6.2832, rr = rad * (0.85 + 0.35 * n(i * 9)); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.9]); }
-    // scorch spreading out, darkening to char at the edge
-    var gr = g.createRadialGradient(x, y, rad * 0.5, x, y, rad * 2.4);
-    gr.addColorStop(0, "rgba(60,30,10,0.75)"); gr.addColorStop(0.4, "rgba(110,60,22,0.4)"); gr.addColorStop(1, "rgba(150,100,50,0)");
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 2.4, 0, 7); g.fill();
-    g.beginPath(); tracePts(g, pts);
-    if (hole) { g.fillStyle = deskPattern(g); g.fill(); }
-    else { g.fillStyle = "rgba(30,15,6,0.55)"; g.fill(); }
-    g.strokeStyle = "rgba(70,35,12,0.6)"; g.lineWidth = 6 * k; g.stroke();
-    g.strokeStyle = "rgba(20,10,4,0.9)"; g.lineWidth = 2.2 * k; g.stroke();
-  }
-
   function wear(g, info, s) {
     var lv = Math.max(0, Math.min(11, s.paperWear || 0));
     if (!lv) return;
     var k = info.scale, tz = info.tz, ink = s.decorInk || "#2b2118";
-    if (s.decor !== "fantasy") paper(g, info, s, lv * 0.09); // aged, blotchy paper
+    if (s.decor !== "fantasy") paper(g, info, s, 0.25 + lv * 0.11); // aged, blotchy paper
     var big = 520 * info.tilePxPerCss, a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
     var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
     g.save();
@@ -415,7 +444,8 @@ var RSDecor = (function () {
       if (lv >= 4 && r() < 0.25 + lv * 0.05) { p = at(); coffeeRing(g, r, p[0], p[1], (26 + r() * 14) * k, k); }
       if (lv >= 6 && r() < 0.15 + (lv - 6) * 0.08) { p = at(); splatter(g, r, p[0], p[1], (4 + r() * 6) * k, k, ink); }
       if (lv >= 8 && r() < 0.2 + (lv - 8) * 0.1) { p = at(); stainTide(g, r, p[0], p[1], (120 + r() * 120) * k, k, 0.9); }
-      if (lv >= 10 && r() < (lv === 11 ? 0.45 : 0.2)) { p = at(); burn(g, r, p[0], p[1], (10 + r() * 16) * k, k, lv === 11 && r() < 0.6); }
+      // the oldest sheets: more foxing clusters and broad tide marks
+      if (lv >= 10 && r() < 0.5) { p = at(); stainTide(g, r, p[0], p[1], (60 + r() * 90) * k, k, 0.6); }
     }
     g.restore();
   }
@@ -433,111 +463,16 @@ var RSDecor = (function () {
       return v; // about -1.9 .. 1.9
     };
   }
-  // Outline of the sheet, inset from the screen edge by a fractal amount; perimeter walked clockwise.
-  function sheetOutline(w, h, depth, rough, seed, bites) {
-    var n = edgeNoise(seed), pts = [], per = 2 * (w + h), step = 2;
-    for (var u = 0; u < per; u += step) {
-      var x, y, nx, ny;
-      if (u < w) { x = u; y = 0; nx = 0; ny = 1; }
-      else if (u < w + h) { x = w; y = u - w; nx = -1; ny = 0; }
-      else if (u < 2 * w + h) { x = w - (u - w - h); y = h; nx = 0; ny = -1; }
-      else { x = 0; y = h - (u - 2 * w - h); nx = 1; ny = 0; }
-      var d = depth * (1 + 0.55 * n(u) * rough);
-      bites.forEach(function (bt) { var t = (u - bt[0]) / bt[1]; if (Math.abs(t) < 3) d += bt[2] * Math.exp(-t * t) * (0.8 + 0.4 * n(u * 3 + 999)); });
-      pts.push([x + nx * Math.max(1, d), y + ny * Math.max(1, d)]);
-    }
-    return pts;
-  }
-  function tracePts(g, pts) { g.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
-  var deskCache = null;
-  function deskPattern(g) {
-    if (!deskCache) {
-      var c = document.createElement("canvas"); c.width = 512; c.height = 512;
-      var x = c.getContext("2d"), r = rng(0.913);
-      x.fillStyle = "#2a1d13"; x.fillRect(0, 0, 512, 512);
-      for (var i = 0; i < 140; i++) {
-        var y0 = r() * 512, a = 0.04 + r() * 0.1;
-        x.strokeStyle = r() < 0.5 ? "rgba(0,0,0," + a + ")" : "rgba(120,80,45," + a + ")"; x.lineWidth = 0.6 + r() * 2.5;
-        x.beginPath(); x.moveTo(0, y0);
-        for (var t = 0; t <= 512; t += 32) x.lineTo(t, y0 + Math.sin(t * 0.01 + i) * 6 + wob(r, 1.5));
-        x.stroke();
-      }
-      deskCache = c;
-    }
-    return g.createPattern(deskCache, "repeat");
-  }
-  function edges(g, r, w, h, lv) {
-    var burnt = lv >= 9, depth = 6 + (lv - 7) * 5, bites = [], per = 2 * (w + h);
-    var nb = lv >= 8 ? (lv - 6) * 2 : 1;
-    for (var i = 0; i < nb; i++) bites.push([r() * per, 25 + r() * 70, depth * (1.5 + r() * 3)]);
-    var pts = sheetOutline(w, h, depth, burnt ? 1.4 : 0.9, 31 + lv, bites);
-    // the desk beyond the sheet, with the sheet's shadow falling on it
-    g.save();
-    g.beginPath(); g.rect(-4, -4, w + 8, h + 8); tracePts(g, pts); g.clip("evenodd");
-    g.fillStyle = deskPattern(g); g.fillRect(0, 0, w, h);
-    g.beginPath(); tracePts(g, pts);
-    g.strokeStyle = "rgba(0,0,0,0.35)"; g.lineWidth = 18; g.stroke();
-    g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7; g.stroke();
-    g.restore();
-    // on the sheet side of the edge
-    g.save();
-    g.beginPath(); tracePts(g, pts); g.clip();
-    if (burnt) {
-      // scorch: a wide uneven brown band, darkening to char at the edge
-      var s2 = sheetOutline(w, h, depth + 10, 2.2, 77 + lv, bites);
-      g.beginPath(); tracePts(g, s2); g.strokeStyle = "rgba(140,85,35,0.22)"; g.lineWidth = 70 + lv * 4; g.stroke();
-      g.beginPath(); tracePts(g, s2); g.strokeStyle = "rgba(110,60,22,0.3)"; g.lineWidth = 34; g.stroke();
-      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(70,35,12,0.55)"; g.lineWidth = 16; g.stroke();
-      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(25,12,5,0.9)"; g.lineWidth = 6; g.stroke();
-      // flecks of ash and char just inside the edge
-      for (i = 0; i < pts.length; i += 3) {
-        if (r() < 0.35) {
-          var p = pts[i], q = pts[(i + 4) % pts.length], nx = -(q[1] - p[1]), ny = q[0] - p[0], L = Math.hypot(nx, ny) || 1, d = 2 + r() * 10;
-          g.fillStyle = r() < 0.6 ? "rgba(20,10,4,0.75)" : "rgba(160,150,140,0.55)";
-          g.beginPath(); g.arc(p[0] + nx / L * d, p[1] + ny / L * d, 0.6 + r() * 1.6, 0, 7); g.fill();
-        }
-      }
-    } else {
-      // torn: a slightly browned band, then the pale torn-through fibres at the very edge
-      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(120,80,35,0.16)"; g.lineWidth = 30; g.stroke();
-      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(250,244,228,0.9)"; g.lineWidth = 5; g.stroke();
-    }
-    g.restore();
-    if (!burnt) {
-      // loose fibres sticking out past the tear
-      g.save(); g.strokeStyle = "rgba(245,238,220,0.75)"; g.lineWidth = 0.6;
-      g.beginPath();
-      for (i = 0; i < pts.length; i += 2) {
-        if (r() < 0.55) {
-          var p2 = pts[i], q2 = pts[(i + 3) % pts.length], ox = q2[1] - p2[1], oy = -(q2[0] - p2[0]), L2 = Math.hypot(ox, oy) || 1, len = 1 + r() * 4, an = wob(r, 0.8);
-          var dx = ox / L2, dy = oy / L2, cs = Math.cos(an), sn = Math.sin(an);
-          g.moveTo(p2[0], p2[1]); g.lineTo(p2[0] + (dx * cs - dy * sn) * len, p2[1] + (dx * sn + dy * cs) * len);
-        }
-      }
-      g.stroke(); g.restore();
-    }
-    if (lv === 11) {
-      // a tear running in from the top, its edges scorched
-      var tx = w * 0.62, ty = 0, left = [[tx - 6, -2]], right = [[tx + 6, -2]];
-      for (var t3 = 0; t3 < 18; t3++) { tx += wob(r, 10) - 1; ty += h * 0.018 + r() * 5; var gap = Math.max(0.5, 12 - t3 * 0.7); left.push([tx - gap / 2 + wob(r, 1), ty]); right.push([tx + gap / 2 + wob(r, 1), ty + wob(r, 2)]); }
-      g.save();
-      g.beginPath(); left.forEach(function (p3, i3) { if (i3) g.lineTo(p3[0], p3[1]); else g.moveTo(p3[0], p3[1]); });
-      for (var qq = right.length - 1; qq >= 0; qq--) g.lineTo(right[qq][0], right[qq][1]);
-      g.closePath();
-      g.strokeStyle = "rgba(90,45,15,0.45)"; g.lineWidth = 14; g.stroke();
-      g.strokeStyle = "rgba(25,12,5,0.85)"; g.lineWidth = 4; g.stroke();
-      g.fillStyle = deskPattern(g); g.fill();
-      g.restore();
-    }
-  }
   function frame(cv, w, h, s, dpr) {
     var lv = Math.max(0, Math.min(11, s.paperWear || 0)), fantasyOn = s.decor === "fantasy";
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     if (!lv && !fantasyOn) return false;
     var r = rng(0.4242), ink = s.decorInk || "#3a2a1c", paperCol = s.decorPaper || s.neutralColor || "#efe2c4";
+    // yellowing: the whole sheet warms and dulls with age
+    if (lv) { g.fillStyle = "rgba(196,150,80," + Math.min(0.2, lv * 0.017) + ")"; g.fillRect(0, 0, w, h); }
     // edge darkening, like old paper (more with age)
-    var age = fantasyOn ? 0.18 + lv * 0.035 : lv * 0.045;
+    var age = fantasyOn ? 0.18 + lv * 0.035 : lv * 0.05;
     if (age > 0) {
       var gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) * 0.6);
       gr.addColorStop(0, "rgba(120,80,40,0)"); gr.addColorStop(0.7, "rgba(120,80,40," + (age * 0.35) + ")"); gr.addColorStop(1, "rgba(95,60,25," + Math.min(0.6, age) + ")");
@@ -590,7 +525,6 @@ var RSDecor = (function () {
       }
     }
     // ---- the sheet's edge: torn (7+), scorched (9+), burnt away with a tear (11) ----
-    if (lv >= 7) edges(g, r, w, h, lv);
     if (fantasyOn) {
       // one compass rose, with faint rhumb lines running out from it across the chart
       var cx = w - 95, cy = h - 250, L = Math.hypot(w, h);

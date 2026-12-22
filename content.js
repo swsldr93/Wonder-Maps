@@ -26,6 +26,9 @@
     ".rs-height.rs-show{opacity:var(--rs-h-op);}" +
     ".rs-grain{mix-blend-mode:overlay;opacity:var(--rs-grain);background-size:256px 256px;display:var(--rs-grain-d,none);}" +
     ".rs-frame{display:var(--rs-frame-d,none);}" +
+    // "Save picture": hide all of Google's interface, leaving only the map and our layers
+    "html.rs-clean body *{visibility:hidden!important;}" +
+    "html.rs-clean .rs-cleanshow,html.rs-clean .rs-cleanshow *{visibility:visible!important;}" +
     ".rs-decor{mix-blend-mode:var(--rs-h-blend);opacity:0;}" +
     ".rs-decor.rs-show{opacity:var(--rs-h-op);}" +
     ".rs-vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,var(--rs-vig)) 100%);display:var(--rs-vig-d,none);}";
@@ -1363,6 +1366,23 @@
     var mv = isMapView();
     if (mv !== lastView) { lastView = mv; apply(); }
   }, 150);
+
+  // ---- Clean view for "Save picture" ----
+  chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+    if (!msg || msg.type !== "rs-clean") return;
+    var root = document.documentElement;
+    if (msg.on) {
+      document.querySelectorAll("canvas.rs-target").forEach(function (c) { if (c.parentElement) c.parentElement.classList.add("rs-cleanshow"); });
+      document.querySelectorAll(".rs-layer").forEach(function (l) { l.classList.add("rs-cleanshow"); });
+      root.classList.add("rs-clean");
+    } else {
+      root.classList.remove("rs-clean");
+      document.querySelectorAll(".rs-cleanshow").forEach(function (e) { e.classList.remove("rs-cleanshow"); });
+    }
+    // answer after the page has repainted
+    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { reply({ ok: true, view: Height && location.href }); }, 30); }); });
+    return true;
+  });
 
   // ---- Storage sync ----
   // sea-creature woodcuts for the fantasy drawings (packaged with the extension)
