@@ -20,7 +20,7 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Natural Earth** | Naturalistic greens and tans, after Tom Patterson's maps |
 | **Explorer** | Classic airbrushed atlas relief: khaki plains, olive coast, sage ranges, deep olive shadows |
 | **Survey** | Classic grey shaded relief |
-| **Shikisai** | Japanese survey-style colour relief |
+| **Woodblock** | Japanese survey-style colour relief |
 | **Vintage Atlas** | Warm paper, brown shadows, grain |
 | **Wall Map** | Retro physical wall map: rich greens to tan uplands, faded print |
 | **Rainforest** | Deep emerald lowlands, moss ranges, misty valleys |
@@ -31,12 +31,13 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Cyanotype** | Prussian-blue relief, like an old sun print |
 | **Ink Wash** | Soft ink-brush greys on cream paper, misty valleys |
 | **Topographic** | Printed topo sheet: pale land, brown contours always on |
-| **Watercolour** | Soft washes of sage, ochre and rose bleeding into damp paper |
-| **Pen & Ink** | Sepia pen contours over light ink shading |
+| **Watercolour** | Viridian, ochre and burnt sienna washes with cobalt shadows |
+| **Pen & Ink** | Iron-gall ink contours and shading on aged paper |
 | **Risograph** | Two-ink print look: teal valleys to pink peaks, in steps |
-| **Coloured Pencil** | Graphite shading and soft pencil colour on rough paper |
-| **Motor Atlas** | Mid-century road atlas: stepped layer tints, green to brown |
-| **Linocut** | Bold carved relief, black ink on warm paper |
+| **Coloured Pencil** | Crayon colours on white paper, dark graphite shading |
+| **Motor Atlas** | 1950s road atlas: flat pastel layer tints, mint to lilac |
+| **Linocut** | Bold carved relief, black ink on kraft paper |
+| **Fantasy Realm** | Hand-inked fantasy map: sketched mountains and hills where the real ranges are, ink ripples along coasts, sea creatures and ships in open water, a compass rose, sepia labels on parchment |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
@@ -47,6 +48,8 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 |---|---|
 | **Roads & labels** | *On top* (default): the relief sits underneath Google's map, and only Google's roads, text, icons and water are kept on top, in their own colours. *Blended*: the relief is multiplied over the whole map, as in earlier versions. |
 | **Save area** | Pick a region (around this view, Sydney & Blue Mountains, a state, Australia, New Zealand) and full or half detail. Its elevation downloads to this computer in the background (it carries on after a restart), so the relief there never waits on the network. Shows progress and size; pause, resume or delete. Below it, a speed readout shows how long the last redraw waited for tiles and drew. |
+| **Drawings** | *Fantasy* adds the Fantasy Realm drawings (mountains, coast ripples, sea creatures, compass) to any style. |
+| **Paper wear** | 0 to 11, for any style. Foxing and stains first, then folds and coffee rings (4), ink splatter (6), torn edges (7), water-damage tide lines (8), scorch marks (10) and burnt-through holes and a big tear (11). Marks are tied to the map, so they pan with it; folds and torn edges stay with the screen, like the edges of the sheet. |
 | **My presets** | Save the current look under a name. Click to apply; click × twice to delete. |
 | **Filters** (Advanced) | Original, Deep Relief, Topo Paper, Outback, Eucalypt, Bathymetry, Golden Hour, Teal & Orange, Hypsometric, Alpine, Night Ops, Blueprint, Ink Print, Mono Atlas |
 | **Light** | Brightness, contrast, whites, midtones, blacks |

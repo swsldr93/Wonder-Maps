@@ -25,6 +25,9 @@
     ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;}" +
     ".rs-height.rs-show{opacity:var(--rs-h-op);}" +
     ".rs-grain{mix-blend-mode:overlay;opacity:var(--rs-grain);background-size:256px 256px;display:var(--rs-grain-d,none);}" +
+    ".rs-frame{display:var(--rs-frame-d,none);}" +
+    ".rs-decor{mix-blend-mode:var(--rs-h-blend);opacity:0;}" +
+    ".rs-decor.rs-show{opacity:var(--rs-h-op);}" +
     ".rs-vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,var(--rs-vig)) 100%);display:var(--rs-vig-d,none);}";
   (document.head || document.documentElement).appendChild(style);
 
@@ -50,6 +53,9 @@
   // Masks are computed per colour channel, summed into alpha, and the original pixels kept there.
   var keyMasks = el("feColorMatrix", { type: "matrix", result: "m3", values: "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" });
   var keyWhite = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mw", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
+  // water on its own, so a style can fade Google's blue sea (to show its own) without losing roads
+  var keyWater = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mwW", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
+  var keyWaterA = el("feFuncA", { type: "linear", slope: "1", intercept: "0" });
   var keyFilter = el("filter", { id: "rs-key", "color-interpolation-filters": "sRGB", x: "0", y: "0", width: "1", height: "1" }, [
     keyMasks,
     el("feColorMatrix", { in: "m3", type: "matrix", result: "ma", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
@@ -61,7 +67,11 @@
     el("feColorMatrix", { in: "m3", type: "matrix", result: "mt", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0" }),
     el("feMorphology", { in: "mt", operator: "dilate", radius: "1", result: "mtd" }),
     el("feComponentTransfer", { in: "mtd", result: "mh" }, [el("feFuncA", { type: "linear", slope: "0.85", intercept: "0" })]),
-    el("feComposite", { in: "m0", in2: "mh", operator: "over", result: "mask" }),
+    el("feComposite", { in: "m0", in2: "mh", operator: "over", result: "m1" }),
+    keyWater,
+    el("feComposite", { in: "m1", in2: "mwW", operator: "out", result: "m2" }),       // everything except water...
+    el("feComponentTransfer", { in: "mwW", result: "mwa" }, [keyWaterA]),           // ...then water at its own strength
+    el("feComposite", { in: "m2", in2: "mwa", operator: "over", result: "mask" }),
     el("feComposite", { in: "SourceGraphic", in2: "mask", operator: "in" })
   ]);
   svg.appendChild(keyFilter);
@@ -69,6 +79,9 @@
   // 195,241,213; roads blue-grey (207,217,227), water 144,218,238; label halos 253,253,253.
   function setKey(s) {
     var gT = 3.33, gC = 50, gY = 6, gH = 25, L = [0.2126, 0.7152, 0.0722];
+    // water: blue well above red (lakes, sea, rivers), faded by "Keep lakes & rivers blue"
+    keyWater.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", [-10, 0, 10, 0, -10 * 0.25 + 0.4].map(f4).join(" ")].join(" "));
+    keyWaterA.setAttribute("slope", f4(Math.max(0, Math.min(1, (s.keepWater == null ? 100 : s.keepWater) / 100))));
     // R: text and dark icons (darker than any land)   G: roads and water (the only colours with
     // blue above green)   B: orange/pink badges and labels (red far above blue)
     keyMasks.setAttribute("values", [
@@ -375,6 +388,8 @@
     root.setProperty("--rs-grain-d", on && s.grain > 0 ? "block" : "none");
     root.setProperty("--rs-vig-d", on && s.vignette > 0 ? "block" : "none");
     root.setProperty("--rs-h-blend", k ? "normal" : s.heightBlend);
+    // (sized from the map container: a hidden layer measures zero)
+    document.querySelectorAll("canvas.rs-target").forEach(function (c) { if (c.__rsLayers) positionLayers(c); });
     root.setProperty("--rs-h-op", k ? "1" : String(s.heightStrength / 100));
     placeHeightLayers(k);
     Height.update();
@@ -407,7 +422,18 @@
       l.style.left = "0px"; l.style.top = "0px";
       l.style.width = b.w + "px"; l.style.height = b.h + "px";
       l.style.zIndex = "1"; // above the map wrapper inside the container
+      if (l.classList.contains("rs-frame")) drawFrame(l, b.w, b.h);
     });
+  }
+
+  // Folds, torn edges and the compass rose: fixed to the screen, like the edges of the sheet.
+  function drawFrame(cv, w, h) {
+    var s = state, on = s.enabled && !comparing && isMapView() && s.heightStrength > 0 && RSDecor.wanted(s);
+    var key = [w, h, on, s.decor, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, window.devicePixelRatio].join("|");
+    if (cv.__key === key) return;
+    cv.__key = key;
+    var any = on && RSDecor.frame(cv, w, h, s, Math.min(2, window.devicePixelRatio || 1));
+    document.documentElement.style.setProperty("--rs-frame-d", any ? "block" : "none");
   }
 
   var grainUrl = null;
@@ -429,8 +455,9 @@
     document.querySelectorAll("canvas.rs-target").forEach(function (c) {
       var hc = c.__rsLayers && c.__rsLayers[0];
       if (!hc) return;
-      if (under && c.previousElementSibling !== hc) c.insertAdjacentElement("beforebegin", hc);
+      if (under && c.previousElementSibling !== hc && c.previousElementSibling !== hc.__decor) c.insertAdjacentElement("beforebegin", hc);
       if (!under && c.nextElementSibling !== hc) c.insertAdjacentElement("afterend", hc);
+      if (hc.__decor && hc.nextElementSibling !== hc.__decor) hc.insertAdjacentElement("afterend", hc.__decor);
     });
   }
 
@@ -453,6 +480,8 @@
         tint.className = "rs-layer rs-tint";
         var vig = document.createElement("div");
         vig.className = "rs-layer rs-vig";
+        var frameCv = document.createElement("canvas");
+        frameCv.className = "rs-layer rs-frame";
         var grain = document.createElement("div");
         grain.className = "rs-layer rs-grain";
         grain.style.backgroundImage = "url(" + grainTexture() + ")";
@@ -464,8 +493,9 @@
         (box || c.parentElement).appendChild(tint);
         (box || c.parentElement).appendChild(grain);
         (box || c.parentElement).appendChild(vig);
+        (box || c.parentElement).appendChild(frameCv);
         (box || c.parentElement).classList.add("rs-paper"); // backdrop for any gap in the relief
-        c.__rsLayers = [hc, tint, grain, vig];
+        c.__rsLayers = [hc, tint, grain, vig, frameCv];
         if (keyed(state)) c.insertAdjacentElement("beforebegin", hc);
         Height.attach(c, hc);
         resizeObs.observe(c);
@@ -719,10 +749,32 @@
       return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
-        s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality, s.layering, s.keepWater].join("|");
+        s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality, s.layering, s.keepWater,
+        s.decor, s.paperWear, s.decorInk, s.decorPaper].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;
+    // The drawings canvas mirrors the relief layer's position, size, motion and visibility.
+    function decorCanvas(want) {
+      if (!layer) return null;
+      var dc = layer.__decor;
+      if (!want) { if (dc) { dc.__off = true; dc.style.display = "none"; } return null; }
+      if (!dc) {
+        dc = layer.__decor = document.createElement("canvas");
+        dc.className = "rs-layer rs-decor";
+        layer.insertAdjacentElement("afterend", dc);
+        var sync = function () {
+          if (dc.__off) return;
+          dc.style.cssText = layer.style.cssText;
+          dc.classList.toggle("rs-show", layer.classList.contains("rs-show"));
+        };
+        new MutationObserver(sync).observe(layer, { attributes: true, attributeFilter: ["style", "class"] });
+        dc.__sync = sync;
+      }
+      if (dc.previousElementSibling !== layer) layer.insertAdjacentElement("afterend", dc);
+      dc.__off = false; dc.__sync();
+      return dc;
+    }
     function margin() { return state.terrainRelief > 0 ? MARGIN : 0; }
 
     // ---- Where is the map right now? ----
@@ -896,6 +948,15 @@
           layer.width = w; layer.height = h;
           layer.__ctx2d.putImageData(new ImageData(px, w, h), 0, 0);
         }
+        // hand-drawn decorations and paper wear: their own transparent canvas just above the relief
+        // (still under Google's labels), kept exactly in step with it
+        var dc = decorCanvas(RSDecor.wanted(s));
+        if (dc && plan.tiles.length) {
+          if (dc.width !== layer.width || dc.height !== layer.height) { dc.width = layer.width; dc.height = layer.height; }
+          var dctx = dc.getContext("2d");
+          dctx.clearRect(0, 0, dc.width, dc.height);
+          try { RSDecor.draw(dctx, decorInfo(plan, c.entries, scale, dc.width, dc.height, v, lo, hi), s); } catch (e) { console.warn("Relief Studio drawings:", e); }
+        }
         // place the image where this view was, inside the moving wrapper
         layer.__margin = M;
         layer.style.left = posX + "px"; layer.style.top = posY + "px";
@@ -926,6 +987,28 @@
         if (coarse.length) Promise.all(coarse.map(function (k) { return getTile(k[0], k[1], k[2], 2); })).then(function () { paint(false); });
       }
       Promise.all(missing.map(function (t) { return getTile(t.z, t.wx, t.y, 2); })).then(function () { paint(true); });
+    }
+
+    function decorInfo(plan, entries, scale, W, H, v, lo, hi) {
+      var t0 = plan.tiles[0], offx = (t0.wx - t0.x) * 256, step = plan.step;
+      function elevPx(px, py) {
+        var tx = plan.x0 + (px + 1.5) * step, ty = plan.y0 + (py + 1.5) * step;
+        var ix = Math.floor(tx / 256), iy = Math.floor(ty / 256), en = entries[ix + "," + iy];
+        if (!en) return NaN;
+        var fx = (tx - ix * 256) / 4 - 0.5, fy = (ty - iy * 256) / 4 - 0.5;
+        var x0 = Math.max(0, Math.min(63, Math.floor(fx))), y0 = Math.max(0, Math.min(63, Math.floor(fy)));
+        var x1 = Math.min(63, x0 + 1), y1 = Math.min(63, y0 + 1), ax = Math.max(0, Math.min(1, fx - x0)), ay = Math.max(0, Math.min(1, fy - y0));
+        var sm = en.small;
+        return (sm[y0 * 64 + x0] * (1 - ax) + sm[y0 * 64 + x1] * ax) * (1 - ay) + (sm[y1 * 64 + x0] * (1 - ax) + sm[y1 * 64 + x1] * ax) * ay;
+      }
+      return {
+        W: W, H: H, scale: scale, tz: t0.z, lo: lo, hi: hi,
+        tilePxPerCss: step * scale,
+        mPerTilePx: 40075016.686 * Math.cos(v.lat * Math.PI / 180) / (256 * Math.pow(2, t0.z)),
+        elevPx: elevPx,
+        toWorld: function (px, py) { return [plan.x0 + (px + 1.5) * step + offx, plan.y0 + (py + 1.5) * step]; },
+        fromWorld: function (wx, wy) { return [(wx - offx - plan.x0) / step - 1.5, (wy - plan.y0) / step - 1.5]; }
+      };
     }
 
     function coarseFor(tiles) {

@@ -204,8 +204,10 @@
     b.className = "stylecard"; b.dataset.id = st.id;
     b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name;
     b.addEventListener("click", function () {
-      var keepMove = state.moveMode;
+      var keepMove = state.moveMode, keepWear = state.paperWear;
       state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
+      // paper wear is a personal taste: carry it over unless the style brings its own
+      if (!(st.values && "paperWear" in st.values)) state.paperWear = keepWear || 0;
       render(); save();
     });
     styleBox.appendChild(b);
@@ -233,6 +235,7 @@
   segWire("terrainLight", "light", "terrainLight");
   segWire("labelMode", "lm", "labelMode");
   segWire("layering", "ly", "layering");
+  segWire("decor", "dc", "decor");
   segWire("contours", "ct", "contours");
   segWire("renderQuality", "q", "renderQuality");
 
