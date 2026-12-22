@@ -45,7 +45,9 @@ var RS_DEFAULTS = {
   labelContrast: 100,     // %, how much darker labels are drawn under relief styles
   layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   decor: "off",           // "fantasy": sketched mountains, coast ripples, sea creatures, compass
-  icons: "on",            // "on": Google's place icons stay visible (inked) on styles with their own lettering
+  icons: "on",
+  germanLetters: "off",   // "on": drawn styles letter in Fraktur with German names (what the Munster style did)
+  surveyLines: "off",     // "on": red survey lines with station marks along coasts and main roads (what the Ino style did)            // "on": Google's place icons stay visible (inked) on styles with their own lettering
   trails: "on",           // "on": hiking trails from OpenStreetMap (OpenFreeMap tiles) from zoom 13
   paperWear: 0,           // 0-11: foxing, stains, coffee rings, splatters, folds, tears, burns
   decorInk: "#3a2a1c",
@@ -120,9 +122,26 @@ function rsPresetSettings(preset, enabled) {
   return out;
 }
 
+// Styles retired in 1.31: anyone on one moves to the style that replaced it, keeping their own switches.
+var RS_RETIRED = { swiss: "imhof", survey: "inkwash", pencil: "motoratlas", fantasy: "goldenage", munster: "dufour", ino: "edo",
+  silkmap: "motoratlas", shikisai: "watercolour", riso: "watercolour", tanaka: "topographic", lamplight: "goldenage",
+  hollandia: "admiralty", portolan: "admiralty", shanshui: "inkwash", yujitu: "inkwash", mappamundi: "goldenage", idrisi: "goldenage" };
+function rsMigrate(s) {
+  var to = RS_RETIRED[s.styleId];
+  if (!to) return s;
+  var st = RS_STYLES.find(function (x) { return x.id === to; });
+  var n = rsStyleSettings(st);
+  ["moveMode", "paperWear", "trails", "icons", "germanLetters", "surveyLines", "enabled"].forEach(function (k) { if (k in s) n[k] = s[k]; });
+  n.styleId = to;
+  if (s.styleId === "munster") n.germanLetters = "on";
+  if (s.styleId === "ino") n.surveyLines = "on";
+  return n;
+}
 function rsLoad(cb) {
   chrome.storage.local.get({ rs_settings: RS_DEFAULTS }, function (r) {
-    cb(Object.assign({}, RS_DEFAULTS, r.rs_settings));
+    var s = Object.assign({}, RS_DEFAULTS, r.rs_settings), m = rsMigrate(s);
+    if (m !== s) chrome.storage.local.set({ rs_settings: m });
+    cb(m);
   });
 }
 
@@ -157,7 +176,7 @@ var RS_RAMPS = {
   goldage:   { name: "Atlas Paper", stops: ["#ece0c2", "#efe5ca", "#f2e9d2", "#f4ecd8"] },
   whitepaper: { name: "White Paper", stops: ["#ebe8e0", "#efece5", "#f3f1eb", "#f6f4ef"] },
   lamplight: { name: "Lamplight", stops: ["#18110a", "#1f160d", "#261b10", "#2d2014", "#352618"] },
-  explorer: { name: "Explorer", stops: ["#a5b37a", "#c3c48a", "#d8cf9d", "#d9cda2", "#c9c7a0", "#bbbb98", "#b4b591", "#dad6c1"] },
+  explorer:  { name: "Explorer",    stops: ["#b9c58f", "#cfd3a0", "#e4dcae", "#dccb9c", "#c7b58f", "#b3a990", "#d9d6cc", "#f7f6f1"] },
   swiss:    { name: "Swiss",    stops: ["#b4c79c", "#cbd4a8", "#e0dcb6", "#ebe3cb", "#f7f4ee"] },
   natural:  { name: "Natural",  stops: ["#86ad74", "#a6c183", "#cbcc96", "#c6a77d", "#a88b70", "#e9e1d3"] },
   survey:   { name: "Survey",   stops: ["#ecece4", "#f7f6f1"] },
@@ -187,32 +206,17 @@ var RS_STYLE_BASE = { heightStrength: 100, heightAuto: true, heightBlend: "multi
   labelContrast: 170, sharpen: 70, grain: 100, keepWater: 100, layering: "top" };
 var RS_STYLES = [
   { id: "original", name: "Original", swatch: "linear-gradient(135deg,#c8ead1,#f6f6f4 55%,#9fd3ee)", values: null },
-  { id: "swiss", name: "Swiss", note: "Imhof-style relief: soft light, blue-violet shadows",
-    swatch: "linear-gradient(135deg,#5a6386,#b4c79c 40%,#ebe3cb 75%,#fff6e0)",
-    values: { contourColor: "#9a7d5c", heightRamp: "swiss", terrainRelief: 70, terrainColour: 85, terrainHaze: 40,
-      shadowTint: "#6e7597", highlightTint: "#fff7e3", hazeColor: "#dfe7e9", neutralColor: "#f4f2ec",
-      seaColor: "#abcde3", seaStrength: 100 } },
   { id: "natural", name: "Natural Earth", note: "Naturalistic greens and tans",
     swatch: "linear-gradient(135deg,#55657a,#a3bf8a 40%,#d9cfa3 75%,#fffaf0)",
     values: { contourColor: "#8b6f4e", heightRamp: "natural", terrainRelief: 60, terrainColour: 95, terrainHaze: 15,
       shadowTint: "#68768a", highlightTint: "#fffaf0", hazeColor: "#e2eae6", neutralColor: "#f2f0ea",
       seaColor: "#a2c6dc", seaStrength: 100 } },
-  { id: "explorer", name: "Explorer", note: "Classic airbrushed atlas: khaki plains, sage ranges, strong relief",
-    swatch: "linear-gradient(135deg,#a9b47a,#e8d9a6 35%,#b9bca4 65%,#3d433f 85%,#eeebdf)",
-    values: { contourColor: "#7d7358", heightRamp: "explorer", terrainRelief: 100, terrainColour: 100, terrainHaze: 0,
-      terrainLight: "soft", sunAngle: 315, flatten: 95, terrainSoftness: 170, terrainDepth: 300,
-      shadowTint: "#2f3a30", highlightTint: "#fffbe4", hazeColor: "#eef0ea", neutralColor: "#efe9d6",
-      seaColor: "#f2f5f4", seaStrength: 0 } },
-  { id: "survey", name: "Survey", note: "Classic grey shaded relief",
-    swatch: "linear-gradient(135deg,#3c3f45,#9a9ca0 45%,#f6f5f0)",
-    values: { contourColor: "#6f7277", heightRamp: "survey", terrainRelief: 80, terrainColour: 40, terrainHaze: 10, terrainLight: "midday",
-      shadowTint: "#575a61", highlightTint: "#ffffff", hazeColor: "#eef0f0", neutralColor: "#f5f5f2",
-      seaColor: "#b5d0e0", seaStrength: 100 } },
-  { id: "shikisai", name: "Woodblock", note: "Japanese woodblock print: indigo shadows, celadon and ochre in flat steps",
-    swatch: "linear-gradient(135deg,#24375f 0 25%,#a9c7ad 25% 50%,#e6dcae 50% 75%,#8a9cb4 75%)",
-    values: { heightRamp: "shikisai", heightBands: 6, terrainRelief: 65, terrainColour: 90, terrainHaze: 15, terrainSoftness: 140, terrainDepth: 170,
-      contours: "off", shadowTint: "#24375f", highlightTint: "#fff8ec", hazeColor: "#eef0ea", neutralColor: "#f3ecdc",
-      seaColor: "#5f86b5", seaStrength: 100 } },
+  { id: "explorer", name: "Explorer", note: "Classic airbrushed atlas: sage lowlands, khaki uplands, pale peaks, soft strong relief, blue water",
+    swatch: "linear-gradient(135deg,#9fb07c,#e4dcae 35%,#c7b58f 60%,#4a5048 80%,#f7f6f1)",
+    values: { contourColor: "#7d7358", heightRamp: "explorer", terrainRelief: 82, terrainColour: 100, terrainHaze: 10,
+      terrainLight: "soft", sunAngle: 315, flatten: 95, terrainSoftness: 230, terrainDepth: 170,
+      shadowTint: "#3b4436", highlightTint: "#fffbea", hazeColor: "#e9eee8", neutralColor: "#efe9d6",
+      seaColor: "#a9cbd9", seaStrength: 100, keepWater: 120, grain: 25 } },
   { id: "vintage", name: "Vintage Atlas", note: "Warm paper, brown hachure tones",
     swatch: "linear-gradient(135deg,#6a4b36,#c9c79a 40%,#d9b98a 70%,#f1e6cf)",
     values: { contourColor: "#8a5a3a", heightRamp: "vintage", terrainRelief: 60, terrainColour: 75, terrainHaze: 35, labelMode: "soft",
@@ -283,16 +287,6 @@ var RS_STYLES = [
       terrainLight: "midday", contours: "on", contourStrength: 75, contourColor: "#2e2118",
       shadowTint: "#2e2118", highlightTint: "#f8efda", hazeColor: "#e9d9b6", neutralColor: "#e8d8b4",
       seaColor: "#ddcaa2", seaStrength: 70, vignette: 18 } },
-  { id: "riso", name: "Risograph", note: "Two-ink print: teal valleys, fluoro pink peaks, stepped",
-    swatch: "linear-gradient(135deg,#4fa3a5 0 30%,#b9cdb9 30% 50%,#f2c9b8 50% 70%,#ff6f9c 70%)",
-    values: { heightRamp: "riso", heightBands: 7, terrainRelief: 50, terrainColour: 85, terrainHaze: 0, terrainSoftness: 150, terrainDepth: 150,
-      contours: "off", shadowTint: "#1f5f73", highlightTint: "#fff6ec", hazeColor: "#f7f0e4", neutralColor: "#f7f0e4",
-      seaColor: "#5aa7c4", seaStrength: 100 } },
-  { id: "pencil", name: "Coloured Pencil", note: "Crayon colours on white paper, dark graphite shading",
-    swatch: "linear-gradient(135deg,#86c06c,#f1d45e 35%,#ee9e5b 55%,#9c7bb5 75%,#3c3f44 90%)",
-    values: { heightRamp: "pencil", terrainRelief: 90, terrainColour: 60, terrainHaze: 30, terrainSoftness: 100, terrainDepth: 200,
-      contourColor: "#6c7078", shadowTint: "#3c3f44", highlightTint: "#ffffff", hazeColor: "#fbfbf8", neutralColor: "#fbfaf6",
-      seaColor: "#9cc8ea", seaStrength: 100 } },
   { id: "motoratlas", name: "Motor Atlas", note: "1950s road atlas: flat pastel layer tints, mint to lilac",
     swatch: "linear-gradient(135deg,#cfe8c6 0 25%,#f6ecb4 25% 50%,#efc0a8 50% 75%,#c9a9c9 75%)",
     values: { heightRamp: "motoratlas", heightBands: 8, terrainRelief: 30, terrainColour: 100, terrainHaze: 0, terrainSoftness: 130, terrainDepth: 120,
@@ -303,27 +297,6 @@ var RS_STYLES = [
     values: { heightRamp: "linocut", terrainRelief: 100, terrainColour: 25, terrainHaze: 0, terrainSoftness: 45, terrainDepth: 380,
       terrainLight: "midday", contours: "off", shadowTint: "#111111", highlightTint: "#f6e6c4", hazeColor: "#e2c693", neutralColor: "#e2c693",
       seaColor: "#cdb184", seaStrength: 70 } },
-  { id: "fantasy", name: "Fantasy Realm", note: "Engraved explorer's chart: hachured relief, period lettering, copperplate seas",
-    swatch: "radial-gradient(circle at 30% 70%,#2b1d12 0 2px,transparent 3px),linear-gradient(135deg,#d6bf94,#eadbb9 60%,#c9ad7c)",
-    values: { heightRamp: "parchment", terrainRelief: 16, terrainColour: 60, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 80,
-      contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e9d9b5", neutralColor: "#e9d9b5",
-      seaColor: "#dccaa2", seaStrength: 100, decor: "fantasy", paperWear: 4, keepWater: 55, inkSepia: 85, waterTint: "#6f9893", labelContrast: 150, labelBlend: "multiply",
-      decorInk: "#2b1d12", decorPaper: "#e7d5ae", decorWaterInk: "#2c4650", decorRoadFill: "#b4623f", decorBorder: "#a8452c", vignette: 22, grain: 40 } },
-  { id: "lamplight", name: "Lamplight", note: "The same engraved chart in gold ink on dark umber, read by lamplight",
-    swatch: "radial-gradient(circle at 45% 40%,#5a3f1f,transparent 60%),linear-gradient(135deg,#120c06,#2a1d12 55%,#d9b470 140%)",
-    values: { heightRamp: "lamplight", terrainRelief: 30, terrainColour: 70, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 80,
-      contours: "off", shadowTint: "#000000", highlightTint: "#6a4e2c", hazeColor: "#22180e", neutralColor: "#22180e",
-      seaColor: "#120d08", seaStrength: 100, decor: "fantasy", decorLamp: true, paperWear: 3, keepWater: 25, inkSepia: 100, waterTint: "#1d3133",
-      labelContrast: 100, labelBlend: "normal", decorInk: "#d9b470", decorPaper: "#271b11", decorWaterInk: "#8fb3ad", decorCoast: "#a07a3a",
-      decorSea: "#3e6a66", decorRed: "#d27850", decorGreen: "#86a57f", decorRoadFill: "#d9b470", decorBorder: "#d27850", decorPaperTex: 0.3, vignette: 30, grain: 30 } },
-  { id: "munster", name: "Munster", note: "A crowded old German survey sheet: black hachures, Fraktur lettering, German names",
-    swatch: "repeating-linear-gradient(100deg,#111 0 1px,transparent 1px 4px),linear-gradient(135deg,#f6f4ef,#e4e0d6)",
-    values: { heightRamp: "whitepaper", terrainRelief: 8, terrainColour: 30, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
-      contours: "off", shadowTint: "#555555", highlightTint: "#ffffff", hazeColor: "#f1eee7", neutralColor: "#f1eee7",
-      seaColor: "#f3f1ea", seaStrength: 100, decor: "fantasy", decorScript: "fraktur", decorLang: "de", decorDense: 1.9,
-      decorCoast: "none", decorCreatures: "off", decorMono: true, paperWear: 2, keepWater: 80, inkSepia: 0, waterTint: "#b4b0a6",
-      labelContrast: 100, labelBlend: "multiply", decorInk: "#111111", decorPaper: "#f3f0e8", decorWaterInk: "#151515",
-      decorRed: "#111111", decorGreen: "#6a6a6a", decorRoadFill: "#f3f0e8", decorBorder: "#7a7a7a", decorPaperTex: 0.35, vignette: 8, grain: 25 } },
   { id: "admiralty", name: "Admiralty Chart", note: "A British sea chart: depth soundings in fathoms, dotted depth lines, shoal tint, chart rose",
     swatch: "radial-gradient(circle at 70% 30%,#1c2329 0 1px,transparent 2px),linear-gradient(135deg,#f6f3ea 55%,#cfe1e7 56%,#9cc3d3)",
     values: { heightRamp: "chartland", terrainRelief: 10, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
@@ -349,11 +322,6 @@ var RS_STYLES = [
       decorCoast: "#b49a62", decorSea: "#7d9a95", decorCreatures: "off", paperWear: 4, keepWater: 75, inkSepia: 85, waterTint: "#7f9b98",
       labelContrast: 100, labelBlend: "multiply", decorInk: "#2e2115", decorPaper: "#e9d8b0", decorWaterInk: "#26394a", decorRed: "#7d3a20",
       decorBorder: "#9a5a2e", decorRoadFill: "#9a5a2e", grain: 40, vignette: 22 } },
-  { id: "tanaka", name: "Tanaka", note: "Illuminated contours (Kitiro Tanaka, 1950): white on sunlit slopes, black in shadow, on grey paper",
-    swatch: "repeating-linear-gradient(135deg,#fff 0 1px,#8e9193 1px 6px,#111 6px 7px,#8e9193 7px 12px)",
-    values: { heightRamp: "tanaka", heightBands: 14, terrainRelief: 7, terrainColour: 100, terrainHaze: 0, terrainSoftness: 600, terrainDepth: 40, terrainLight: "soft",
-      sunAngle: 315, contours: "on", contourStrength: 118, contourTanaka: true, shadowTint: "#3a3a3a", highlightTint: "#c8c8c8",
-      hazeColor: "#909395", neutralColor: "#909395", seaColor: "#7b848c", seaStrength: 100, keepWater: 100, waterTint: "#7d868d", labelContrast: 120, grain: 20 } },
   { id: "dufour", name: "Dufour", note: "In the manner of the Dufour map of Switzerland: black copperplate hachures lit from the north-west",
     swatch: "repeating-linear-gradient(60deg,#0d0d0d 0 1px,transparent 1px 3px),linear-gradient(135deg,#ffffff,#e8e6e0)",
     values: { heightRamp: "whitepaper", terrainRelief: 6, terrainColour: 30, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
@@ -362,13 +330,6 @@ var RS_STYLES = [
       decorMono: true, decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 80, inkSepia: 0, waterTint: "#c9c9c6",
       labelContrast: 100, labelBlend: "multiply", decorInk: "#0d0d0d", decorPaper: "#f7f6f2", decorWaterInk: "#1a1a1a", decorRed: "#0d0d0d",
       decorGreen: "#666666", decorRoadFill: "#f7f6f2", decorBorder: "#777777", decorPaperTex: 0.25, grain: 20, vignette: 6 } },
-  { id: "hollandia", name: "Hollandia Nova", note: "A Dutch discovery chart of 1644: coasts engraved and named, the interior left unknown",
-    swatch: "radial-gradient(ellipse at 40% 55%,#e6d3a8 0 30%,#2a1d10 31% 32%,#e6d3a8 33%),linear-gradient(135deg,#e6d3a8,#c9ad7c)",
-    values: { heightRamp: "parchment", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
-      contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e6d3a8", neutralColor: "#e6d3a8",
-      seaColor: "#e6d3a8", seaStrength: 100, decor: "fantasy", decorKind: "hollandia", decorCoast: "#9b7b45", decorSea: "#7b8f84",
-      paperWear: 2, keepWater: 0, inkSepia: 85, labelContrast: 100, labelBlend: "multiply", decorInk: "#2a1d10", decorPaper: "#e9d7ae",
-      decorWaterInk: "#2a1d10", decorRed: "#8e2f1e", grain: 40, vignette: 25 } },
   { id: "goldenage", name: "Golden Age Atlas", note: "After Blaeu and Ortelius: stippled seas, galleons, the Maelstrom, hand-coloured frontiers",
     swatch: "radial-gradient(circle at 30% 65%,#2a2016 0 1px,transparent 2px),radial-gradient(circle at 60% 40%,#86ad72 0 8%,transparent 9%),linear-gradient(135deg,#f2e8cf,#e0d0a8)",
     values: { heightRamp: "goldage", terrainRelief: 25, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
@@ -377,29 +338,6 @@ var RS_STYLES = [
       paperWear: 0, keepWater: 50, inkSepia: 85, waterTint: "#8fb2b5", labelContrast: 100, labelBlend: "multiply",
       decorInk: "#2a2016", decorPaper: "#f2e8cf", decorWaterInk: "#2a3a40", decorRed: "#9b2f22", decorGreen: "#4f7a45",
       grain: 35, vignette: 16 } },
-  { id: "yujitu", name: "Yu Ji Tu", note: "A rubbing of the 1136 stone map of China: white lines cut in black stone, the famous square grid, brush lettering",
-    swatch: "repeating-linear-gradient(0deg,rgba(233,229,218,.6) 0 1px,transparent 1px 9px),repeating-linear-gradient(90deg,rgba(233,229,218,.6) 0 1px,transparent 1px 9px),#1c1c1a",
-    values: { heightRamp: "stone", terrainRelief: 10, terrainColour: 60, terrainHaze: 0, terrainSoftness: 300, terrainDepth: 40,
-      contours: "off", shadowTint: "#000000", highlightTint: "#3a3a37", hazeColor: "#1c1c1a", neutralColor: "#1c1c1a",
-      seaColor: "#191918", seaStrength: 100, decor: "fantasy", decorKind: "yuji", decorScript: "brush", decorLang: "local",
-      decorCoast: "none", decorCreatures: "off", decorMono: true, paperWear: 1, keepWater: 0, inkSepia: 0, waterTint: "#1a1a19",
-      labelContrast: 100, labelBlend: "normal", decorInk: "#e9e5da", decorPaper: "#1c1c1a", decorWaterInk: "#d8d4c8", decorRed: "#b8321f",
-      decorBorder: "#e9e5da", decorPaperTex: 0.7, vignette: 20, grain: 40 } },
-  { id: "shanshui", name: "Shan Shui", note: "A Chinese scroll map in ink on silk: grey ink on silk, rivers, a vertical title and red seal",
-    swatch: "radial-gradient(ellipse at 40% 75%,rgba(43,43,40,.75) 0 14%,transparent 30%),radial-gradient(ellipse at 65% 70%,rgba(43,43,40,.5) 0 10%,transparent 24%),linear-gradient(180deg,#ebe4d1,#ddd5bf)",
-    values: { heightRamp: "silk", terrainRelief: 22, terrainColour: 30, terrainHaze: 0, terrainSoftness: 300, terrainDepth: 30,
-      contours: "off", shadowTint: "#5a5a55", highlightTint: "#ffffff", hazeColor: "#e9e2cf", neutralColor: "#e9e2cf",
-      seaColor: "#dcdcd0", seaStrength: 100, decor: "fantasy", decorKind: "shanshui", decorScript: "brush", decorLang: "local",
-      decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 40, inkSepia: 30, waterTint: "#ccd2cb",
-      labelContrast: 100, labelBlend: "multiply", decorInk: "#2b2b28", decorPaper: "#ebe4d1", decorWaterInk: "#4c5a5a", decorRed: "#b3271c",
-      decorBorder: "#2b2b28", decorPaperTex: 0.5, vignette: 10, grain: 30 } },
-  { id: "portolan", name: "Portolan Chart", note: "A Catalan sailing chart: a web of red, green and black rhumb lines, coast names in red and black, painted islands",
-    swatch: "repeating-conic-gradient(from 0deg at 50% 50%,rgba(163,38,27,.55) 0 1deg,transparent 1deg 22.5deg),repeating-conic-gradient(from 11deg at 50% 50%,rgba(61,107,58,.5) 0 1deg,transparent 1deg 22.5deg),#e6d3a8",
-    values: { heightRamp: "vellum", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
-      contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e6d3a8", neutralColor: "#e6d3a8",
-      seaColor: "#e6d3a8", seaStrength: 100, decor: "fantasy", decorKind: "portolan", decorCoast: "#b48a4a", decorSea: "#8aa092",
-      decorShips: true, decorCreatures: "off", paperWear: 2, keepWater: 0, inkSepia: 85, labelContrast: 100, labelBlend: "multiply",
-      decorInk: "#2a1d10", decorPaper: "#e9d7ae", decorWaterInk: "#2a1d10", decorRed: "#a3261b", decorGreen: "#3d6b3a", grain: 40, vignette: 22 } },
   { id: "genshtab", name: "General Staff", note: "A Soviet General Staff topographic sheet: brown contours, green woods, Cyrillic names, kilometre grid, sheet number",
     swatch: "repeating-linear-gradient(0deg,rgba(20,20,20,.45) 0 1px,transparent 1px 12px),radial-gradient(circle at 30% 60%,#9ccc8a 0 22%,transparent 23%),repeating-radial-gradient(circle at 70% 40%,#a8693e 0 1px,#f6f3ea 1px 5px)",
     values: { heightRamp: "sovpaper", terrainRelief: 4, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 30,
@@ -408,14 +346,6 @@ var RS_STYLES = [
       decorScript: "sov", decorLang: "cyr", decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 100, waterTint: "#a9d0e6",
       inkSepia: 0, labelContrast: 100, labelBlend: "multiply", decorInk: "#151515", decorPaper: "#f6f3ea", decorWaterInk: "#1d5f99",
       decorRed: "#c8102e", decorRoadFill: "#e57a32", decorBorder: "#7a4fa0", decorGreen: "#a6d394", decorPaperTex: 0.15, vignette: 5, grain: 12 } },
-  { id: "mappamundi", name: "Mappa Mundi", note: "A medieval world map on vellum: a green sea, blue rivers, castle towns, gothic lettering in red and black",
-    swatch: "radial-gradient(circle at 50% 50%,#ecd9b0 0 38%,#4f7f5c 39% 60%,#b3261e 61% 66%,#ecd9b0 67%)",
-    values: { heightRamp: "vellum", terrainRelief: 18, terrainColour: 30, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
-      contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e8d3a6", neutralColor: "#e8d3a6",
-      seaColor: "#4f7f5c", seaStrength: 100, decor: "fantasy", decorKind: "mappa", decorScript: "fraktur",
-      decorCoast: "none", decorMount: "#b07a3e", decorRiver: "#2f5e9e", paperWear: 3, keepWater: 0, inkSepia: 85, waterTint: "#4f7f5c",
-      labelContrast: 100, labelBlend: "multiply", decorInk: "#2a1a10", decorPaper: "#ecd9b0", decorWaterInk: "#1f3a6b", decorRed: "#b3261e",
-      grain: 40, vignette: 25 } },
   { id: "imhof", name: "Imhof", note: "A Swiss school-atlas relief painting (Eduard Imhof): blue-violet shadows, sunlit yellow slopes, valleys fading into blue air",
     swatch: "linear-gradient(135deg,#4c5584,#8fa483 35%,#d6d2a6 65%,#fff1c4)",
     values: { heightRamp: "imhof", terrainRelief: 90, terrainColour: 100, terrainHaze: 75, terrainSoftness: 260, terrainDepth: 120, terrainLight: "soft",
@@ -438,30 +368,12 @@ var RS_STYLES = [
       contours: "off", shadowTint: "#6b5a3a", highlightTint: "#fffaf0", hazeColor: "#ecdfbd", neutralColor: "#ecdfbd", seaColor: "#e2dbc2", seaStrength: 100,
       decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "daedong", decorScript: "brush", decorLang: "local", paperWear: 2, keepWater: 40, waterTint: "#d6d3bf", inkSepia: 40,
       decorInk: "#1d1a16", decorPaper: "#ecdfbd", decorWaterInk: "#1d1a16", decorRed: "#b8321f", decorRoadFill: "#b8321f", decorPaperTex: 0.6, grain: 35, vignette: 12 } },
-  { id: "ino", name: "In\u014d Survey", note: "After In\u014d Tadataka's survey of Japan (1821): red survey lines along coasts and roads with station marks",
-    swatch: "radial-gradient(circle at 30% 40%,#c0392b 0 2px,transparent 3px),linear-gradient(160deg,transparent 45%,#c0392b 45% 47%,transparent 47%),#efe5c8",
-    values: { heightRamp: "edo", terrainRelief: 20, terrainColour: 30, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 20,
-      contours: "off", shadowTint: "#6b5a3a", highlightTint: "#fffaf0", hazeColor: "#ecdfbf", neutralColor: "#ecdfbf", seaColor: "#dfe6e0", seaStrength: 100,
-      decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "ino", decorScript: "brush", decorLang: "local", paperWear: 2, keepWater: 50, waterTint: "#c9d8d6", inkSepia: 40,
-      decorInk: "#2a241c", decorPaper: "#efe5c8", decorWaterInk: "#5a7580", decorRed: "#c0392b", decorMount: "#6d8a64", decorPaperTex: 0.6, grain: 30, vignette: 10 } },
   { id: "cassini", name: "Cassini", note: "A sheet of the Cassini map of France (1750s): fine hatched hills, little trees, churches, borders washed in colour",
     swatch: "repeating-linear-gradient(80deg,#2b2520 0 1px,transparent 1px 5px),radial-gradient(circle at 70% 30%,#2b2520 0 2px,transparent 3px),linear-gradient(135deg,#f2eee4,#e6e0d2)",
     values: { heightRamp: "whitepaper", terrainRelief: 4, terrainColour: 20, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
       contours: "off", shadowTint: "#666666", highlightTint: "#ffffff", hazeColor: "#f2eee4", neutralColor: "#f2eee4", seaColor: "#eef0ea", seaStrength: 100,
       decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "cassini", decorDense: 0.8, decorLit: 0.4, paperWear: 2, keepWater: 70, waterTint: "#c9d6d8", inkSepia: 40,
       decorInk: "#2b2520", decorPaper: "#f2eee4", decorWaterInk: "#33424a", decorRed: "#8e2f1e", decorRoadFill: "#f2eee4", decorBorder: "#d48f84", grain: 30, vignette: 14 } },
-  { id: "silkmap", name: "Silk Escape Map", note: "A WWII escape map printed on silk: soft layer colours by height, the weave showing through, Google's names kept",
-    swatch: "repeating-linear-gradient(0deg,rgba(255,255,255,.25) 0 1px,transparent 1px 3px),linear-gradient(135deg,#c5dbac,#ebd9a2 40%,#d39c86 70%,#9d78b0)",
-    values: { heightRamp: "silkmap", heightBands: 7, terrainRelief: 25, terrainColour: 100, terrainHaze: 0, terrainSoftness: 300, terrainDepth: 60,
-      contours: "off", shadowTint: "#6a5a6a", highlightTint: "#fffaf0", hazeColor: "#efe8d8", neutralColor: "#efe8d8", seaColor: "#bcd4e0", seaStrength: 100,
-      decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "silk", decorLabels: "google", paperWear: 0, decorPaperTex: 0.25, keepWater: 100, waterTint: "#a9c8da", inkSepia: 15,
-      decorInk: "#2a2a2a", decorPaper: "#efe8d8", decorWaterInk: "#2f5f7f", decorRed: "#a3261b", grain: 20, vignette: 8 } },
-  { id: "idrisi", name: "Al-Idrisi", note: "In the manner of al-Idrisi's map for King Roger (1154): a deep blue sea of white waves, green rivers. North at the top",
-    swatch: "repeating-linear-gradient(0deg,#2d4f8a 0 5px,#f3ead2 5px 6px),radial-gradient(ellipse at 50% 100%,#b5452f 0 40%,transparent 41%)",
-    values: { heightRamp: "vellum", terrainRelief: 18, terrainColour: 30, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
-      contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e8d3a6", neutralColor: "#e8d3a6", seaColor: "#2d4f8a", seaStrength: 100,
-      decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "idrisi", decorLang: "local", decorRiver: "#4f8f6a", paperWear: 2, keepWater: 0, waterTint: "#2d4f8a", inkSepia: 85,
-      decorInk: "#2a1d10", decorPaper: "#ecd9b0", decorWaterInk: "#1f3a6b", decorRed: "#a3261b", grain: 35, vignette: 22 } },
   { id: "moonlit", name: "Moonlit", note: "Night relief with glowing ridges",
     swatch: "linear-gradient(135deg,#050b14,#12304a 50%,#5fa3a6 85%,#bff0ea)",
     values: { contourColor: "#3e8a86", heightRamp: "moon", heightBlend: "screen", terrainRelief: 70, terrainColour: 100, terrainHaze: 25,

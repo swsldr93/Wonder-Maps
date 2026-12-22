@@ -20,6 +20,7 @@
     ":root.rs-keyed:has(.rs-height.rs-show) .rs-target{filter:var(--rs-filter-k,none)!important;mix-blend-mode:var(--rs-k-blend,normal);}" +
     ":root.rs-keyed .rs-height{transition:none;}" +
     ":root.rs-keyed:has(.rs-height.rs-show) .rs-paper{background:var(--rs-paper)!important;}" +
+    ".rs-paper{filter:var(--rs-grade,none);}" +
     ".rs-layer{position:absolute;pointer-events:none!important;z-index:0;}" +
     ".rs-tint{background:var(--rs-tint-color);mix-blend-mode:var(--rs-tint-blend);opacity:var(--rs-tint-op);display:var(--rs-tint-d,none);}" +
     ".rs-height{mix-blend-mode:var(--rs-h-blend);opacity:0;transition:opacity .12s;}" +
@@ -55,6 +56,32 @@
   svg.appendChild(preFilter);
   svg.appendChild(postFilter);
   svg.appendChild(washFilter);
+  // Picture adjustments (whites, blacks, midtones) for the finished map as a whole
+  var gradeLin = el("feComponentTransfer", {}, [el("feFuncR", { type: "identity" }), el("feFuncG", { type: "identity" }), el("feFuncB", { type: "identity" })]);
+  var gradeGam = el("feComponentTransfer", {}, [el("feFuncR", { type: "identity" }), el("feFuncG", { type: "identity" }), el("feFuncB", { type: "identity" })]);
+  var gradeFilter = el("filter", { id: "rs-grade", "color-interpolation-filters": "sRGB" }, [gradeLin, gradeGam]);
+  svg.appendChild(gradeFilter);
+  function setFuncs(node, attrs) { Array.prototype.forEach.call(node.children, function (f) { for (var a in attrs) f.setAttribute(a, attrs[a]); }); }
+  function gradeString(s) {
+    if (!s.enabled || comparing || !isMapView()) return "none";
+    var parts = [];
+    if (s.blacks || s.whites || s.midtones) {
+      var ib = 0, ob = 0, iw = 1, ow = 1;
+      if (s.blacks < 0) ib = -s.blacks / 100; else ob = s.blacks / 100;
+      if (s.whites > 0) iw = 1 - s.whites / 100; else ow = 1 + s.whites / 100;
+      var slope = (ow - ob) / (iw - ib);
+      setFuncs(gradeLin, { type: "linear", slope: f4(slope), intercept: f4(ob - ib * slope) });
+      setFuncs(gradeGam, s.midtones ? { type: "gamma", amplitude: "1", offset: "0", exponent: f4(Math.pow(2, -s.midtones / 60)) } : { type: "identity" });
+      parts.push("url(#rs-grade)");
+    }
+    if (s.brightness !== 100) parts.push("brightness(" + s.brightness + "%)");
+    if (s.contrast !== 100) parts.push("contrast(" + s.contrast + "%)");
+    if (s.saturate !== 100) parts.push("saturate(" + s.saturate + "%)");
+    if (s.hue) parts.push("hue-rotate(" + s.hue + "deg)");
+    if (s.sepia) parts.push("sepia(" + s.sepia + "%)");
+    if (s.grayscale) parts.push("grayscale(" + s.grayscale + "%)");
+    return parts.length ? parts.join(" ") : "none";
+  }
   // Key filter: keep only what is clearly not background — dark text and icons, Google's white
   // roads (whiter than any land colour), yellow/orange main roads and badges, and blue water.
   // Masks are computed per colour channel, summed into alpha, and the original pixels kept there.
@@ -228,7 +255,7 @@
       cur = "sharp";
     }
 
-    if (s.blacks || s.whites || s.midtones) {
+    if (false) {   // levels now apply to the whole finished map (gradeString)
       var ib = 0, ob = 0, iw = 1, ow = 1;
       if (s.blacks < 0) ib = -s.blacks / 100; else ob = s.blacks / 100;
       if (s.whites > 0) iw = 1 - s.whites / 100; else ow = 1 + s.whites / 100;
@@ -388,11 +415,6 @@
     var lb = (s.labelContrast == null ? 100 : s.labelContrast) / 100;
     if (lb !== 1) parts.push("contrast(" + Math.round(100 + 12 * (lb - 1)) + "%)");
     if (!lite && buildPre(s, false)) parts.push("url(#rs-pre)");
-    if (s.grayscale) parts.push("grayscale(" + s.grayscale + "%)");
-    if (s.sepia) parts.push("sepia(" + s.sepia + "%)");
-    if (s.invert) parts.push("invert(" + s.invert + "%)");
-    if (s.hue) parts.push("hue-rotate(" + s.hue + "deg)");
-    if (s.saturate !== 100) parts.push("saturate(" + s.saturate + "%)");
     if (s.labelMode === "soft") parts.push("opacity(80%)");
     if (!lite && buildPost(s, false)) parts.push("url(#rs-post)");
     return parts.join(" ");
@@ -430,13 +452,6 @@
     // SVG filters are slow on Google's large canvas: only when an Advanced effect needs them,
     // and never while the map is moving in "Light only" mode.
     if (!lite && buildPre(s, false)) parts.push("url(#rs-pre)");
-    if (s.grayscale) parts.push("grayscale(" + s.grayscale + "%)");
-    if (s.sepia) parts.push("sepia(" + s.sepia + "%)");
-    if (s.invert) parts.push("invert(" + s.invert + "%)");
-    if (s.hue) parts.push("hue-rotate(" + s.hue + "deg)");
-    if (s.saturate !== 100) parts.push("saturate(" + s.saturate + "%)");
-    if (s.contrast !== 100) parts.push("contrast(" + s.contrast + "%)");
-    if (s.brightness !== 100) parts.push("brightness(" + s.brightness + "%)");
     if (s.labelMode === "soft") parts.push("contrast(72%) brightness(107%)");
     if (!lite && buildPost(s, false)) parts.push("url(#rs-post)");
     return parts.length ? parts.join(" ") : "none";
@@ -447,6 +462,7 @@
     var on = s.enabled && !comparing && isMapView() && !(moving && s.moveMode === "off");
     var root = document.documentElement.style;
     root.setProperty("--rs-filter", filterString(s));
+    root.setProperty("--rs-grade", gradeString(s));
     var k = keyed(s) && !(moving && s.moveMode === "off");
     document.documentElement.classList.toggle("rs-keyed", k);
     if (k) { setKey(s); root.setProperty("--rs-filter-k", keyedFilterString(s)); root.setProperty("--rs-paper", s.neutralColor || "#efe9da"); }
@@ -890,7 +906,7 @@
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
         s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality, s.layering, s.keepWater,
-        s.decor, s.paperWear, s.decorInk, s.decorPaper, s.trails, s.styleId].join("|");
+        s.decor, s.paperWear, s.decorInk, s.decorPaper, s.trails, s.styleId, s.germanLetters, s.surveyLines].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;

@@ -16,11 +16,8 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 
 | Style | Look |
 |---|---|
-| **Swiss** | Eduard Imhof-style relief: soft light, blue-violet shadows, hazy lowlands |
 | **Natural Earth** | Naturalistic greens and tans, after Tom Patterson's maps |
 | **Explorer** | Classic airbrushed atlas relief: khaki plains, olive coast, sage ranges, deep olive shadows |
-| **Survey** | Classic grey shaded relief |
-| **Woodblock** | Japanese woodblock print: indigo shadows, celadon and ochre in flat steps |
 | **Vintage Atlas** | Warm paper, brown shadows, grain |
 | **Wall Map** | Retro physical wall map: rich greens to tan uplands, faded print |
 | **Rainforest** | Deep emerald lowlands, moss ranges, misty valleys |
@@ -33,33 +30,19 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Topographic** | Printed topo sheet: pale land, brown contours always on |
 | **Watercolour** | Viridian, ochre and burnt sienna washes with cobalt shadows |
 | **Pen & Ink** | Iron-gall ink contours and shading on aged paper |
-| **Risograph** | Two-ink print look: teal valleys to pink peaks, in steps |
-| **Coloured Pencil** | Crayon colours on white paper, dark graphite shading |
 | **Motor Atlas** | 1950s road atlas: flat pastel layer tints, mint to lilac |
 | **Linocut** | Bold carved relief, black ink on kraft paper |
-| **Fantasy Realm** | An engraved explorer's chart in the manner of 18th and 19th-century survey maps. Relief is drawn as hachures: fine strokes running down every real slope between unseen contour levels, heavy on steep ground and finer on slopes facing the light, as on the Swiss Dufour map. Cliffs are drawn as lines with ticks on the drop side; woodland as small trees on gentler ground. Roads, railways and borders are drawn from OpenStreetMap in period style: main roads double-ruled with a hand-coloured centre, lesser roads as single lines, railways as the chequered line, country borders as dash-dot lines over a tinted band (Google's own roads are hidden in these styles). Google's own text is replaced by period lettering in IM Fell English: towns with engraved circle symbols, peaks with small triangles, seas and rivers in spaced italics along their course, ranges and parks in small capitals. Copperplate water (fine ripple lines widening from the shore, ruled open sea), an uneven hand-coloured coastal wash, a portolan compass rose with its web of rhumb lines, a title cartouche naming the country in view with a scale in leagues, miles, furlongs or chains, a few 16th-century sea creatures (Olaus Magnus, *Carta Marina*, 1539), and pictorial mountains only at continental scale. |
-| **Lamplight** | The same engraved chart in gold ink on dark umber paper, with sea-green water lettering, dim gold roads and a warm pool of lamplight. |
-| **Munster** | A crowded old German survey sheet in black and white: dense, heavy hachures, every village and peak lettered in Fraktur blackletter (letter-spaced for emphasis, as German maps did, rather than capitals), German place names where OpenStreetMap has them, grey lakes, grey roads, and a German cartouche ("Karte der Umgebung von …") with a scale in Deutsche Meilen, Kilometer or Ruthen. |
 | **Admiralty Chart** | A British sea chart: depth soundings in fathoms scattered across the water (from the AWS sea-floor data), dotted and dashed depth lines at 5, 10, 20, 50 and 100 fathoms, a pale shoal band, a chart rose graduated in degrees with its magnetic ring, plain buff land with light hachures, and a scale in nautical miles and cables. |
 | **Edo** | A painted Edo-period map: rounded blue-green mountains, wave-pattern (seigaiha) seas, bold red roads, names on white paper slips in their local script (kanji in Japan), a tall title slip with a red seal, and a scale in ri. |
 | **Frontier Survey** | An early explorer's survey: rivers traced heavily, names in copperplate script, dashed wagon roads, hachured ranges, a plain north arrow, and notes written across empty country ("Extensive Plains", "Broken Country", "Snowy Range"). |
-| **Tanaka** | Illuminated contours after Kitiro Tanaka (1950): on grey paper, each contour is white where the slope faces the light and black where it faces away, thicker the more squarely it faces, so the land reads as lit terraces. Best on volcanoes and smooth uplands (Fuji, Aso, Izu). |
 | **Dufour** | In the manner of the Dufour map of Switzerland: black copperplate hachures on white, fine on slopes facing the north-west light and heavy in shadow, roman lettering, no colour. |
-| **Hollandia Nova** | A Dutch discovery chart of the 1640s: an engraved shoreline with ripple lines, coastal places named at right angles to the shore, the interior left blank, rhumb lines, a compass rose and the odd sea creature. |
 | **Golden Age Atlas** | After Blaeu and Ortelius: rows of molehill mountains shaded on one side, stippled seas, galleons, the Maelstrom and sea creatures, each frontier washed in its own colour, a strapwork cartouche with a Latin title and a scale in German miles. |
-| **Yu Ji Tu** | A rubbing of the 1136 Chinese stone map: white lines cut into black stone, the square grid (each square so many li), brush-lettered names, a red collector's seal. |
-| **Shan Shui** | A Chinese scroll map in ink on silk: brush-painted peaks fading into mist, rivers in grey-blue, a vertical title and red seal, a silk mount. |
-| **Portolan Chart** | A Catalan sailing chart: a web of red, green and black rhumb lines from a ring of wind roses, coast names at right angles in red and black, islands painted red, gold, green and blue, ships. |
 | **General Staff** | A Soviet General Staff topographic sheet: brown contours, flat green woods, Cyrillic names, a kilometre grid, the real international sheet number for the place, and a "secret" heading. |
-| **Mappa Mundi** | A medieval world map on vellum: a green sea, thick blue rivers, towns as little red-and-gold castles, curled mountain ranges, gothic lettering in red and black, a gilded red border. |
 | **Imhof** | A Swiss school-atlas relief painting after Eduard Imhof: blue-violet shadows, sunlit yellow slopes, valleys fading into blue air. Keeps Google's labels. |
 | **Nolli Plan** | After Nolli's plan of Rome (1748): building footprints from OpenStreetMap drawn dark and hatched, streets and squares left white. Best zoomed into a city. |
 | **Sanborn** | A fire insurance map: every building outlined and tinted, with storeys written in. Tinted by OpenStreetMap height, not by material, and the key says so. |
 | **Daedong** | After Kim Jeong-ho's woodblock map of Korea (1861): mountains as continuous ridgelines traced along the crests, double-line rivers. Google Maps doesn't allow the extension to draw inside South Korea itself. |
-| **Inō Survey** | After Inō Tadataka's survey of Japan (1821): red survey lines along coasts and main roads with station marks, soft painted hills. |
 | **Cassini** | A sheet of the Cassini map of France (1750s): fine hatched hills, little trees, churches with crosses, scale in lieues and toises. |
-| **Silk Escape Map** | A WWII escape map printed on silk: layer colours by height, the weave showing through, Google's names kept. |
-| **Al-Idrisi** | In the manner of al-Idrisi's map for King Roger (1154): a deep blue sea of white waves, banded mountains, green rivers, Arabic names where the map has them. North stays at the top. |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
@@ -86,6 +69,9 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 | **Effects** | Relief light (re-lights the terrain from any compass direction), relief sharpen, posterize, paper grain, vignette |
 | **While moving** | All effects, Light only (drops the heavier effects while panning or zooming) or Off |
 
+
+The panel lists styles in two groups: **Relief maps** (shaded relief, Google's own labels) and **Figurative maps** (drawn in a period manner, with their own lettering). Switches under the styles add **Old German lettering** (Fraktur and German names on any drawn style) and **Survey lines** (red survey traverses with station marks, after Inō Tadataka). Styles retired in 1.31 move anyone using them to their nearest replacement.
+
 - **Hold to compare**: press and hold to see the original map.
 - Click any value readout to reset that slider.
 - **Alt+Shift+G** turns the effect on and off.
@@ -95,7 +81,7 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 Google Maps draws the map into a single `<canvas>`. The extension finds the largest canvas on the page and applies:
 
 - CSS filter functions for the cheap adjustments (brightness, contrast, hue and so on)
-- SVG filters for the heavier ones (levels, recolour masks, relief lighting, split tone, posterize, grain). These are only built while switched on.
+- An SVG levels filter (whites, midtones, blacks) on the finished map, built only while those sliders are moved.
 - Overlay layers for colour by height, tint and vignette
 
 The relief and terrain colours use real elevation data from [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/), fetched by the extension's background worker. The renderer runs on the graphics card (`gpu.js`, WebGL2), with a JavaScript fallback (`terrain.js`). It smooths the elevation, shades it with several soft light directions, tints shadows and highlights, adds haze to low ground and colours by height. It also draws contour lines: in Auto they appear from about zoom 12 and get closer together as you zoom in (100 m down to 10 m, wider in steep country so no more than about 25 levels show), with every fifth line drawn thicker. The result is multiplied over a washed-out Google map, so roads and labels stay on top. The overlay is positioned using the `@lat,lng,zoomz` part of the Google Maps address, but while you drag, the extension tracks how far Google has moved the map and redraws ahead of the edge (at draft resolution, sharpened when the map stops), so the relief never shows blank edges. Elevation tiles are kept in the extension's own storage between sessions (up to ~2,500 tiles), downloaded from three addresses in parallel, nearest-first, and drawn straight away with coarser zoom levels filling any gaps. They stay on the GPU between redraws, and the renderer decodes elevation once per pixel and then shades it (two passes). A mouse-wheel zoom stretches the current relief around the pointer at once (each notch is one zoom level), then swaps in the sharp version when Google settles; trackpad and button zooms hide it briefly instead. **Relief quality: Sharp / Fast** (under While moving) trades resolution for smoother panning.
@@ -128,7 +114,7 @@ Recolour works by building masks from Google's fixed palette: water is distinctl
 - Relief is limited by the elevation data. Most of the world is roughly 30 m resolution, so at street level the shading becomes smooth and soft. It looks best from region level down to individual valleys; when zoomed in closer, the shading eases off and contours take over.
 - Relief needs the flat map view: it switches off in 3D, tilted and satellite globe views (their addresses don't use the zoom format it reads). It appears about a second after the map stops.
 - Hiding works best on labels at size 1. Larger sizes leave soft smudges. In terrain view Google draws roads as blue-grey lines that are close in tone to the land, so many survive the Roads filter; it also softens fine ridges at size 3.
-- The styles use only GPU-friendly steps, so panning stays at full frame rate. Effects marked **heavier** in Advanced (recolour, hide, tone, relief light, sharpen, posterize) use SVG filters on Google's map; they cost frame rate, and are switched off automatically while the map moves in *Light only* mode.
+- The styles use only GPU-friendly steps, so panning stays at full frame rate. Advanced holds picture adjustments (brightness, contrast, whites, midtones, blacks, saturation, hue, sepia, greyscale, vignette), which apply to the finished map as a whole, and the terrain colour ramps.
 - Works on google.com/maps and the .com.au, .co.nz and .co.uk versions. If you open Maps from a search results page, refresh once.
 
 ## Data

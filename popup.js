@@ -199,16 +199,21 @@
 
   // ---- Styles ----
   var styleBox = document.getElementById("styles"), styleNote = document.getElementById("stylenote");
-  RS_STYLES.forEach(function (st) {
+  function catHead(t) { var h = document.createElement("h3"); h.className = "stylecat"; h.textContent = t; styleBox.appendChild(h); }
+  var drawn = function (st) { return st.values && st.values.decor === "fantasy"; };
+  var ordered = RS_STYLES.filter(function (st) { return !drawn(st); }).concat(RS_STYLES.filter(drawn));
+  ordered.forEach(function (st, i) {
+    if (i === 0) catHead("Relief maps");
+    if (drawn(st) && !drawn(ordered[i - 1])) catHead("Figurative maps");
     var b = document.createElement("button");
     b.className = "stylecard"; b.dataset.id = st.id;
     b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name;
     b.addEventListener("click", function () {
-      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons;
+      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons, keepG = state.germanLetters, keepS = state.surveyLines;
       state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
       // paper wear is a personal taste: carry it over unless the style brings its own
       if (!(st.values && "paperWear" in st.values)) state.paperWear = keepWear || 0;
-      state.trails = keepTrails || "on"; state.icons = keepIcons || "on";
+      state.trails = keepTrails || "on"; state.icons = keepIcons || "on"; state.germanLetters = keepG || "off"; state.surveyLines = keepS || "off";
       render(); save();
     });
     styleBox.appendChild(b);
@@ -239,6 +244,8 @@
   segWire("decor", "dc", "decor");
   segWire("trails", "tr", "trails");
   segWire("icons", "ic", "icons");
+  segWire("german", "gl", "germanLetters");
+  segWire("survey", "sl", "surveyLines");
   segWire("contours", "ct", "contours");
   segWire("renderQuality", "q", "renderQuality");
 

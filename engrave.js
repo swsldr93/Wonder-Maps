@@ -1246,8 +1246,9 @@ var RSEngrave = (function () {
   // ---------- the engraved fantasy layer ----------
   var LAST = { title: null, mPerCss: 0, key: "" };
   function draw(g, info, s, cg, opt) {
-    M.fr = s.decorScript === "fraktur" && FONTS.fraktur; M.de = s.decorLang === "de"; M.dense = s.decorDense || 1;
-    M.script = s.decorScript || ""; M.local = s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
+    var german = s.germanLetters === "on";
+    M.fr = (s.decorScript === "fraktur" || german) && FONTS.fraktur; M.de = s.decorLang === "de" || german; M.dense = s.decorDense || 1;
+    M.script = german ? "" : (s.decorScript || ""); M.local = !german && s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
     M.coastal = s.decorKind === "hollandia" || s.decorKind === "portolan";
     // "Blended" (or a style that keeps Google's labels): Google's own roads and names show, so ours are left out
     M.gl = s.decorLabels === "google" || s.layering === "blend";
@@ -1376,6 +1377,7 @@ var RSEngrave = (function () {
       borderLines(g, info, bd, ink, vz);
     }
     if (opt.beforeLabels) opt.beforeLabels();
+    if (s.surveyLines === "on") { shoreline(g, cg, k, M.red, 1.2); surveyLines(g, info, rd, M.red, vz); }
     var title = M.gl ? centralTitle(info, feats) : lettering(g, info, s, feats, ink, waterInk, paperCol);
     if (kind === "frontier") notes(g, info, G, LAST.boxes || [], wd, ink, vz);
     LAST.mPerCss = info.mPerTilePx * info.tilePxPerCss;

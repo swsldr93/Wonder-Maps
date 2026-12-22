@@ -58,6 +58,10 @@
       <div class="ctrl" data-key="terrainRelief" data-min="0" data-max="100" data-unit="" data-label="Relief"></div>
       <div class="ctrl" data-key="terrainColour" data-min="0" data-max="100" data-unit="" data-label="Colour"></div>
       <div class="ctrl" data-key="terrainHaze" data-min="0" data-max="100" data-unit="" data-label="Haze"></div>
+      <div class="ctrl" data-key="terrainDepth" data-min="50" data-max="300" data-unit="%" data-label="Depth"></div>
+      <div class="ctrl" data-key="terrainSoftness" data-min="40" data-max="400" data-unit="%" data-label="Softness"></div>
+      <div class="ctrl" data-key="heightBands" data-min="0" data-max="16" data-format="bands" data-label="Colour bands"></div>
+      <div class="ctrl" data-key="contourStrength" data-color="contourColor" data-min="0" data-max="100" data-unit="%" data-label="Contour lines"></div>
       <div class="lightrow">
         <div class="lightcol">
           <span class="minilabel">Light</span>
@@ -82,7 +86,7 @@
           <span class="minilabel">Drawings</span>
           <div class="seg seg2x2" id="decor">
             <button data-dc="off">None</button>
-            <button data-dc="fantasy" title="Sketched mountains, coast ripples, sea creatures and a compass rose">Fantasy</button>
+            <button data-dc="fantasy" title="Engraved drawings: hachures, period lettering, coast ripples, a compass rose and title">Engraved</button>
           </div>
           <span class="minilabel">Hiking trails</span>
           <div class="seg seg2x2" id="trails">
@@ -93,6 +97,16 @@
           <div class="seg seg2x2" id="icons">
             <button data-ic="on" title="Google's shop, park and landmark icons, inked to match the map and still clickable">Show</button>
             <button data-ic="off">Hide</button>
+          </div>
+          <span class="minilabel">Old German lettering</span>
+          <div class="seg seg2x2" id="german">
+            <button data-gl="on" title="Drawn styles letter in Fraktur and use German place names">On</button>
+            <button data-gl="off">Off</button>
+          </div>
+          <span class="minilabel">Survey lines</span>
+          <div class="seg seg2x2" id="survey">
+            <button data-sl="on" title="Red survey lines with station marks along coasts and main roads, after Ino Tadataka">On</button>
+            <button data-sl="off">Off</button>
           </div>
           <span class="minilabel">Roads &amp; labels</span>
           <div class="seg seg2x2" id="layering">
@@ -174,132 +188,48 @@
     </section>
 
     <details class="advanced" id="advanced">
-      <summary><span>Advanced</span><span class="adv-sub">filters, colour, layers, effects</span></summary>
+      <summary><span>Advanced</span><span class="adv-sub">picture adjustments, terrain colours</span></summary>
 
     <section>
-      <h2>Filters</h2>
-      <div class="presets" id="presets"></div>
-    </section>
-
-    <section>
-      <h2>Light</h2>
+      <h2>Adjust the picture</h2>
       <div class="ctrl" data-key="brightness" data-min="40" data-max="160" data-unit="%" data-label="Brightness"></div>
       <div class="ctrl" data-key="contrast" data-min="50" data-max="200" data-unit="%" data-label="Contrast"></div>
       <div class="ctrl" data-key="whites" data-min="-50" data-max="50" data-unit="" data-label="Whites"></div>
       <div class="ctrl" data-key="midtones" data-min="-100" data-max="100" data-unit="" data-label="Midtones"></div>
       <div class="ctrl" data-key="blacks" data-min="-50" data-max="50" data-unit="" data-label="Blacks"></div>
-    </section>
-
-    <section>
-      <h2>Colour</h2>
       <div class="ctrl" data-key="saturate" data-min="0" data-max="250" data-unit="%" data-label="Saturation"></div>
       <div class="ctrl" data-key="hue" data-min="-180" data-max="180" data-unit="°" data-label="Hue shift"></div>
       <div class="ctrl" data-key="sepia" data-min="0" data-max="100" data-unit="%" data-label="Sepia"></div>
       <div class="ctrl" data-key="grayscale" data-min="0" data-max="100" data-unit="%" data-label="Greyscale"></div>
-      <div class="ctrl" data-key="invert" data-min="0" data-max="100" data-unit="%" data-label="Invert"></div>
+      <div class="ctrl" data-key="vignette" data-min="0" data-max="80" data-unit="%" data-label="Vignette"></div>
     </section>
 
     <section>
-      <h2>Recolour <span class="heavy">heavier</span></h2>
-      <p class="hint">Swap Google's own colours. Shading is kept.</p>
-      <div class="ctrl" data-key="waterStrength" data-color="waterColor" data-min="0" data-max="100" data-unit="%" data-label="Water"></div>
-      <div class="ctrl" data-key="greenStrength" data-color="greenColor" data-min="0" data-max="100" data-unit="%" data-label="Parks &amp; forest"></div>
-      <div class="ctrl" data-key="landStrength" data-color="landColor" data-min="0" data-max="100" data-unit="%" data-label="Land &amp; roads"></div>
-    </section>
-
-    <section>
-      <h2>Terrain layer</h2>
-      <p class="hint">Real elevation data, lined up with the map. Appears once the map stops moving.</p>
+      <h2>Terrain colours</h2>
       <div class="ramps" id="ramps"></div>
       <div class="tonerow" id="customRamp" hidden>
         <label class="color labelled"><input type="color" data-colorkey="heightLow"><span class="chip"></span><span class="cap">Low</span></label>
         <div class="ramp hramp" id="hramp"></div>
         <label class="color labelled"><input type="color" data-colorkey="heightHigh"><span class="chip"></span><span class="cap">High</span></label>
       </div>
-      <div class="ctrl" data-key="heightStrength" data-min="0" data-max="100" data-unit="%" data-label="Strength"></div>
-      <div class="tintrow">
-        <div class="seg seg-inline" id="heightRange">
-          <button data-auto="1">Fit to view</button>
-          <button data-auto="0">Fixed range</button>
-        </div>
-        <select id="heightBlend" title="How the colours mix with the map">
-          <option value="multiply">Multiply</option>
-          <option value="color">Colour</option>
-          <option value="soft-light">Soft light</option>
-          <option value="overlay">Overlay</option>
-          <option value="screen">Screen</option>
-          <option value="normal">Solid</option>
-        </select>
-      </div>
-      <div id="fixedRange" hidden>
-        <div class="ctrl" data-key="heightMin" data-min="0" data-max="4000" data-step="25" data-unit=" m" data-label="Lowest"></div>
-        <div class="ctrl" data-key="heightMax" data-min="25" data-max="9000" data-step="25" data-unit=" m" data-label="Highest"></div>
-      </div>
-      <div class="ctrl" data-key="heightBands" data-min="0" data-max="16" data-format="bands" data-label="Bands"></div>
-      <div class="ctrl" data-key="terrainSoftness" data-min="40" data-max="400" data-unit="%" data-label="Softness (broader landforms)"></div>
-      <div class="ctrl" data-key="terrainDepth" data-min="50" data-max="300" data-unit="%" data-label="Depth (height exaggeration)"></div>
-      <div class="ctrl" data-key="flatten" data-min="0" data-max="100" data-unit="%" data-label="Wash out Google's colours"></div>
-      <div class="ctrl" data-key="labelContrast" data-min="0" data-max="250" data-unit="%" data-label="Label contrast"></div>
-      <div class="ctrl" data-key="keepWater" data-min="0" data-max="150" data-unit="%" data-label="Keep lakes &amp; rivers blue"></div>
-      <div class="ctrl" data-key="contourStrength" data-color="contourColor" data-min="0" data-max="100" data-unit="%" data-label="Contour lines"></div>
       <div class="tonerow">
         <label class="color labelled"><input type="color" data-colorkey="shadowTint"><span class="chip"></span><span class="cap">Shadows</span></label>
         <label class="color labelled"><input type="color" data-colorkey="highlightTint"><span class="chip"></span><span class="cap">Light</span></label>
         <label class="color labelled"><input type="color" data-colorkey="hazeColor"><span class="chip"></span><span class="cap">Haze</span></label>
         <label class="color labelled"><input type="color" data-colorkey="neutralColor"><span class="chip"></span><span class="cap">Paper</span></label>
       </div>
+      <div class="ctrl" data-key="heightStrength" data-min="0" data-max="100" data-unit="%" data-label="Relief layer strength"></div>
+      <div class="ctrl" data-key="keepWater" data-min="0" data-max="150" data-unit="%" data-label="Keep lakes &amp; rivers blue"></div>
+      <div class="ctrl" data-key="labelContrast" data-min="0" data-max="250" data-unit="%" data-label="Label contrast"></div>
       <p class="status" id="hstatus"></p>
     </section>
 
-    <section>
-      <h2>Hide <span class="heavy">heavier</span></h2>
-      <p class="hint">Removes thin lines and text by size. Bigger sizes remove more.</p>
-      <div class="ctrl" data-key="hideLabels" data-min="0" data-max="3" data-format="size" data-label="Labels &amp; borders"></div>
-      <div class="ctrl" data-key="hideRoads" data-min="0" data-max="3" data-format="size" data-label="Roads"></div>
-    </section>
-
-    <section>
-      <h2>Tone <span class="heavy">heavier</span></h2>
-      <div class="tonerow">
-        <label class="color labelled"><input type="color" data-colorkey="shadowColor"><span class="chip"></span><span class="cap">Darks</span></label>
-        <div class="ramp" id="ramp"></div>
-        <label class="color labelled"><input type="color" data-colorkey="highlightColor"><span class="chip"></span><span class="cap">Lights</span></label>
-      </div>
-      <div class="seg" id="toneMode">
-        <button data-mode="split">Split tone</button>
-        <button data-mode="gradient">Gradient map</button>
-      </div>
-      <div class="ctrl" data-key="toneStrength" data-min="0" data-max="100" data-unit="%" data-label="Strength"></div>
-    </section>
-
-    <section>
-      <h2>Tint</h2>
-      <div class="tintrow">
-        <label class="color">
-          <input type="color" data-colorkey="tintColor">
-          <span class="chip"></span>
-        </label>
-        <select id="tintBlend">
-          <option value="soft-light">Soft light</option>
-          <option value="overlay">Overlay</option>
-          <option value="multiply">Multiply</option>
-          <option value="screen">Screen</option>
-          <option value="color">Colour</option>
-          <option value="hue">Hue</option>
-          <option value="hard-light">Hard light</option>
-        </select>
-      </div>
-      <div class="ctrl" data-key="tintStrength" data-min="0" data-max="100" data-unit="%" data-label="Strength"></div>
-    </section>
-
-    <section>
-      <h2>Effects <span class="heavy">heavier</span></h2>
-      <div class="ctrl" data-key="lightStrength" data-min="0" data-max="100" data-unit="%" data-label="Relief light"></div>
-      <div class="ctrl" data-key="lightAngle" data-min="0" data-max="359" data-format="compass" data-label="Light direction"></div>
-      <div class="ctrl" data-key="sharpen" data-min="0" data-max="100" data-unit="" data-label="Relief sharpen"></div>
-      <div class="ctrl" data-key="posterize" data-min="0" data-max="12" data-format="steps" data-label="Posterize"></div>
-      <div class="ctrl" data-key="vignette" data-min="0" data-max="80" data-unit="%" data-label="Vignette"></div>
-    </section>
+    <!-- retired controls: kept out of sight so older saved looks still load -->
+    <div hidden>
+      <div id="presets"></div><div id="ramp"></div><div id="toneMode"></div>
+      <div id="heightRange"></div><select id="heightBlend"><option value="multiply">Multiply</option></select><div id="fixedRange"></div>
+      <select id="tintBlend"><option value="soft-light">Soft light</option></select>
+    </div>
     </details>
   </main>
 
