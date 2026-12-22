@@ -137,9 +137,9 @@ var RSEngrave = (function () {
     g.save(); g.strokeStyle = ink; g.lineCap = "round"; g.lineJoin = "round";
     for (b = 0; b < NB; b++) {
       var f = (b + 0.5) / NB;
-      var wm = dn > 1 ? 1.3 : 1;
-      g.globalAlpha = Math.min(1, (0.55 + 0.4 * f) * wm); g.lineWidth = (0.32 + 1.0 * f) * k * wm; g.stroke(paths[b]);
-      g.globalAlpha = Math.min(1, (0.35 + 0.3 * f) * wm); g.lineWidth = (0.22 + 0.45 * f) * k * wm; g.stroke(lit[b]);
+      var wm = dn > 1 ? 1.3 : 1, sh = s.decorShade || 1, lt = s.decorLit || 1;
+      g.globalAlpha = Math.min(1, (0.55 + 0.4 * f) * wm * Math.min(1.2, sh)); g.lineWidth = (0.32 + 1.0 * f) * k * wm * sh; g.stroke(paths[b]);
+      g.globalAlpha = Math.min(1, (0.35 + 0.3 * f) * wm * lt); g.lineWidth = (0.22 + 0.45 * f) * k * wm * lt; g.stroke(lit[b]);
     }
     g.restore();
     G.gMax = p70 * 0.9;
@@ -480,6 +480,60 @@ var RSEngrave = (function () {
     g.letterSpacing = "0px"; g.restore();
   }
 
+  function coastalNames(g, info, feats, ink, paperCol, boxes, free, measure) {
+    var cg = feats.cg, k = info.scale, vz = info.vz || 0, titles = [];
+    if (!cg || !cg.Dland) return null;
+    var limit = 7, cand = [];
+    feats.places.forEach(function (p) {
+      var st = PLACE[p.cls]; if (!st || vz < st.min - 1 || vz > st.max) return;
+      var i = Math.round(p.x / cg.cs), j = Math.round(p.y / cg.cs);
+      if (i < 1 || j < 1 || i >= cg.gw - 1 || j >= cg.gh - 1) return;
+      var q = j * cg.gw + i;
+      if (cg.sea[q] || cg.Dland[q] > limit) return;
+      var gx = cg.Dland[q + 1] - cg.Dland[q - 1], gy = cg.Dland[q + cg.gw] - cg.Dland[q - cg.gw], gl = Math.hypot(gx, gy);
+      if (!gl) return;
+      cand.push({ x: p.x, y: p.y, ux: gx / gl, uy: gy / gl, name: p.name, pr: st.pr + p.rank * 0.01, cls: p.cls });
+    });
+    cand.sort(function (a, b) { return a.pr - b.pr; });
+    // the cartouche prefers the island or land itself
+    feats.places.forEach(function (p) {
+      if ((p.cls === "island" || p.cls === "state") && Math.hypot(p.x - info.W / 2, p.y - info.H / 2) < Math.min(info.W, info.H) * 0.4)
+        titles.push({ name: p.name, kind: p.cls === "island" ? "island" : "state", s: -1 });
+    });
+    var seen = {};
+    g.save();
+    cand.forEach(function (c) {
+      if (seen[c.name]) return;
+      var font = face("it", (c.cls === "city" ? 12 : c.cls === "town" ? 10.5 : 9.5) * k), w = measure(c.name, font, 0.3), hgt = 9 * k;
+      var ang = Math.atan2(c.uy, c.ux), flip = Math.abs(ang) > Math.PI / 2;
+      // axis-aligned box of the rotated label, from the place inland
+      var ex = c.x + c.ux * (w + 6 * k), ey = c.y + c.uy * (w + 6 * k);
+      var b = [Math.min(c.x, ex) - hgt / 2, Math.min(c.y, ey) - hgt / 2, Math.max(c.x, ex) + hgt / 2, Math.max(c.y, ey) + hgt / 2];
+      if (!free(b)) return;
+      boxes.push(b); seen[c.name] = 1;
+      g.fillStyle = ink; g.globalAlpha = 1; g.beginPath(); g.arc(c.x, c.y, 1.6 * k, 0, 6.2832); g.fill();
+      g.save(); g.translate(c.x + c.ux * 4 * k, c.y + c.uy * 4 * k); g.rotate(flip ? ang + Math.PI : ang);
+      g.font = font; g.textBaseline = "middle"; g.textAlign = flip ? "right" : "left"; g.letterSpacing = (0.3 * k).toFixed(1) + "px";
+      g.strokeStyle = paperCol; g.globalAlpha = 0.8; g.lineWidth = 3 * k; g.strokeText(c.name, 0, 0);
+      g.globalAlpha = 1; g.fillStyle = ink; g.fillText(c.name, 0, 0); g.letterSpacing = "0px";
+      g.restore();
+      if (Math.hypot(c.x - info.W / 2, c.y - info.H / 2) < Math.min(info.W, info.H) * 0.45) titles.push({ name: c.name, kind: c.cls, s: c.pr });
+    });
+    // sea and bay names as usual, in italic capitals
+    feats.waters.forEach(function (w) {
+      if (!w.pts.length) return;
+      var sea = w.cls === "ocean" || w.cls === "sea", fs = sea ? 16 : 11, f2 = face("it", fs * k), t2 = sea ? w.name.toUpperCase() : w.name;
+      var ww = measure(t2, f2, sea ? 5 : 1), bw = [w.pts[0] - ww / 2, w.pts[1] - fs * k * 0.6, w.pts[0] + ww / 2, w.pts[1] + fs * k * 0.6];
+      if (!free(bw)) return;
+      boxes.push(bw); g.font = f2; g.textAlign = "center"; g.textBaseline = "middle"; g.letterSpacing = ((sea ? 5 : 1) * k).toFixed(1) + "px";
+      g.fillStyle = ink; g.fillText(t2, w.pts[0], w.pts[1]); g.letterSpacing = "0px";
+    });
+    g.restore();
+    LAST.boxes = boxes;
+    titles.sort(function (a, b) { return a.s - b.s; });
+    return titles[0] || null;
+  }
+
   // ---------- engraved water ----------
   // Fine ripple lines following the coast, spreading wider apart away from the shore.
   function ripples(g, cg, k, ink, soft) {
@@ -502,6 +556,23 @@ var RSEngrave = (function () {
       g.stroke();
     });
     g.restore();
+  }
+  // The shoreline itself, traced smoothly through the heights (not the stepped coast grid)
+  function shoreline(g, cg, k, ink, w) {
+    if (!cg.anySea || !cg.anyLand || !cg.E) return;
+    var E = cg.E, gw = cg.gw, gh = cg.gh, cs = cg.cs, L = 0.5, P = new Path2D();
+    var seg = { 1: [3, 2], 2: [2, 1], 3: [3, 1], 4: [0, 1], 5: [3, 0, 2, 1], 6: [0, 2], 7: [3, 0], 8: [3, 0], 9: [0, 2], 10: [3, 2, 0, 1], 11: [0, 1], 12: [3, 1], 13: [2, 1], 14: [3, 2] };
+    function v(q) { var e = E[q]; return e === e ? e : 1; }
+    for (var j = 0; j < gh - 1; j++) for (var i = 0; i < gw - 1; i++) {
+      var a = v(j * gw + i), b = v(j * gw + i + 1), c = v((j + 1) * gw + i + 1), d = v((j + 1) * gw + i);
+      var idx = (a > L ? 8 : 0) | (b > L ? 4 : 0) | (c > L ? 2 : 0) | (d > L ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+      var x0 = i * cs, y0 = j * cs;
+      var Ee = [[x0 + cs * (L - a) / ((b - a) || 1e-6), y0], [x0 + cs, y0 + cs * (L - b) / ((c - b) || 1e-6)],
+        [x0 + cs * (L - d) / ((c - d) || 1e-6), y0 + cs], [x0, y0 + cs * (L - a) / ((d - a) || 1e-6)]], sg = seg[idx];
+      for (var t = 0; t < sg.length; t += 2) { P.moveTo(Ee[sg[t]][0], Ee[sg[t]][1]); P.lineTo(Ee[sg[t + 1]][0], Ee[sg[t + 1]][1]); }
+    }
+    g.save(); g.strokeStyle = ink; g.lineCap = "round"; g.lineJoin = "round"; g.globalAlpha = 0.95; g.lineWidth = w * k; g.stroke(P); g.restore();
   }
   // Open sea: engraved horizontal ruling, fixed to the world, broken here and there.
   function seaRuling(g, info, cg, k, ink) {
@@ -602,6 +673,8 @@ var RSEngrave = (function () {
       return true;
     }
 
+    // Hollandia Nova: only coastal places, written at right angles to the shore, running inland
+    if (M.coastal) return coastalNames(g, info, feats, ink, paperCol, boxes, free, measure);
     // gather
     var seen = {};
     feats.places.forEach(function (p) {
@@ -699,6 +772,7 @@ var RSEngrave = (function () {
   function draw(g, info, s, cg, opt) {
     M.fr = s.decorScript === "fraktur" && FONTS.fraktur; M.de = s.decorLang === "de"; M.dense = s.decorDense || 1;
     M.script = s.decorScript || ""; M.local = s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
+    M.coastal = s.decorKind === "hollandia";
     var ink = opt.ink, paperCol = opt.paper, waterInk = s.decorWaterInk || "#2c4650";
     var k = info.scale, vz = info.vz || 0, kind = s.decorKind || "engraved";
     // features from the coarser tiles
@@ -719,7 +793,12 @@ var RSEngrave = (function () {
       if (vz >= 10.5) (d.woods || []).forEach(function (w) { wd.push(toPts(w, 0, P)); });
     });
     var red = s.decorRed || "#8e2f1e", roadFill = s.decorRoadFill || red, band = s.decorBorder || red, G = null;
-    if (kind === "edo") {
+    feats.cg = cg;
+    if (kind === "hollandia") {
+      seaRuling(g, info, cg, k, waterInk);
+      ripples(g, cg, k, waterInk, 1.35);
+      shoreline(g, cg, k, ink, 1.5);
+    } else if (kind === "edo") {
       seigaiha(g, info, cg, s);
       borderBands(g, info, bd, band, vz);
       G = elevGrid(info, 3);
@@ -731,6 +810,7 @@ var RSEngrave = (function () {
       if (kind === "admiralty") admiralty(g, info, cg, waterInk, vz);
       else seaRuling(g, info, cg, k, waterInk);
       ripples(g, cg, k, waterInk, s.decorLamp ? 0.5 : kind === "admiralty" ? 0.6 : 1);
+      shoreline(g, cg, k, kind === "admiralty" ? ink : waterInk, 1.1);
       borderBands(g, info, bd, band, vz);
       G = hachures(g, info, s, ink);
       woods(g, info, wd, ink, paperCol, G);

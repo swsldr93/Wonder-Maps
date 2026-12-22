@@ -92,7 +92,8 @@ var RSDecor = (function () {
   function coastGrid(info) {
     var cs = Math.max(2, Math.round(3.5 * info.scale)), gw = Math.ceil(info.W / cs) + 1, gh = Math.ceil(info.H / cs) + 1;
     var sea = new Uint8Array(gw * gh), E = new Float32Array(gw * gh), anySea = false, anyLand = false, i, j, q;
-    for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) E[j * gw + i] = info.elevPx(i * cs, j * cs);
+    var src = info.elevHi || info.elevPx;   // full-resolution heights: a clean, unstepped coastline
+    for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) E[j * gw + i] = src(i * cs, j * cs);
     // water here means the sea (height 0 or below); unknown heights (NaN) count as land
     for (q = 0; q < sea.length; q++) { var w8 = E[q] <= 0.5; sea[q] = w8 ? 1 : 0; if (w8) anySea = true; else anyLand = true; }
     function dist(fromSea) {
@@ -112,7 +113,7 @@ var RSDecor = (function () {
       }
       return D;
     }
-    return { cs: cs, gw: gw, gh: gh, sea: sea, anySea: anySea, anyLand: anyLand,
+    return { cs: cs, gw: gw, gh: gh, sea: sea, anySea: anySea, anyLand: anyLand, E: E,
       Dsea: anySea && anyLand ? dist(true) : null,   // for sea cells: distance to land
       Dland: anySea && anyLand ? dist(false) : null  // for land cells: distance to sea
     };
@@ -497,7 +498,7 @@ var RSDecor = (function () {
       }
     }
     // ruled border with a graduated band, as on old charts
-    if (fantasyOn && s.decorKind === "edo") {
+    if (fantasyOn && (s.decorKind === "edo" || s.decorKind === "dufour")) {
       g.fillStyle = rgba(paperCol, 0.96);
       g.beginPath(); g.rect(0, 0, w, h); g.rect(14, 14, w - 28, h - 28); g.fill("evenodd");
       g.strokeStyle = ink; g.lineWidth = 2.4; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 0.8; g.strokeRect(19, 19, w - 38, h - 38);
@@ -558,7 +559,7 @@ var RSDecor = (function () {
         chartRose(g, cx, cy, 66, ink, paperCol);
       } else if (kindF === "frontier") {
         northArrow(g, cx, cy, 40, ink, paperCol);
-      } else if (kindF !== "edo") {
+      } else if (kindF !== "edo" && kindF !== "dufour") {
       g.save(); g.lineWidth = 0.55;
       var nodes = [[cx, cy]];
       for (var ni = 0; ni < 16; ni++) nodes.push([cx + Math.cos(ni / 16 * 6.2832) * RR, cy + Math.sin(ni / 16 * 6.2832) * RR]);
@@ -594,6 +595,12 @@ var RSDecor = (function () {
     } else if (kind === "admiralty") {
       line1 = sea ? "Chart of" : t && t.kind === "island" ? "Chart of the Island of" : "Chart of the Coast about";
       line3 = "Soundings in Fathoms \u00b7 Surveyed by the Officers of H.M. Ships \u00b7 " + new Date().getFullYear();
+    } else if (kind === "dufour") {
+      line1 = "Topographic Map of";
+      line3 = "Engraved from the Federal Survey \u00b7 " + new Date().getFullYear();
+    } else if (kind === "hollandia") {
+      line1 = t ? "The Coast of" : "Terra Australis Incognita";
+      line3 = "Discovered and charted by the Ships of the Company \u00b7 " + new Date().getFullYear();
     } else if (kind === "frontier") {
       line1 = !t ? "Map of the Unexplored Country" : (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "Map of the Country about" : "Map of";
       line3 = "Laid down from Actual Survey \u00b7 " + new Date().getFullYear();

@@ -830,7 +830,7 @@
           smoothTexels: Math.max(0.6, Math.min(8, RSTerrain.smoothRadius(plan.pxSize) * plan.step * (s.terrainSoftness / 100))),
           depth: s.terrainDepth / 100,
           contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
-          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
+          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color, tanaka: !!s.contourTanaka,
           seaColor: s.seaColor, seaStrength: s.seaStrength / 100, waterFlat: 0
         };
         if (cv.__gpu === undefined) cv.__gpu = RSGpu.create(cv);
@@ -877,7 +877,8 @@
       // steep views: widen the spacing so there are at most ~25 levels on screen
       if (hi > lo) {
         var nice = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000];
-        for (var k = 0; k < nice.length; k++) if (nice[k] >= interval && (hi - lo) / nice[k] <= 25) { interval = nice[k]; break; }
+        var most = s.contourTanaka ? 18 : 25;
+        for (var k = 0; k < nice.length; k++) if (nice[k] >= interval && (hi - lo) / nice[k] <= most) { interval = nice[k]; break; }
       }
       return { interval: interval, index: 5, strength: str * (s.contourStrength / 100), color: s.contourColor };
     }
@@ -1069,7 +1070,7 @@
           smoothTexels: Math.max(0.6, Math.min(8, RSTerrain.smoothRadius(plan.pxSize) * plan.step * zoomEase(s.terrainSoftness / 100, v.z))),
           depth: zoomEase(s.terrainDepth / 100, v.z),
           contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
-          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
+          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color, tanaka: !!s.contourTanaka,
           seaColor: s.seaColor, seaStrength: s.seaStrength / 100,
           // in "On top" mode Google's own water already sits on top
           waterFlat: (s.keepWater || 0) > 0 && s.heightBlend === "multiply" && s.layering !== "top" ? 0.95 : 0

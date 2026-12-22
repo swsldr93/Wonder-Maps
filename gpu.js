@@ -46,7 +46,7 @@ var RSGpu = (function () {
     "uniform vec4 uL[4];uniform int uNL;",
     "uniform float uFlat,uGain,uSlopeK,uEx,uLo,uSpan,uBands,uHaze,uColour,uWarm;",
     "uniform vec3 uNeutral,uShadow,uHigh,uHazeC,uWarmC;",
-    "uniform float uCI,uCIndex,uCStr;uniform vec3 uCCol;uniform vec3 uSea;uniform float uSeaA;",
+    "uniform float uCI,uCIndex,uCStr,uTan;uniform vec3 uCCol;uniform vec3 uSea;uniform float uSeaA;",
     "out vec4 o;",
     "uniform float uWaterFlat;",
     "vec4 shade(float e,float dzdx,float dzdy,float wflat){",
@@ -65,8 +65,12 @@ var RSGpu = (function () {
     " if(wflat>0.){c=mix(c,vec3(1.),wflat);}",  // leave lakes unpainted so the map's water shows
     " if(uCStr>0.){float dist=abs(fract(v+.5)-.5)/max(fw,1e-5);",
     "  bool idx=mod(floor(v+.5),uCIndex)<.5;float lw=idx?1.4:.8;",
-    "  float line=1.-smoothstep(lw*.5,lw*.5+1.,dist);",
-    "  c=mix(c,uCCol,line*uCStr*(idx?1.:.6));}",
+    "  if(uTan>0.){vec2 hn=n.xy;float hl=length(hn);float tl=hl>1e-4?dot(hn/hl,normalize(uL[0].xy+vec2(1e-6))):0.;",
+    // Tanaka: lit side white, shaded side black, width by how squarely the slope faces the light
+    "   float lw2=(.5+1.0*abs(tl))*uTan;float ln=1.-smoothstep(lw2*.5,lw2*.5+.8,dist);",
+    "   c=mix(c,tl>0.?vec3(.97):vec3(.06),ln*uCStr*mix(.45,1.,smoothstep(.05,.45,abs(tl))));}",
+    "  else{float line=1.-smoothstep(lw*.5,lw*.5+1.,dist);",
+    "  c=mix(c,uCCol,line*uCStr*(idx?1.:.6));}}",
     " float a=clamp(e/20.,0.,1.);",
     " if(uSeaA>0.&&a<1.){c=mix(uSea,c,a);a=mix(uSeaA,1.,a);}",
     " return vec4(c*a,a);}"
@@ -87,7 +91,7 @@ var RSGpu = (function () {
     "uniform vec4 uL[4];uniform int uNL;",
     "uniform float uFlat,uGain,uSlopeK,uEx,uLo,uSpan,uBands,uHaze,uColour,uWarm;",
     "uniform vec3 uNeutral,uShadow,uHigh,uHazeC,uWarmC;",
-    "uniform float uCI,uCIndex,uCStr;uniform vec3 uCCol;uniform vec3 uSea;uniform float uSeaA;",
+    "uniform float uCI,uCIndex,uCStr,uTan;uniform vec3 uCCol;uniform vec3 uSea;uniform float uSeaA;",
     "out vec4 o;",
     // tiles live in a persistent atlas; uInd maps this view's tile grid to atlas slots
     "float hgt(ivec2 a){vec3 c=texelFetch(uDem,a,0).rgb*255.;return c.r*256.+c.g+c.b/256.-32768.;}",
@@ -131,8 +135,12 @@ var RSGpu = (function () {
     " c=mix(c,uHazeC,hz*.55);",
     " if(uCStr>0.){float dist=abs(fract(v+.5)-.5)/max(fw,1e-5);",
     "  bool idx=mod(floor(v+.5),uCIndex)<.5;float lw=idx?1.4:.8;",
-    "  float line=1.-smoothstep(lw*.5,lw*.5+1.,dist);",
-    "  c=mix(c,uCCol,line*uCStr*(idx?1.:.6));}",
+    "  if(uTan>0.){vec2 hn=n.xy;float hl=length(hn);float tl=hl>1e-4?dot(hn/hl,normalize(uL[0].xy+vec2(1e-6))):0.;",
+    // Tanaka: lit side white, shaded side black, width by how squarely the slope faces the light
+    "   float lw2=(.5+1.0*abs(tl))*uTan;float ln=1.-smoothstep(lw2*.5,lw2*.5+.8,dist);",
+    "   c=mix(c,tl>0.?vec3(.97):vec3(.06),ln*uCStr*mix(.45,1.,smoothstep(.05,.45,abs(tl))));}",
+    "  else{float line=1.-smoothstep(lw*.5,lw*.5+1.,dist);",
+    "  c=mix(c,uCCol,line*uCStr*(idx?1.:.6));}}",
     " float a=clamp(e/20.,0.,1.);",
     " if(uSeaA>0.&&a<1.){c=mix(uSea,c,a);a=mix(uSeaA,1.,a);}",
     " o=vec4(c*a,a);}"
@@ -255,6 +263,7 @@ var RSGpu = (function () {
         gl.uniform3fv(P.u("uWarmC"), hexRgb(L.highlight || o.highlight));
         gl.uniform1f(P.u("uCI"), o.contourInterval || 1e9); gl.uniform1f(P.u("uCIndex"), o.contourIndex || 5);
         gl.uniform1f(P.u("uCStr"), o.contourStrength || 0); gl.uniform3fv(P.u("uCCol"), hexRgb(o.contourColor || "#8a6f52"));
+        gl.uniform1f(P.u("uTan"), o.tanaka ? 1.2 : 0);
         gl.uniform3fv(P.u("uSea"), hexRgb(o.seaColor || "#ffffff")); gl.uniform1f(P.u("uSeaA"), o.seaStrength || 0);
       }
 
