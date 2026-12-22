@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Wonder Maps for Google Maps\u2122",
-  "version": "1.38.1",
+  "version": "1.38.2",
   "description": "Explore Google Maps\u2122 as a beautiful paper map: shaded relief, classic atlas colours and hand-drawn charts of landforms worldwide.",
   "permissions": [
     "storage",

@@ -451,6 +451,7 @@ var wmPaid = WM_PERSONAL, wmWall = null;
   if (!box) return;
   var styleId = null, asked = "";
   document.getElementById("u-price").textContent = WM_PRICE;
+  chrome.storage.local.get("rs_price", function (r) { if (r && r.rs_price) document.getElementById("u-price").textContent = r.rs_price; });
   function render() {
     var st = RS_STYLES.find(function (x) { return x.id === styleId; }), fig = st && rsIsFigurative(st.values);
     var why = asked || (fig ? "Previewing " + st.name : "");

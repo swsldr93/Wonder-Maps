@@ -1,0 +1,87 @@
+WONDER MAPS · CHROME WEB STORE LISTING (version 1.38)
+=====================================================
+
+---------------------------------------------------------------
+SUMMARY (the short line under the name, 132 characters max)
+---------------------------------------------------------------
+Turn Google Maps into shaded relief maps and historic charts: Swiss topo sheets, Admiralty charts, German atlases, in 3D too.
+
+
+---------------------------------------------------------------
+DESCRIPTION (paste as is: the store shows plain text)
+---------------------------------------------------------------
+Feel like an explorer from your desktop.
+
+Wonder Maps restyles Google Maps with real shaded relief, drawn from elevation data, and with maps in the manner of the great surveys and sea charts of history. Everything still works as Google Maps: search, directions, place cards, zooming and panning.
+
+RELIEF MAPS (free)
+Seventeen styles that light up the land with real elevation: Explorer, Natural Earth, Imhof, Vintage Atlas, Wall Map, Rainforest, Highland, Tropics, Red Centre, Snowfield, Cyanotype, Watercolour, Topographic, Motor Atlas, Linocut, Moonlit and the Original. Adjust the depth, softness, colour bands and contour lines, or tune the picture yourself.
+
+FIGURATIVE MAPS (Pro)
+Ten historic map styles, drawn live for wherever you are, with their own lettering, title box and scale:
+• Swiss National Map: grey rock drawn on the cliffs, brown contours, blue glaciers and lakes
+• Admiralty Chart: soundings and a chart rose at sea, hachured hills ashore, and a Victorian town plan with buildings hatched in pink when you zoom into a town
+• Munster: a hand-coloured 19th-century German atlas sheet in Fraktur, with red post roads and borders washed in colour
+• Golden Age Atlas: an engraved Dutch atlas sheet with coloured borders and a compass rose
+• Frontier Survey: a field survey in copperplate script, rivers traced heavily
+• Edo: a Japanese survey map in brush lettering
+• Daedong: after Kim Jeong-ho's woodblock map of Korea, mountains as one web of ridgelines
+• General Staff: a Soviet topographic sheet with Cyrillic names, kilometre grid and sheet number
+• USGS Quadrangle: a 1950s American topo sheet, brown contours, green woods, red highways
+• Street Directory: the glovebox street directory, roads coloured by size, street names, a lettered grid
+
+Zoom into a city and several of them become building-by-building plans: Nolli-style black blocks, Sanborn tints, or the Ordnance Survey's pink hatching.
+
+Every figurative map can be previewed free, with a small Preview sticker.
+
+ALSO
+• 3D view: lift any view into a landscape you can turn and tilt, draped with your chosen style
+• Save a picture of the map without Google's buttons and panels
+• Posters (Pro): the view framed on paper with a title, ready to print
+• Your own title (Pro): put a name of your choosing in the title box and on posters, like "The Smith Family, Cremorne"
+• Save areas for offline relief, hiking trails, place icons on or off, Google's own clickable names inked to match, saved presets
+
+WONDER MAPS PRO
+US$9.99, once. No subscription. Unlocks the ten figurative maps, posters, your own title, and pictures without the watermark. Bought it already on another computer? Click "Already paid?" and use the email you paid with. Payments are handled by ExtensionPay and Stripe; Wonder Maps never sees your card details.
+
+PRIVACY
+Wonder Maps runs in your browser. It doesn't collect, sell or share your browsing, searches or locations. Elevation tiles come from Mapterhorn and AWS Terrain Tiles, and map data for the drawings from OpenFreeMap (OpenStreetMap). Full policy: https://github.com/swsldr93/Wonder-Maps/blob/main/PRIVACY.md
+
+CREDITS
+Map data © Google. Drawings use OpenStreetMap data © OpenStreetMap contributors, © OpenMapTiles, via OpenFreeMap. Elevation: Mapterhorn, AWS Terrain Tiles. Typefaces under the SIL Open Font License. Sea creatures after Olaus Magnus's Carta Marina (1539).
+
+Wonder Maps is not made by or affiliated with Google.
+
+
+---------------------------------------------------------------
+DASHBOARD FIELDS
+---------------------------------------------------------------
+Category: Tools (or Travel)
+Language: English
+
+Distribution tab
+• Tick "Contains in-app purchases"
+
+Privacy practices tab
+Single purpose:
+  Restyles Google Maps with shaded relief and historic map styles, drawn from elevation and open map data.
+
+Permission justifications (only those Google asks about):
+  storage: saves the user's chosen style, settings, presets, and whether they have bought Pro.
+  Host access to Google Maps sites: to draw the relief and map styles over Google Maps.
+  Host access to tile servers (Mapterhorn, AWS, OpenFreeMap): to fetch elevation and open map data for the drawings.
+  Host access to extensionpay.com: to receive confirmation of a purchase from the payment page.
+
+Data usage disclosures:
+  Collected: leave every category unticked. Payment is taken on ExtensionPay's and Stripe's own pages, not by the extension.
+  Certify all three statements (not sold, not used for unrelated purposes, not used for credit).
+Privacy policy URL: https://github.com/swsldr93/Wonder-Maps/blob/main/PRIVACY.md
+
+Notes for reviewers ("Test instructions"):
+  Open https://www.google.com/maps and click the Wonder Maps icon. Relief styles are free. Every style under "Figurative maps" can be previewed free; it shows a Preview sticker and an unlock note. Pro (US$9.99 once, via ExtensionPay) removes the sticker and the picture watermark and turns on posters. The 3D button lifts the current view into 3D.
+
+Images
+  Store icon: icon128.png
+  Screenshots (1280x800): shot1.png to shot5.png
+  Small promo tile (440x280): small.png
+  Marquee promo tile (1400x560): marquee.png

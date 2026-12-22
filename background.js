@@ -5,6 +5,11 @@ var extpay = ExtPay(WM_PAY_ID);
 extpay.startBackground();
 function refreshPaid() {
   if (WM_PERSONAL) { chrome.storage.local.set({ rs_paid: true }); return Promise.resolve(true); }
+  // the price as set at ExtensionPay, so the panel and sticker always show the real one
+  ExtPay(WM_PAY_ID).getPlans().then(function (plans) {
+    var p = (plans || []).find(function (x) { return x.interval === "once"; }) || (plans || [])[0];
+    if (p) chrome.storage.local.set({ rs_price: (p.currency || "usd").toUpperCase().replace("USD", "US$").replace("AUD", "A$") + (p.currency && !/usd|aud/i.test(p.currency) ? " " : "") + (p.unitAmountCents / 100).toFixed(2) });
+  }).catch(function () { });
   return ExtPay(WM_PAY_ID).getUser().then(function (u) {
     chrome.storage.local.set({ rs_paid: !!u.paid }); return !!u.paid;
   }).catch(function () { return null; });   // offline: keep whatever was last known

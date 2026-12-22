@@ -140,7 +140,7 @@ function rsMigrate(s) {
 // ---- Paid tier (ExtensionPay) ----
 // The figurative maps and clean saved pictures are a one-time US$9.99 unlock. Free users can preview
 // every figurative map with an upgrade sticker, and save pictures with a small watermark.
-var WM_PAY_ID = "wonder-maps";   // this extension's id at extensionpay.com
+var WM_PAY_ID = "wondermaps";   // this extension's id at extensionpay.com
 var WM_PRICE = "US$9.99";
 var WM_PERSONAL = false;         // the personal build is always unlocked
 function rsIsFigurative(s) { return !!(s && s.decor === "fantasy"); }

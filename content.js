@@ -615,6 +615,7 @@
         var up = document.createElement("div");
         up.className = "rs-upsell"; up.setAttribute("role", "button"); up.title = "Unlock every figurative map";
         up.innerHTML = "<b>PREVIEW</b>Unlock all the figurative maps \u00b7 " + WM_PRICE + ", once";
+        chrome.storage.local.get("rs_price", function (r) { if (r && r.rs_price) up.innerHTML = "<b>PREVIEW</b>Unlock all the figurative maps \u00b7 " + r.rs_price + ", once"; });
         up.addEventListener("click", function (e) { e.stopPropagation(); chrome.runtime.sendMessage({ type: "rs-upgrade" }); }, true);
         (box || c.parentElement).appendChild(up);
         (box || c.parentElement).classList.add("rs-paper"); // backdrop for any gap in the relief
