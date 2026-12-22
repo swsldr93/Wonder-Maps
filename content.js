@@ -460,6 +460,11 @@
     if (!lite && buildPre(s, false)) parts.push("url(#rs-pre)");
     if (s.labelMode === "soft") parts.push("contrast(72%) brightness(107%)");
     if (!lite && buildPost(s, false)) parts.push("url(#rs-post)");
+    // a night map: Google's own layer only, inverted and turned back to its own hues (the relief is untouched)
+    if (s.mapInvert) parts.push("invert(" + s.mapInvert + "%)");
+    if (s.mapHue) parts.push("hue-rotate(" + s.mapHue + "deg)");
+    if (s.mapBrightness && s.mapBrightness !== 100) parts.push("brightness(" + s.mapBrightness + "%)");
+    if (s.mapContrast && s.mapContrast !== 100) parts.push("contrast(" + s.mapContrast + "%)");
     return parts.length ? parts.join(" ") : "none";
   }
 

@@ -26,7 +26,6 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Red Centre** | Desert ochres: sand plains, red ranges, purple shadows |
 | **Snowfield** | Winter alpine: white land, blue shadows |
 | **Cyanotype** | Prussian-blue relief, like an old sun print |
-| **Ink Wash** | Soft ink-brush greys on cream paper, misty valleys |
 | **Watercolour** | Viridian, ochre and burnt sienna washes with cobalt shadows |
 | **Topographic** | Iron-gall ink contours and shading on aged paper |
 | **Motor Atlas** | 1950s road atlas: flat pastel layer tints, mint to lilac |

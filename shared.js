@@ -122,9 +122,9 @@ function rsPresetSettings(preset, enabled) {
 }
 
 // Styles retired in 1.31: anyone on one moves to the style that replaced it, keeping their own switches.
-var RS_RETIRED = { swiss: "imhof", survey: "inkwash", pencil: "motoratlas", fantasy: "goldenage", ino: "edo",
+var RS_RETIRED = { swiss: "imhof", survey: "penink", pencil: "motoratlas", fantasy: "goldenage", ino: "edo",
   silkmap: "motoratlas", shikisai: "watercolour", riso: "watercolour", tanaka: "topographic", lamplight: "goldenage",
-  hollandia: "admiralty", portolan: "admiralty", dufour: "munster", nolli: "munster", topographic: "penink", shanshui: "inkwash", yujitu: "inkwash", mappamundi: "goldenage", idrisi: "goldenage" };
+  hollandia: "admiralty", portolan: "admiralty", dufour: "munster", nolli: "munster", topographic: "penink", inkwash: "penink", shanshui: "penink", yujitu: "penink", mappamundi: "goldenage", idrisi: "goldenage" };
 function rsMigrate(s) {
   var to = RS_RETIRED[s.styleId];
   if (!to) return s;
@@ -274,12 +274,6 @@ var RS_STYLES = [
       terrainSoftness: 110, terrainDepth: 150, flatten: 100,
       shadowTint: "#0e2d55", highlightTint: "#eef5fc", hazeColor: "#d3e3f0", neutralColor: "#d7e5f1",
       seaColor: "#1d4a78", seaStrength: 100 } },
-  { id: "inkwash", name: "Ink Wash", note: "Soft ink-brush greys on cream paper, misty valleys",
-    swatch: "linear-gradient(135deg,#2b2b2b,#8a877f 40%,#e6e0d3 75%,#fffdf6)",
-    values: { contourColor: "#5c5850", heightRamp: "inkwash", terrainRelief: 75, terrainColour: 40, terrainHaze: 85,
-      terrainSoftness: 260, terrainDepth: 200, labelMode: "soft", flatten: 100,
-      shadowTint: "#2a231c", highlightTint: "#fffaf0", hazeColor: "#f4ecdc", neutralColor: "#efe6d4",
-      seaColor: "#e3ded3", seaStrength: 60 } },
   { id: "watercolour", name: "Watercolour", note: "Viridian, ochre and burnt sienna washes with cobalt shadows",
     swatch: "linear-gradient(135deg,#7fb8ad,#d9d8a6 35%,#d1906f 60%,#4a5f9a 80%,#efe8dc)",
     values: { heightRamp: "watercolour", terrainRelief: 65, terrainColour: 95, terrainHaze: 50, terrainSoftness: 260, terrainDepth: 150,
@@ -372,7 +366,7 @@ var RS_STYLES = [
     swatch: "linear-gradient(135deg,#050b14,#12304a 50%,#5fa3a6 85%,#bff0ea)",
     values: { contourColor: "#3e8a86", heightRamp: "moon", heightBlend: "screen", terrainRelief: 70, terrainColour: 100, terrainHaze: 25,
       shadowTint: "#000000", highlightTint: "#a8ece6", hazeColor: "#0b1a2a", neutralColor: "#0d1b2a",
-      flatten: 60, invert: 100, hue: 180, brightness: 80, contrast: 95, layering: "blend" } }
+      flatten: 60, mapInvert: 100, mapHue: 180, mapBrightness: 80, mapContrast: 95, layering: "blend" } }
 ];
 function rsStyleSettings(style) {
   if (!style.values) return Object.assign({}, RS_DEFAULTS, { enabled: true });
