@@ -59,6 +59,10 @@
   // roads (whiter than any land colour), yellow/orange main roads and badges, and blue water.
   // Masks are computed per colour channel, summed into alpha, and the original pixels kept there.
   var keyMasks = el("feColorMatrix", { type: "matrix", result: "m3", values: "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" });
+  // icons (engraved styles): saturated colour discs, found by colour then kept only where solid
+  var keyIcon = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "ic3", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
+  var keyIcon2 = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "ic4", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
+  var keyIconW = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "icw", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
   var keyGlacier = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mg", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -50 50 0 0" });
   var keyWhite = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mw", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
   // water on its own, so a style can fade Google's blue sea (to show its own) without losing roads
@@ -86,7 +90,20 @@
     // ...and only next to text, roads or badges (outlines and icon symbols always touch them)
     el("feMorphology", { in: "ma", operator: "dilate", radius: "3", result: "maN" }),
     el("feComposite", { in: "mwT0", in2: "maN", operator: "in", result: "mwT" }),
-    el("feComposite", { in: "ma", in2: "mwT", operator: "over", result: "m0" }),
+    // icons: colour discs (orange/red/pink, green, blue/purple summed), solid parts only, plus
+    // the white symbol inside each
+    keyIcon,
+    el("feColorMatrix", { in: "ic3", type: "matrix", result: "ica0", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
+    keyIcon2,
+    el("feComposite", { in: "ica0", in2: "ic4", operator: "over", result: "ica" }),
+    el("feMorphology", { in: "ica", operator: "erode", radius: "1", result: "icE" }),
+    el("feMorphology", { in: "icE", operator: "dilate", radius: "1.6", result: "icB" }),
+    el("feMorphology", { in: "icB", operator: "dilate", radius: "3.5", result: "icB2" }),
+    keyIconW,
+    el("feComposite", { in: "icw", in2: "icB2", operator: "in", result: "icS" }),
+    el("feComposite", { in: "icB", in2: "icS", operator: "over", result: "icons" }),
+    el("feComposite", { in: "ma", in2: "icons", operator: "over", result: "maI" }),
+    el("feComposite", { in: "maI", in2: "mwT", operator: "over", result: "m0" }),
     // halo: grow the text mask by a pixel and keep Google's own pixels there, partly. This
     // bridges the mid-grey edge between each letter and its white outline, which no colour
     // rule can separate from land.
@@ -133,6 +150,11 @@
     var own = s.decor === "fantasy" && s.decorLabels !== "google"; // Fantasy letters its own names
     keyMasks.setAttribute("values", (own ? [0, 0, 0, 0, 0] : [-gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85]).concat(own ? [0, 0, 0, 0, 0] : [0, -gC, gC, 0, -gC * 0.008]).concat(own ? [0, 0, 0, 0, 0] : [gY, 0, -gY, 0, -gY * 0.2]).concat([
       0, 0, 0, 0, 1]).map(f4).join(" "));
+    var icons = own && s.decorIcons !== "off";
+    // R: magenta, pink, purple, red   G: orange   B: blue      (ic4 alpha: green)
+    keyIcon.setAttribute("values", icons ? [3, -6, 1, 0, -0.5, 4, -2, -4, 0, -1.4, -4, -3, 4, 0, -0.2, 0, 0, 0, 1, 0].map(f4).join(" ") : "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0");
+    keyIcon2.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", (icons ? [-5, 5, -2, 0, -1.2] : [0, 0, 0, 0, 0]).map(f4).join(" ")].join(" "));
+    keyIconW.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", (icons ? [gH, 0, gH, 0, -gH * 1.945] : [0, 0, 0, 0, 0]).map(f4).join(" ")].join(" "));
     keyGlacier.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", [20, -gC, gC, 0, -gC * 0.008 - 20 * 0.9].map(f4).join(" ")].join(" "));
     // alpha: white label halos and icon symbols (red and blue both near full: no land is that white)
     // (styles with their own lettering keep none: Google's white outlines would be left as boxes)
@@ -481,7 +503,7 @@
   // Folds, torn edges and the compass rose: fixed to the screen, like the edges of the sheet.
   function drawFrame(cv, w, h) {
     var s = state, on = s.enabled && !comparing && isMapView() && s.heightStrength > 0 && RSDecor.wanted(s);
-    var key = [w, h, on, s.decor, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, s.decorLamp, window.devicePixelRatio,
+    var key = [w, h, on, s.decor, s.decorKind, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, s.decorLamp, window.devicePixelRatio,
       s.decor === "fantasy" && typeof RSEngrave !== "undefined" ? RSEngrave.last.key + "|" + fontsReady : ""].join("|");
     cv.__w = w; cv.__h = h;
     if (cv.__key === key) return;
@@ -1521,6 +1543,15 @@
       if (typeof RSEngrave !== "undefined") RSEngrave.setFontsReady();
       if (state && state.decor === "fantasy") Height.refresh();
     }, function (e) { console.warn("Wonder Maps fonts:", e); });
+    // Copperplate script (Frontier Survey) and brush (Edo Japan), SIL Open Font License
+    [["RSScript", "fonts/script.woff2", "script"], ["RSBrush", "fonts/brush.woff2", "brush"]].forEach(function (f) {
+      fetch(chrome.runtime.getURL(f[1])).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+        var ff = new FontFace(f[0], buf); document.fonts.add(ff); return ff.load();
+      }).then(function () {
+        if (typeof RSEngrave !== "undefined") RSEngrave.setScriptReady(f[2]);
+        if (state && state.decorScript === f[2]) Height.refresh();
+      }, function (e) { console.warn("Wonder Maps fonts:", e); });
+    });
     // Fraktur for the Munster style (UnifrakturMaguntia and UnifrakturCook, SIL Open Font License)
     Promise.all([["RSFraktur", "fonts/fraktur.woff2"], ["RSFrakturCook", "fonts/fraktur-cook.woff2"]].map(function (f) {
       return fetch(chrome.runtime.getURL(f[1])).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
@@ -1541,7 +1572,14 @@
         if (chrome.runtime.lastError || !r || !r.ok) rej(r && r.error); else res(r.data);
       });
     });
-  }, function () { if (state.trails === "on") Height.refresh(); });
+  }, function () { if (state.trails === "on" || state.decor === "fantasy") Height.refresh(); });
+  RSDecor.depthSource(function (z, x, y) {
+    return new Promise(function (res, rej) {
+      chrome.runtime.sendMessage({ type: "rs-depth", z: z, x: x, y: y }, function (r) {
+        if (chrome.runtime.lastError || !r || !r.ok) rej(r && r.error); else res(r.data);
+      });
+    });
+  });
   var embedReq = new Map(); // canvas id -> last request, redrawn when settings change
   function embedDraw(id) {
     var q = embedReq.get(id), cv = document.querySelector('canvas.rs-embed[data-rs-id="' + id + '"]');

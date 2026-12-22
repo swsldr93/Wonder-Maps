@@ -70,7 +70,7 @@ var RSVT = (function () {
   var ROAD = { motorway: 1, trunk: 1, primary: 2, secondary: 3, tertiary: 4, minor: 5 };
 
   function decode(u8, z) {
-    var r = new Reader(u8), out = { ext: 4096, lines: [], roads: [], borders: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], de: {} };
+    var r = new Reader(u8), out = { ext: 4096, lines: [], roads: [], borders: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], de: {}, loc: {} };
     while (r.p < u8.length) {
       var t = r.varint();
       if ((t >> 3) !== 3 || (t & 7) !== 2) { r.skip(t & 7); continue; }
@@ -135,6 +135,7 @@ var RSVT = (function () {
         if (!label) continue;
         var de = nmDe(p);
         if (de && de !== label) out.de[label] = de;
+        if (p.name && p.name !== label) out.loc[label] = p.name;
         parts = geomParts(geom);
         if (!parts.length) continue;
         var g0 = parts[0];

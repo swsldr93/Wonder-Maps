@@ -152,6 +152,27 @@ async function getTrails(z, x, y) {
   return job;
 }
 
+// ---- Sea depths for the Admiralty Chart style ----
+// Mapterhorn records the sea as 0 m; AWS Terrain Tiles carry the sea floor (from ETOPO1 and
+// similar). A depth tile here: 64 x 64 heights (metres, negative below sea level), whole numbers.
+var depthPending = new Map();
+async function getDepth(z, x, y) {
+  var key = z + "/" + x + "/" + y;
+  if (depthPending.has(key)) return depthPending.get(key);
+  var job = (async function () {
+    var buf = await getUnit("aws", z, x, y, 1, false).then(function (r) { return r.buf; });
+    var bmp = await createImageBitmap(new Blob([buf]));
+    var oc = new OffscreenCanvas(64, 64), g = oc.getContext("2d");
+    g.imageSmoothingEnabled = false; g.drawImage(bmp, 0, 0, 256, 256, 0, 0, 64, 64);
+    var d = g.getImageData(0, 0, 64, 64).data, out = new Array(4096);
+    for (var i = 0; i < 4096; i++) out[i] = Math.round(d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768);
+    return out;
+  })();
+  depthPending.set(key, job);
+  job.finally(function () { depthPending.delete(key); });
+  return job;
+}
+
 chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (!msg) return;
   if (msg.type === "rs-tile") {
@@ -160,6 +181,11 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
       .then(function (r) { reply({ ok: true, data: toBase64(r.buf), local: r.local, ms: Date.now() - t0 }); })
       .catch(function (e) { reply({ ok: false, error: String(e) }); });
     return true; // async reply
+  }
+  if (msg.type === "rs-depth") {
+    getDepth(msg.z, msg.x, msg.y).then(function (d) { reply({ ok: true, data: d }); })
+      .catch(function (e) { reply({ ok: false, error: String(e) }); });
+    return true;
   }
   if (msg.type === "rs-vt") {
     getTrails(msg.z, msg.x, msg.y).then(function (d) { reply({ ok: true, data: d }); })

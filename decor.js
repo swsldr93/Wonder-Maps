@@ -323,7 +323,7 @@ var RSDecor = (function () {
 
     function peaksAndCreatures() {
       // ---- a few pictorial peaks, only for the great ranges when zoomed out ----
-      if (vz <= 8.5) {
+      if (vz <= 8.5 && !s.decorKind) {
         var cellCss = 26, cell = cellCss * info.tilePxPerCss, mPerCss = info.tilePxPerCss * mpp;
         var cx0 = Math.floor(a0[0] / cell) - 2, cx1 = Math.ceil(a1[0] / cell) + 2, cy0 = Math.floor(a0[1] / cell) - 2, cy1 = Math.ceil(a1[1] / cell) + 3;
         var nx = cx1 - cx0 + 1, ny = cy1 - cy0 + 1, glyphs = [];
@@ -497,7 +497,11 @@ var RSDecor = (function () {
       }
     }
     // ruled border with a graduated band, as on old charts
-    if (fantasyOn) {
+    if (fantasyOn && s.decorKind === "edo") {
+      g.fillStyle = rgba(paperCol, 0.96);
+      g.beginPath(); g.rect(0, 0, w, h); g.rect(14, 14, w - 28, h - 28); g.fill("evenodd");
+      g.strokeStyle = ink; g.lineWidth = 2.4; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 0.8; g.strokeRect(19, 19, w - 38, h - 38);
+    } else if (fantasyOn) {
       var b = 12, band = 7;
       g.fillStyle = rgba(paperCol, 0.94);
       g.beginPath(); g.rect(0, 0, w, h); g.rect(b, b, w - 2 * b, h - 2 * b); g.fill("evenodd");
@@ -544,10 +548,17 @@ var RSDecor = (function () {
     }
     // ---- the sheet's edge: torn (7+), scorched (9+), burnt away with a tear (11) ----
     if (fantasyOn) {
-      var red = s.decorRed || "#8e2f1e", green = s.decorGreen || "#3f6b4c";
-      // portolan network: the main rose and sixteen satellite points on a circle about it,
-      // each sending out faint rhumb lines across the chart
+      var red = s.decorRed || "#8e2f1e", green = s.decorGreen || "#3f6b4c", kindF = s.decorKind || "";
       var cx = w - 105, cy = h - 260, L = Math.hypot(w, h), RR = Math.min(w, h) * 0.42;
+      if (kindF === "admiralty") {
+        // chart rose: true ring graduated in degrees, magnetic ring within, offset by a variation
+        g.save(); g.lineWidth = 0.6; g.strokeStyle = ink; g.globalAlpha = 0.16;
+        for (var ri2 = 0; ri2 < 8; ri2++) { var an2 = ri2 / 8 * 6.2832; g.beginPath(); g.moveTo(cx + Math.cos(an2) * 70, cy + Math.sin(an2) * 70); g.lineTo(cx + Math.cos(an2) * L, cy + Math.sin(an2) * L); g.stroke(); }
+        g.restore();
+        chartRose(g, cx, cy, 66, ink, paperCol);
+      } else if (kindF === "frontier") {
+        northArrow(g, cx, cy, 40, ink, paperCol);
+      } else if (kindF !== "edo") {
       g.save(); g.lineWidth = 0.55;
       var nodes = [[cx, cy]];
       for (var ni = 0; ni < 16; ni++) nodes.push([cx + Math.cos(ni / 16 * 6.2832) * RR, cy + Math.sin(ni / 16 * 6.2832) * RR]);
@@ -561,6 +572,7 @@ var RSDecor = (function () {
       });
       g.restore();
       compass(g, cx, cy, 52, ink, paperCol, red, true);
+      }
       cartouche(g, w, h, s, ink, paperCol, red);
     }
     return true;
@@ -571,21 +583,29 @@ var RSDecor = (function () {
   function cartouche(g, w, h, s, ink, paperCol, red) {
     if (typeof RSEngrave === "undefined") return;
     var last = RSEngrave.last, t = last.title, F = RSEngrave.face;
-    var de = !!last.de, fr = !!last.fr;
+    var de = !!last.de, fr = !!last.fr, kind = s.decorKind || "";
+    if (kind === "edo") return edoSlip(g, w, h, s, ink, paperCol, red, last, F);
     var name = t ? t.name : (de ? "Unbekanntes Land" : "Terra Incognita"), sea = t && t.kind === "sea";
     var line1, line3, big;
     if (de) {
       line1 = sea ? "Karte des" : !t ? "Karte vom" : t.kind === "island" ? "Karte der Insel" :
         (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "Karte der Umgebung von" : "Neueste Karte von";
       line3 = "Nach den neuesten Vermessungen entworfen \u00b7 " + new Date().getFullYear();
+    } else if (kind === "admiralty") {
+      line1 = sea ? "Chart of" : t && t.kind === "island" ? "Chart of the Island of" : "Chart of the Coast about";
+      line3 = "Soundings in Fathoms \u00b7 Surveyed by the Officers of H.M. Ships \u00b7 " + new Date().getFullYear();
+    } else if (kind === "frontier") {
+      line1 = !t ? "Map of the Unexplored Country" : (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "Map of the Country about" : "Map of";
+      line3 = "Laid down from Actual Survey \u00b7 " + new Date().getFullYear();
     } else {
       line1 = sea ? "A New Chart of" : !t ? "A Chart of the Unknown Country" : t.kind === "island" ? "A New Map of the Isle of" :
         (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "A New Map of the Country about" : "A New Map of";
       line3 = "Drawn from the latest Surveys \u00b7 " + roman(new Date().getFullYear());
     }
     if (t && t.kind === "island") name = name.replace(/^(Isle of|Island of|Insel)\s+/i, "");
-    big = fr ? name : name.toUpperCase();
-    var TF = fr ? F("title", 30) : F("sc", 22), TS = fr ? "1px" : "3px";
+    var scriptTitle = kind === "frontier" && last.script === "script";
+    big = fr || scriptTitle ? name : name.toUpperCase();
+    var TF = fr ? F("title", 30) : scriptTitle ? "34px RSScript, 'Snell Roundhand', cursive" : F("sc", 22), TS = fr || scriptTitle ? "0px" : "3px";
     g.save();
     g.font = TF; g.letterSpacing = TS;
     var bw = Math.max(g.measureText(big).width, 150) + 70;
@@ -614,7 +634,10 @@ var RSDecor = (function () {
     // scale bar
     var mpc = last.mPerCss;
     if (mpc > 0) {
-      var units = de ? [["Deutsche Meilen", 7532.5], ["Kilometer", 1000], ["Ruthen", 3.766 * 10]] : [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
+      var units = de ? [["Deutsche Meilen", 7532.5], ["Kilometer", 1000], ["Ruthen", 3.766 * 10]] :
+        kind === "admiralty" ? [["Nautical Miles", 1852], ["Cables", 185.2]] :
+        kind === "frontier" ? [["Miles", 1609.344], ["Rods", 5.0292 * 10]] :
+        [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
       for (var u = 0; u < units.length && !pick; u++) {
         var px1 = units[u][1] / mpc;
         if (px1 <= (bw - 90) / 2) { var n = [1, 2, 3, 4, 5, 10, 20, 50, 100].filter(function (v) { return v * px1 <= bw - 90; }).pop(); if (n && n * px1 > 50) pick = [units[u][0], n, px1]; }
@@ -625,8 +648,74 @@ var RSDecor = (function () {
       g.strokeStyle = ink; g.lineWidth = 0.8; g.strokeRect(sx, sy, sbw, 4);
       g.fillStyle = ink; g.font = F("rm", 9.5); g.textAlign = "center";
       g.fillText("0", sx, sy + 15); g.fillText(String(pick[1]), sx + sbw, sy + 15);
-      g.font = F("it", 9.5); g.fillText(pick[0] === "Ruthen" ? "Zehn Ruthen" : pick[0], sx + sbw / 2, sy + 16);
+      g.font = F("it", 9.5); g.fillText(pick[0] === "Ruthen" ? "Zehn Ruthen" : pick[0] === "Rods" ? "Ten Rods" : pick[0], sx + sbw / 2, sy + 16);
     }
+    g.restore();
+  }
+  // Edo: a tall paper title slip (daisen) with the name, a red seal, and a small scale in ri
+  function edoSlip(g, w, h, s, ink, paperCol, red, last, F) {
+    var t = last.title, name = t ? t.name : "Map", cjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(name);
+    var sw = 58, x = w - sw - 40, y = 70, sh = cjk ? Math.min(300, 40 + name.length * 34) : Math.min(320, 60 + name.length * 15);
+    g.save();
+    g.fillStyle = "rgba(40,30,15,0.18)"; g.fillRect(x + 3, y + 4, sw, sh);
+    g.fillStyle = "#fbf6e8"; g.fillRect(x, y, sw, sh);
+    g.strokeStyle = ink; g.lineWidth = 1.4; g.strokeRect(x, y, sw, sh); g.lineWidth = 0.6; g.strokeRect(x + 4, y + 4, sw - 8, sh - 8);
+    g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle";
+    if (cjk) {
+      g.font = F("rm", 28);
+      for (var i = 0; i < name.length; i++) g.fillText(name[i], x + sw / 2, y + 30 + i * 34);
+    } else {
+      g.save(); g.translate(x + sw / 2, y + sh / 2); g.rotate(Math.PI / 2); g.font = F("rm", 22);
+      var fit = Math.min(1, (sh - 30) / Math.max(1, g.measureText(name).width)); g.scale(fit, 1); g.fillText(name, 0, 0); g.restore();
+    }
+    // red seal
+    var sx = x + sw / 2 - 19, sy = y + sh + 12;
+    g.fillStyle = red; g.globalAlpha = 0.85; g.fillRect(sx, sy, 38, 38); g.globalAlpha = 1;
+    g.strokeStyle = "#fbf6e8"; g.lineWidth = 1.5; g.strokeRect(sx + 3, sy + 3, 32, 32);
+    g.fillStyle = "#fbf6e8"; g.font = "15px 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif";
+    g.fillText("\u5730", sx + 19, sy + 11); g.fillText("\u56f3", sx + 19, sy + 28);
+    // scale in ri (and cho)
+    var mpc = last.mPerCss;
+    if (mpc > 0) {
+      var ri = 3927 / mpc, unit = "Ri", n = 1;
+      if (ri > 150) { ri = 109.09 * 6 / mpc; unit = "Six Ch\u014d"; }
+      [1, 2, 3, 5, 10].forEach(function (v) { if (v * ri <= 150) n = v; });
+      var bx = w - 40 - n * ri, by = sy + 64;
+      for (var q = 0; q < n; q++) { g.fillStyle = q % 2 ? "#fbf6e8" : ink; g.fillRect(bx + q * ri, by, ri, 4); }
+      g.strokeStyle = ink; g.lineWidth = 0.8; g.strokeRect(bx, by, n * ri, 4);
+      g.fillStyle = ink; g.font = F("rm", 10); g.textAlign = "right"; g.fillText(n + " " + unit, w - 40, by + 14);
+    }
+    g.restore();
+  }
+  function chartRose(g, x, y, R, ink, paperCol) {
+    g.save(); g.translate(x, y); g.strokeStyle = ink; g.fillStyle = ink;
+    g.globalAlpha = 0.9; g.fillStyle = rgba(paperCol, 0.85); g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.fillStyle = ink;
+    g.lineWidth = 1; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, R - 9, 0, 7); g.stroke();
+    for (var d = 0; d < 360; d += 2) {
+      var a = (d - 90) * Math.PI / 180, l = d % 10 === 0 ? 7 : 3.5;
+      g.lineWidth = d % 10 === 0 ? 0.8 : 0.5; g.beginPath(); g.moveTo(Math.cos(a) * (R - 9), Math.sin(a) * (R - 9)); g.lineTo(Math.cos(a) * (R - 9 + l), Math.sin(a) * (R - 9 + l)); g.stroke();
+    }
+    g.font = "7px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    for (d = 0; d < 360; d += 30) { var a2 = (d - 90) * Math.PI / 180; g.fillText(String(d), Math.cos(a2) * (R + 8), Math.sin(a2) * (R + 8)); }
+    // magnetic ring, rotated by a westerly variation
+    g.rotate(-12 * Math.PI / 180);
+    g.lineWidth = 0.7; g.beginPath(); g.arc(0, 0, R * 0.62, 0, 7); g.stroke();
+    for (var p = 0; p < 32; p++) {
+      var b = p / 32 * 6.2832 - Math.PI / 2, len = p % 8 === 0 ? R * 0.6 : p % 4 === 0 ? R * 0.45 : R * 0.3, wd = p % 8 === 0 ? 4 : 2.2;
+      var c = Math.cos(b), s2 = Math.sin(b);
+      g.beginPath(); g.moveTo(c * len, s2 * len); g.lineTo(-s2 * wd, c * wd); g.lineTo(s2 * wd, -c * wd); g.closePath();
+      g.fillStyle = p % 2 ? paperCol : ink; g.fill(); g.lineWidth = 0.5; g.stroke();
+    }
+    g.fillStyle = ink; g.font = "italic 8px Georgia, serif"; g.fillText("Var. 12\u00b0 W", 0, R * 0.78);
+    g.restore();
+  }
+  function northArrow(g, x, y, R, ink, paperCol) {
+    g.save(); g.translate(x, y); g.strokeStyle = ink; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, R); g.lineTo(0, -R); g.stroke();
+    g.beginPath(); g.moveTo(0, -R); g.lineTo(-R * 0.22, -R * 0.45); g.lineTo(0, -R * 0.58); g.closePath(); g.fillStyle = ink; g.fill();
+    g.beginPath(); g.moveTo(0, -R); g.lineTo(R * 0.22, -R * 0.45); g.lineTo(0, -R * 0.58); g.closePath(); g.fillStyle = paperCol; g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-R * 0.35, R * 0.15); g.lineTo(R * 0.35, R * 0.15); g.stroke();
+    g.fillStyle = ink; g.font = "italic 600 15px Georgia, serif"; g.textAlign = "center"; g.fillText("N", 0, -R - 8);
     g.restore();
   }
   function compass(g, x, y, R, ink, paperCol, red, withN) {
@@ -657,6 +746,21 @@ var RSDecor = (function () {
 
   // ---- Hiking trails (OpenStreetMap via OpenFreeMap), drawn in the style's own ink ----
   var VT = { store: new Map(), asked: new Set(), fetch: null, done: null, timer: 0 };
+  var DP = { store: new Map(), asked: new Set(), fetch: null };
+  function depthSource(fetchFn) { DP.fetch = fetchFn; }
+  function depthTile(z, x, y) {
+    var k = z + "/" + x + "/" + y, d = DP.store.get(k);
+    if (d) return d;
+    if (!DP.asked.has(k) && DP.fetch) {
+      DP.asked.add(k);
+      DP.fetch(z, x, y).then(function (data) {
+        DP.store.set(k, data);
+        if (DP.store.size > 300) DP.store.delete(DP.store.keys().next().value);
+        clearTimeout(VT.timer); VT.timer = setTimeout(function () { VT.done && VT.done(); }, 150);
+      }, function () { DP.asked.delete(k); });
+    }
+    return null;
+  }
   function trailSource(fetchFn, onArrive) { VT.fetch = fetchFn; VT.done = onArrive; }
   var TRAIL_INK = {
     cyanotype: "#f4f8fb", moonlit: "#e9e4d2", penink: "#2a1d14", inkwash: "#1d1b19", pencil: "#4a4a4a",
@@ -729,7 +833,7 @@ var RSDecor = (function () {
     g.restore();
   }
 
-  if (typeof RSEngrave !== "undefined") RSEngrave.init({ hash: hash, rng: rng, rgba: rgba, hexRgb: hexRgb, vtTile: function (z, x, y) { return trailTile(z, x, y); } });
+  if (typeof RSEngrave !== "undefined") RSEngrave.init({ hash: hash, rng: rng, rgba: rgba, hexRgb: hexRgb, vtTile: function (z, x, y) { return trailTile(z, x, y); }, depthTile: depthTile });
 
   function draw(g, info, s) {
     if (s.decor === "fantasy") fantasy(g, info, s);
@@ -738,5 +842,5 @@ var RSDecor = (function () {
   }
   function wanted(s) { return s.decor === "fantasy" || (s.paperWear || 0) > 0 || s.trails === "on"; }
 
-  return { draw: draw, frame: frame, wanted: wanted, loadSprites: loadSprites, trailSource: trailSource };
+  return { draw: draw, frame: frame, wanted: wanted, loadSprites: loadSprites, trailSource: trailSource, depthSource: depthSource };
 })();
