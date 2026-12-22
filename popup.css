@@ -314,36 +314,42 @@ details.advanced[open] > summary::before { transform: rotate(45deg); }
 .arealist button { height: 24px; padding: 0 8px; font-size: 11px; }
 .speed { font: 10px var(--mono); color: var(--muted); margin: 8px 0 0; min-height: 12px; }
 
-/* ---- Wonder Maps: utopian scholastic look (1990s encyclopedia) ---- */
-@font-face { font-family: "WM Cinzel"; src: url("fonts/cinzel-600.woff2") format("woff2"); font-weight: 600; }
-@font-face { font-family: "WM Cinzel"; src: url("fonts/cinzel-700.woff2") format("woff2"); font-weight: 700; }
-@font-face { font-family: "WM Marcellus"; src: url("fonts/marcellus.woff2") format("woff2"); font-weight: 400; }
+/* ---- Wonder Maps: 1990 nature-poster look (cream label, Goudy capitals, red and forest green) ---- */
+@font-face { font-family: "WM Goudy"; src: url("fonts/goudy.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "WM Goudy"; src: url("fonts/goudy-italic.woff2") format("woff2"); font-style: italic; font-weight: 400; }
 :root {
-  --bg: #f4f3ee; --panel: #e8edf5; --line: #cfd6e3; --text: #13213f; --muted: #5a6885;
-  --teal: #1f4fa3; --amber: #d4a23a; --grad: linear-gradient(90deg, #173f8a, #2f6fc4);
-  --coral: #9a6a12; --navy: #0d2a66; --gold: #c9962c;
+  --bg: #f4e8c8; --panel: #efe0bb; --line: #d9c79c; --text: #241c14; --muted: #6a5a44;
+  --teal: #2e5434; --amber: #b2281f; --grad: linear-gradient(90deg, #2e5434, #3f6e45);
+  --coral: #b2281f; --navy: #241c14; --gold: #2e5434; --red: #b2281f; --green: #2e5434;
 }
-body { background: var(--bg); font-family: Optima, "Optima Nova", Candara, "WM Marcellus", "Segoe UI", sans-serif; }
+body { background: var(--bg); font-family: "WM Goudy", "Goudy Old Style", Georgia, serif; font-size: 13.5px; }
 header {
-  background:
-    radial-gradient(120% 160% at 80% -20%, rgba(143,211,255,.45), transparent 55%),
-    linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 45%),
-    linear-gradient(160deg, #0b2a6b 0%, #1a4ba6 60%, #2a66c2 100%);
-  border-bottom: 3px solid var(--gold);
+  background: #f4e8c8;
+  border-bottom: 0;
+  box-shadow: inset 0 0 0 4px #f4e8c8, inset 0 0 0 5px var(--green);
+  padding-bottom: 22px;
 }
-header .contours { color: rgba(255,232,163,.16); }
-header h1 { font-family: "WM Cinzel", "Trajan Pro", "Trajan", serif; font-weight: 700; letter-spacing: 2.5px; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); text-transform: none; }
-header .sub { color: #ffe39a; font-family: "WM Marcellus", Optima, serif; font-style: normal; letter-spacing: .4px; }
+header::after {   /* the green frieze along the foot of the header */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px;
+  background:
+    radial-gradient(circle at 6px 6px, #f4e8c8 1.6px, transparent 2.2px) 0 0 / 14px 12px,
+    var(--green);
+  border-top: 2px solid var(--red);
+}
+header h1 { font-family: "WM Goudy", "Goudy Old Style", serif; font-weight: 400; font-size: 25px; letter-spacing: 1.6px; color: var(--red); text-transform: uppercase; text-shadow: 0 0 0.6px var(--red); line-height: 1; }
+header .sub { color: var(--text); font-family: "WM Goudy", serif; font-style: normal; text-transform: uppercase; letter-spacing: 1.4px; font-size: 9.5px; margin-top: 5px; }
 .logo { background: none !important; box-shadow: none !important; border: none !important; }
-.logo img { filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
-h2 { font-family: "WM Cinzel", "Trajan Pro", serif; font-weight: 700; letter-spacing: 1.6px !important; color: var(--navy) !important; text-transform: none !important; border-bottom: 1px solid var(--gold); padding-bottom: 3px; }
-.seg button.on { color: #fff !important; }
-footer { border-top: 3px solid var(--gold); background: linear-gradient(180deg, #e8edf5, #dde4f0); }
-#snap { border-color: var(--gold); }
-.minilabel, .adv-sub { font-family: "WM Marcellus", Optima, serif; }
-.stylecat { grid-column: 1 / -1; margin: 8px 0 0; font: 700 12px "WM Cinzel", "Trajan Pro", serif; letter-spacing: 1.2px; color: var(--coral); }
+.logo img { filter: drop-shadow(0 2px 2px rgba(60,40,20,.3)); }
+h2 { font-family: "WM Goudy", serif; font-weight: 400; font-size: 14px; letter-spacing: 1.8px !important; color: var(--red) !important; text-transform: uppercase !important;
+  border-bottom: 1px solid var(--green); box-shadow: 0 3px 0 -2px var(--green); padding-bottom: 3px; }
+.seg button.on { color: #f4e8c8 !important; }
+footer { border-top: 2px solid var(--red); box-shadow: inset 0 3px 0 var(--green); background: var(--panel); }
+#snap { border-color: var(--red); }
+.minilabel, .adv-sub { font-family: "WM Goudy", serif; letter-spacing: 1px; }
+.stylecard, .ctrl, button, select, input { font-family: "WM Goudy", Georgia, serif; }
+header .switch .track { background: rgba(46,84,52,.12); border: 1.5px solid var(--green); }
+header .switch input:checked + .track { background: rgba(178,40,31,.15); border-color: var(--red); }
+header .switch input:checked + .track .thumb { background: var(--red); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+input[type=range]::-webkit-slider-thumb { border-color: var(--red) !important; }
+.stylecat { grid-column: 1 / -1; margin: 10px 0 2px; font: 400 13px "WM Goudy", serif; letter-spacing: 2px; text-transform: uppercase; color: var(--green); border-bottom: 1px dotted var(--green); padding-bottom: 2px; }
 .stylecat:first-child { margin-top: 0; }
-header .switch .track { background: rgba(255,255,255,.12); border: 1.5px solid #e9c46a; }
-header .switch input:checked + .track { background: rgba(233,196,106,.35); border-color: #ffe39a; }
-header .switch input:checked + .track .thumb { background: #ffe39a; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-input[type=range]::-webkit-slider-thumb { border-color: var(--gold) !important; }
