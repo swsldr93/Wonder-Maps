@@ -441,7 +441,7 @@ var RSDecor = (function () {
           if (seaDist(cg, sp2[0], sp2[1]) < 9) continue;
           if (hv < 0.12) { if (golden && seaDist(cg, sp2[0], sp2[1]) >= 16) whirlpool(g, sp2[0], sp2[1], 34 * k, s.decorWaterInk || ink); continue; }
           if (!golden && hv > 0.3) continue;
-          galleon(g, sp2[0], sp2[1], 0.95 * k, ink, paperCol, red, hash(shx, shy, 6) < 0.5);
+          // ships retired: they read as clip-art
         }
       }
       if (spritesReady && SPRITES.length && s.decorCreatures !== "off") {

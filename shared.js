@@ -330,7 +330,7 @@ var RS_STYLES = [
       decorMono: true, decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 80, inkSepia: 0, waterTint: "#c9c9c6",
       labelContrast: 100, labelBlend: "multiply", decorInk: "#0d0d0d", decorPaper: "#f7f6f2", decorWaterInk: "#1a1a1a", decorRed: "#0d0d0d",
       decorGreen: "#666666", decorRoadFill: "#f7f6f2", decorBorder: "#777777", decorPaperTex: 0.25, grain: 20, vignette: 6 } },
-  { id: "goldenage", name: "Golden Age Atlas", note: "After Blaeu and Ortelius: stippled seas, galleons, the Maelstrom, hand-coloured frontiers",
+  { id: "goldenage", name: "Golden Age Atlas", note: "After Blaeu and Ortelius: stippled seas, the Maelstrom, hand-coloured frontiers",
     swatch: "radial-gradient(circle at 30% 65%,#2a2016 0 1px,transparent 2px),radial-gradient(circle at 60% 40%,#86ad72 0 8%,transparent 9%),linear-gradient(135deg,#f2e8cf,#e0d0a8)",
     values: { heightRamp: "goldage", terrainRelief: 25, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
       contours: "off", shadowTint: "#6b4f33", highlightTint: "#fffaf0", hazeColor: "#f0e6cc", neutralColor: "#f0e6cc",
