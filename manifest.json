@@ -30,7 +30,7 @@
       "suggested_key": {
         "default": "Alt+Shift+G"
       },
-      "description": "Turn the map grade on or off"
+      "description": "Turn Wonder Maps on or off"
     }
   },
   "content_scripts": [
