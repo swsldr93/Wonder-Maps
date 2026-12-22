@@ -1,4 +1,4 @@
-// Relief Studio — hand-drawn decorations and paper wear.
+// Wonder Maps — hand-drawn decorations and paper wear.
 // Map decorations are drawn once per redraw (never per frame) on a canvas that pans with the
 // map. Placement is seeded from world position: the same spot always gets the same mountain,
 // creature or stain, so nothing reshuffles while you move around.

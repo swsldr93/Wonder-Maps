@@ -1,4 +1,4 @@
-// Shared settings and presets for Relief Studio.
+// Shared settings and presets for Wonder Maps.
 var RS_DEFAULTS = {
   enabled: true,
   styleId: "original",    // which style card is selected ("" = custom)

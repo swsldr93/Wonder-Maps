@@ -1,4 +1,4 @@
-// Relief Studio GPU renderer (WebGL2).
+// Wonder Maps GPU renderer (WebGL2).
 // Same look as terrain.js, but runs on the graphics card: elevation tiles are
 // uploaded as textures and decoded, smoothed, shaded and coloured per pixel.
 // Also draws contour lines.
@@ -158,10 +158,10 @@ var RSGpu = (function () {
       return { prog: pr, u: function (n) { if (!(n in locs)) locs[n] = gl.getUniformLocation(pr, n); return locs[n]; } };
     }
     var single, p1 = null, p2 = null;
-    try { single = makeProg(FS); } catch (e) { console.warn("Relief Studio: WebGL shader failed, using CPU", e); return null; }
+    try { single = makeProg(FS); } catch (e) { console.warn("Wonder Maps: WebGL shader failed, using CPU", e); return null; }
     // Two-pass mode needs float render targets (nearly all desktop GPUs).
     if (gl.getExtension("EXT_color_buffer_float")) {
-      try { p1 = makeProg(FS1); p2 = makeProg(FS2); } catch (e) { p1 = p2 = null; console.warn("Relief Studio: two-pass shaders failed", e); }
+      try { p1 = makeProg(FS1); p2 = makeProg(FS2); } catch (e) { p1 = p2 = null; console.warn("Wonder Maps: two-pass shaders failed", e); }
     }
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);

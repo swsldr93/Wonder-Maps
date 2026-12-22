@@ -1,4 +1,4 @@
-// Relief Studio content script: grades the Google Maps canvas.
+// Wonder Maps content script: grades the Google Maps canvas.
 // Light filters use CSS filter functions. Heavier effects (levels, recolour,
 // relief lighting, split tone, posterize, grain) are SVG filters that are
 // only built when switched on.
@@ -67,7 +67,12 @@
     keyMasks,
     el("feColorMatrix", { in: "m3", type: "matrix", result: "ma", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
     keyWhite,
-    el("feComposite", { in: "ma", in2: "mw", operator: "over", result: "m0" }),
+    // keep white only where it is thin (label halos, icon strokes): wide white areas such as
+    // glaciers and ice fields are Google's fill, not labels, and must let the relief through
+    el("feMorphology", { in: "mw", operator: "erode", radius: "4", result: "mwE" }),
+    el("feMorphology", { in: "mwE", operator: "dilate", radius: "6", result: "mwB" }),
+    el("feComposite", { in: "mw", in2: "mwB", operator: "out", result: "mwT" }),
+    el("feComposite", { in: "ma", in2: "mwT", operator: "over", result: "m0" }),
     // halo: grow the text mask by a pixel and keep Google's own pixels there, partly. This
     // bridges the mid-grey edge between each letter and its white outline, which no colour
     // rule can separate from land.
@@ -979,7 +984,7 @@
           if (dc.width !== layer.width || dc.height !== layer.height) { dc.width = layer.width; dc.height = layer.height; }
           var dctx = dc.getContext("2d");
           dctx.clearRect(0, 0, dc.width, dc.height);
-          try { RSDecor.draw(dctx, decorInfo(plan, c.entries, scale, dc.width, dc.height, v, lo, hi), s); } catch (e) { console.warn("Relief Studio drawings:", e); }
+          try { RSDecor.draw(dctx, decorInfo(plan, c.entries, scale, dc.width, dc.height, v, lo, hi), s); } catch (e) { console.warn("Wonder Maps drawings:", e); }
         }
         // place the image where this view was, inside the moving wrapper
         layer.__margin = M;

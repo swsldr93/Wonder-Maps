@@ -1,4 +1,4 @@
-// Relief Studio terrain renderer.
+// Wonder Maps terrain renderer.
 // Turns an elevation grid into a coloured, shaded relief image:
 // smoothing, multi-directional shading with warm light and cool shadows,
 // colour by height, and haze (aerial perspective) in the lowlands.

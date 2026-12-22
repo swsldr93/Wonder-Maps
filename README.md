@@ -1,8 +1,8 @@
-# Relief Studio for Google Maps
+# Wonder Maps for Google Maps
 
 A Chrome extension that turns Google Maps into a shaded relief map. It draws its own terrain shading from real elevation data, in styles modelled on classic cartography, and can also colour-grade the map: custom colours for water, parks and land, hiding labels, split toning and print-style effects. Settings are saved and re-applied every time you open Google Maps.
 
-<img src="docs/panel.png" width="300" alt="Relief Studio control panel">
+<img src="docs/panel.png" width="300" alt="Wonder Maps control panel">
 
 ## Install
 
@@ -119,3 +119,7 @@ Sea creatures: woodcut details from Olaus Magnus, *Carta Marina* (1539), public 
 ## Licence
 
 MIT License. See [LICENSE](LICENSE).
+
+---
+
+Google Maps is a trademark of Google LLC. Use of this trademark is subject to Google Permissions. Wonder Maps is not made, endorsed or sponsored by Google.
