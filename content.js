@@ -906,7 +906,7 @@
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
         s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality, s.layering, s.keepWater,
-        s.decor, s.paperWear, s.decorInk, s.decorPaper, s.trails, s.styleId, s.germanLetters, s.surveyLines].join("|");
+        s.decor, s.paperWear, s.decorInk, s.decorPaper, s.trails, s.styleId].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;

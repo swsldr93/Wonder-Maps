@@ -1246,7 +1246,7 @@ var RSEngrave = (function () {
   // ---------- the engraved fantasy layer ----------
   var LAST = { title: null, mPerCss: 0, key: "" };
   function draw(g, info, s, cg, opt) {
-    var german = s.germanLetters === "on";
+    var german = false;
     M.fr = (s.decorScript === "fraktur" || german) && FONTS.fraktur; M.de = s.decorLang === "de" || german; M.dense = s.decorDense || 1;
     M.script = german ? "" : (s.decorScript || ""); M.local = !german && s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
     M.coastal = s.decorKind === "hollandia" || s.decorKind === "portolan";
@@ -1258,7 +1258,7 @@ var RSEngrave = (function () {
     // features from the coarser tiles
     var zl = Math.max(0, Math.min(14, Math.floor(vz) - 1));
     var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [], de: {}, loc: {} }, cl = [], wd = [], rd = [], bd = [], bl = [];
-    var wantB = kind === "nolli" || kind === "sanborn";
+    var wantB = kind === "nolli" || kind === "sanborn" || s.decorCity === "nolli";
     viewTiles(info, zl, function (d, P) {
       if (d.de) for (var dk in d.de) feats.de[dk] = d.de[dk];
       if (d.loc) for (var lk in d.loc) feats.loc[lk] = d.loc[lk];
@@ -1369,15 +1369,16 @@ var RSEngrave = (function () {
       ripples(g, cg, k, waterInk, s.decorLamp ? 0.5 : kind === "admiralty" ? 0.6 : 1);
       shoreline(g, cg, k, kind === "admiralty" ? ink : waterInk, 1.1);
       borderBands(g, info, bd, band, vz);
-      G = hachures(g, info, s, ink);
+      G = s.decorCity === "nolli" && vz >= 14 ? elevGrid(info, 3) : hachures(g, info, s, ink);
       woods(g, info, wd, ink, paperCol, G);
       cliffs(g, info, cl, ink);
       if (kind === "frontier") riverLines(g, info, feats.rivers, waterInk, vz);
       roads(g, info, rd, ink, paperCol, roadFill, vz, kind === "frontier" ? "trail" : kind === "admiralty" ? "thin" : "");
       borderLines(g, info, bd, ink, vz);
     }
+    if (s.decorCity === "nolli" && vz >= 13.5 && bl.length) nolliBuildings(g, info, bl, ink, paperCol);   // city plan when zoomed in
     if (opt.beforeLabels) opt.beforeLabels();
-    if (s.surveyLines === "on") { shoreline(g, cg, k, M.red, 1.2); surveyLines(g, info, rd, M.red, vz); }
+    if (s.decorSurvey) { shoreline(g, cg, k, M.red, 1.2); surveyLines(g, info, rd, M.red, vz); }
     var title = M.gl ? centralTitle(info, feats) : lettering(g, info, s, feats, ink, waterInk, paperCol);
     if (kind === "frontier") notes(g, info, G, LAST.boxes || [], wd, ink, vz);
     LAST.mPerCss = info.mPerTilePx * info.tilePxPerCss;

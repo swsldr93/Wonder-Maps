@@ -45,9 +45,8 @@ var RS_DEFAULTS = {
   labelContrast: 100,     // %, how much darker labels are drawn under relief styles
   layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   decor: "off",           // "fantasy": sketched mountains, coast ripples, sea creatures, compass
-  icons: "on",
-  germanLetters: "off",   // "on": drawn styles letter in Fraktur with German names (what the Munster style did)
-  surveyLines: "off",     // "on": red survey lines with station marks along coasts and main roads (what the Ino style did)            // "on": Google's place icons stay visible (inked) on styles with their own lettering
+  icons: "on",            // "on": Google's place icons stay visible (inked) on styles with their own lettering
+  moveModeV2: true,       // set once effects-while-moving became the default
   trails: "on",           // "on": hiking trails from OpenStreetMap (OpenFreeMap tiles) from zoom 13
   paperWear: 0,           // 0-11: foxing, stains, coffee rings, splatters, folds, tears, burns
   decorInk: "#3a2a1c",
@@ -65,7 +64,7 @@ var RS_DEFAULTS = {
   hideLabels: 0,          // 0 off, 1-3 size
   hideRoads: 0,           // 0 off, 1-4 width
   // While panning/zooming
-  moveMode: "light",      // full | light | off
+  moveMode: "full",       // full | light | off
   renderQuality: "sharp", // sharp (screen resolution) | fast (lower resolution, smaller margin)
   // Split tone / gradient map
   shadowColor: "#1b2a49",
@@ -123,23 +122,22 @@ function rsPresetSettings(preset, enabled) {
 }
 
 // Styles retired in 1.31: anyone on one moves to the style that replaced it, keeping their own switches.
-var RS_RETIRED = { swiss: "imhof", survey: "inkwash", pencil: "motoratlas", fantasy: "goldenage", munster: "dufour", ino: "edo",
+var RS_RETIRED = { swiss: "imhof", survey: "inkwash", pencil: "motoratlas", fantasy: "goldenage", ino: "edo",
   silkmap: "motoratlas", shikisai: "watercolour", riso: "watercolour", tanaka: "topographic", lamplight: "goldenage",
-  hollandia: "admiralty", portolan: "admiralty", shanshui: "inkwash", yujitu: "inkwash", mappamundi: "goldenage", idrisi: "goldenage" };
+  hollandia: "admiralty", portolan: "admiralty", dufour: "munster", nolli: "munster", topographic: "penink", shanshui: "inkwash", yujitu: "inkwash", mappamundi: "goldenage", idrisi: "goldenage" };
 function rsMigrate(s) {
   var to = RS_RETIRED[s.styleId];
   if (!to) return s;
   var st = RS_STYLES.find(function (x) { return x.id === to; });
   var n = rsStyleSettings(st);
-  ["moveMode", "paperWear", "trails", "icons", "germanLetters", "surveyLines", "enabled"].forEach(function (k) { if (k in s) n[k] = s[k]; });
+  ["moveMode", "moveModeV2", "paperWear", "trails", "icons", "enabled"].forEach(function (k) { if (k in s) n[k] = s[k]; });
   n.styleId = to;
-  if (s.styleId === "munster") n.germanLetters = "on";
-  if (s.styleId === "ino") n.surveyLines = "on";
   return n;
 }
 function rsLoad(cb) {
   chrome.storage.local.get({ rs_settings: RS_DEFAULTS }, function (r) {
-    var s = Object.assign({}, RS_DEFAULTS, r.rs_settings), m = rsMigrate(s);
+    var raw = r.rs_settings || {}, s = Object.assign({}, RS_DEFAULTS, raw), m = rsMigrate(s);
+    if (!raw.moveModeV2) { if (m === s) m = Object.assign({}, s); m.moveMode = "full"; m.moveModeV2 = true; }   // effects now stay on while moving
     if (m !== s) chrome.storage.local.set({ rs_settings: m });
     cb(m);
   });
@@ -211,6 +209,10 @@ var RS_STYLES = [
     values: { contourColor: "#8b6f4e", heightRamp: "natural", terrainRelief: 60, terrainColour: 95, terrainHaze: 15,
       shadowTint: "#68768a", highlightTint: "#fffaf0", hazeColor: "#e2eae6", neutralColor: "#f2f0ea",
       seaColor: "#a2c6dc", seaStrength: 100 } },
+  { id: "imhof", name: "Imhof", note: "A Swiss school-atlas relief painting (Eduard Imhof): blue-violet shadows, sunlit yellow slopes, valleys fading into blue air",
+    swatch: "linear-gradient(135deg,#4c5584,#8fa483 35%,#d6d2a6 65%,#fff1c4)",
+    values: { heightRamp: "imhof", terrainRelief: 90, terrainColour: 100, terrainHaze: 75, terrainSoftness: 260, terrainDepth: 120, terrainLight: "soft",
+      contours: "off", shadowTint: "#4c5584", highlightTint: "#fff1c4", hazeColor: "#a9b8c9", neutralColor: "#eef0ea", seaColor: "#9fbfd6", seaStrength: 100 } },
   { id: "explorer", name: "Explorer", note: "Classic airbrushed atlas: sage lowlands, khaki uplands, pale peaks, soft strong relief, blue water",
     swatch: "linear-gradient(135deg,#9fb07c,#e4dcae 35%,#c7b58f 60%,#4a5048 80%,#f7f6f1)",
     values: { contourColor: "#7d7358", heightRamp: "explorer", terrainRelief: 82, terrainColour: 100, terrainHaze: 10,
@@ -270,18 +272,12 @@ var RS_STYLES = [
       terrainSoftness: 260, terrainDepth: 200, labelMode: "soft", flatten: 100,
       shadowTint: "#2a231c", highlightTint: "#fffaf0", hazeColor: "#f4ecdc", neutralColor: "#efe6d4",
       seaColor: "#e3ded3", seaStrength: 60 } },
-  { id: "topographic", name: "Topographic", note: "Printed topo sheet: pale land, brown contours always on",
-    swatch: "repeating-radial-gradient(circle at 60% 40%,#f4f1e8 0 5px,#b07a4a 5px 6px)",
-    values: { contourColor: "#a2683a", contours: "on", contourStrength: 100, heightRamp: "topo", terrainRelief: 30,
-      terrainColour: 30, terrainHaze: 0, terrainLight: "midday",
-      shadowTint: "#6b6b6b", highlightTint: "#ffffff", hazeColor: "#f4f2ec", neutralColor: "#f5f2ea",
-      seaColor: "#a6c9e6", seaStrength: 100 } },
   { id: "watercolour", name: "Watercolour", note: "Viridian, ochre and burnt sienna washes with cobalt shadows",
     swatch: "linear-gradient(135deg,#7fb8ad,#d9d8a6 35%,#d1906f 60%,#4a5f9a 80%,#efe8dc)",
     values: { heightRamp: "watercolour", terrainRelief: 65, terrainColour: 95, terrainHaze: 50, terrainSoftness: 260, terrainDepth: 150,
       contours: "off", shadowTint: "#4a5f9a", highlightTint: "#fffaf0", hazeColor: "#dcebee", neutralColor: "#f3eee5",
       seaColor: "#8fc3dd", seaStrength: 100 } },
-  { id: "penink", name: "Pen & Ink", note: "Iron-gall ink contours and shading on aged paper",
+  { id: "penink", name: "Topographic", note: "Iron-gall ink contours and shading on aged paper, like a hand-inked survey sheet",
     swatch: "repeating-radial-gradient(circle at 40% 60%,#e6d6b0 0 4px,#2e2118 4px 5px)",
     values: { heightRamp: "penink", terrainRelief: 70, terrainColour: 35, terrainHaze: 0, terrainSoftness: 90, terrainDepth: 140,
       terrainLight: "midday", contours: "on", contourStrength: 75, contourColor: "#2e2118",
@@ -309,7 +305,7 @@ var RS_STYLES = [
     swatch: "radial-gradient(ellipse at 35% 60%,#3f6b52 0 18%,transparent 30%),repeating-radial-gradient(circle at 80% 100%,#2c4f73 0 1px,#c9dfe0 1px 5px)",
     values: { heightRamp: "edo", terrainRelief: 22, terrainColour: 50, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
       contours: "off", shadowTint: "#6b5a3a", highlightTint: "#fffaf0", hazeColor: "#ecdfbf", neutralColor: "#ecdfbf",
-      seaColor: "#c9dfe0", seaStrength: 100, decor: "fantasy", decorKind: "edo", decorScript: "brush", decorLang: "local", decorBoxed: true,
+      seaColor: "#c9dfe0", seaStrength: 100, decor: "fantasy", decorKind: "edo", decorSurvey: true, decorScript: "brush", decorLang: "local", decorBoxed: true,
       decorBoxFill: "#fbf6e8", decorMount: "#3f6b52", decorMountLight: "#a8c99c", decorCoast: "#b9a66e", decorSea: "#7fa9b4",
       decorWaterInk: "#2c4f73", decorRoadFill: "#c23b22", decorRed: "#b8321f", decorBorder: "#c23b22", decorInk: "#2a241c", decorPaper: "#efe5c8",
       decorCreatures: "off", paperWear: 2, keepWater: 70, inkSepia: 40, waterTint: "#a9c7cc", labelContrast: 100, labelBlend: "multiply",
@@ -322,11 +318,11 @@ var RS_STYLES = [
       decorCoast: "#b49a62", decorSea: "#7d9a95", decorCreatures: "off", paperWear: 4, keepWater: 75, inkSepia: 85, waterTint: "#7f9b98",
       labelContrast: 100, labelBlend: "multiply", decorInk: "#2e2115", decorPaper: "#e9d8b0", decorWaterInk: "#26394a", decorRed: "#7d3a20",
       decorBorder: "#9a5a2e", decorRoadFill: "#9a5a2e", grain: 40, vignette: 22 } },
-  { id: "dufour", name: "Dufour", note: "In the manner of the Dufour map of Switzerland: black copperplate hachures lit from the north-west",
+  { id: "munster", name: "Munster", note: "An old German survey: black copperplate hachures, Fraktur lettering and German names. Zoom into a city for a Nolli-style plan of every building",
     swatch: "repeating-linear-gradient(60deg,#0d0d0d 0 1px,transparent 1px 3px),linear-gradient(135deg,#ffffff,#e8e6e0)",
     values: { heightRamp: "whitepaper", terrainRelief: 6, terrainColour: 30, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
       contours: "off", shadowTint: "#555555", highlightTint: "#ffffff", hazeColor: "#f4f2ee", neutralColor: "#f4f2ee",
-      seaColor: "#f6f5f1", seaStrength: 100, decor: "fantasy", decorKind: "dufour", decorDense: 1.2, decorLit: 0.55, decorShade: 1.2,
+      seaColor: "#f6f5f1", seaStrength: 100, decor: "fantasy", decorKind: "dufour", decorScript: "fraktur", decorLang: "de", decorCity: "nolli", decorDense: 1.2, decorLit: 0.55, decorShade: 1.2,
       decorMono: true, decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 80, inkSepia: 0, waterTint: "#c9c9c6",
       labelContrast: 100, labelBlend: "multiply", decorInk: "#0d0d0d", decorPaper: "#f7f6f2", decorWaterInk: "#1a1a1a", decorRed: "#0d0d0d",
       decorGreen: "#666666", decorRoadFill: "#f7f6f2", decorBorder: "#777777", decorPaperTex: 0.25, grain: 20, vignette: 6 } },
@@ -346,16 +342,6 @@ var RS_STYLES = [
       decorScript: "sov", decorLang: "cyr", decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 100, waterTint: "#a9d0e6",
       inkSepia: 0, labelContrast: 100, labelBlend: "multiply", decorInk: "#151515", decorPaper: "#f6f3ea", decorWaterInk: "#1d5f99",
       decorRed: "#c8102e", decorRoadFill: "#e57a32", decorBorder: "#7a4fa0", decorGreen: "#a6d394", decorPaperTex: 0.15, vignette: 5, grain: 12 } },
-  { id: "imhof", name: "Imhof", note: "A Swiss school-atlas relief painting (Eduard Imhof): blue-violet shadows, sunlit yellow slopes, valleys fading into blue air",
-    swatch: "linear-gradient(135deg,#4c5584,#8fa483 35%,#d6d2a6 65%,#fff1c4)",
-    values: { heightRamp: "imhof", terrainRelief: 90, terrainColour: 100, terrainHaze: 75, terrainSoftness: 260, terrainDepth: 120, terrainLight: "soft",
-      contours: "off", shadowTint: "#4c5584", highlightTint: "#fff1c4", hazeColor: "#a9b8c9", neutralColor: "#eef0ea", seaColor: "#9fbfd6", seaStrength: 100 } },
-  { id: "nolli", name: "Nolli Plan", note: "After Nolli's plan of Rome (1748): buildings dark and hatched, streets and squares left white. Zoom into a city",
-    swatch: "repeating-linear-gradient(45deg,#1e1b18 0 2px,#3a3631 2px 3px),linear-gradient(90deg,transparent 40%,#f3efe4 40% 55%,transparent 55%)",
-    values: { heightRamp: "whitepaper", terrainRelief: 2, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
-      contours: "off", shadowTint: "#777777", highlightTint: "#ffffff", hazeColor: "#f3efe4", neutralColor: "#f3efe4", seaColor: "#e9e6dc", seaStrength: 100,
-      decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "nolli", paperWear: 1, keepWater: 100, waterTint: "#c9ccc6", inkSepia: 30,
-      decorInk: "#1e1b18", decorPaper: "#f3efe4", decorWaterInk: "#3b3b38", decorRed: "#1e1b18", grain: 25, vignette: 12 } },
   { id: "sanborn", name: "Sanborn", note: "A fire insurance map: every building outlined and tinted, storeys marked. Tinted by height, not material. Zoom into a city",
     swatch: "linear-gradient(90deg,#f1d36b 0 30%,#f5f1e5 30% 36%,#e79a9a 36% 66%,#f5f1e5 66% 72%,#8fb0d6 72%)",
     values: { heightRamp: "cream", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,

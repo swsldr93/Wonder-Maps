@@ -27,19 +27,17 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Snowfield** | Winter alpine: white land, blue shadows |
 | **Cyanotype** | Prussian-blue relief, like an old sun print |
 | **Ink Wash** | Soft ink-brush greys on cream paper, misty valleys |
-| **Topographic** | Printed topo sheet: pale land, brown contours always on |
 | **Watercolour** | Viridian, ochre and burnt sienna washes with cobalt shadows |
-| **Pen & Ink** | Iron-gall ink contours and shading on aged paper |
+| **Topographic** | Iron-gall ink contours and shading on aged paper |
 | **Motor Atlas** | 1950s road atlas: flat pastel layer tints, mint to lilac |
 | **Linocut** | Bold carved relief, black ink on kraft paper |
 | **Admiralty Chart** | A British sea chart: depth soundings in fathoms scattered across the water (from the AWS sea-floor data), dotted and dashed depth lines at 5, 10, 20, 50 and 100 fathoms, a pale shoal band, a chart rose graduated in degrees with its magnetic ring, plain buff land with light hachures, and a scale in nautical miles and cables. |
 | **Edo** | A painted Edo-period map: rounded blue-green mountains, wave-pattern (seigaiha) seas, bold red roads, names on white paper slips in their local script (kanji in Japan), a tall title slip with a red seal, and a scale in ri. |
 | **Frontier Survey** | An early explorer's survey: rivers traced heavily, names in copperplate script, dashed wagon roads, hachured ranges, a plain north arrow, and notes written across empty country ("Extensive Plains", "Broken Country", "Snowy Range"). |
-| **Dufour** | In the manner of the Dufour map of Switzerland: black copperplate hachures on white, fine on slopes facing the north-west light and heavy in shadow, roman lettering, no colour. |
+| **Munster** | An old German survey sheet in the manner of the Dufour map: black copperplate hachures lit from the north-west, Fraktur lettering and German place names. Zoom into a city and it becomes a Nolli-style plan: every building dark and hatched, streets and squares left white. |
 | **Golden Age Atlas** | After Blaeu and Ortelius: rows of molehill mountains shaded on one side, stippled seas, galleons, the Maelstrom and sea creatures, each frontier washed in its own colour, a strapwork cartouche with a Latin title and a scale in German miles. |
 | **General Staff** | A Soviet General Staff topographic sheet: brown contours, flat green woods, Cyrillic names, a kilometre grid, the real international sheet number for the place, and a "secret" heading. |
 | **Imhof** | A Swiss school-atlas relief painting after Eduard Imhof: blue-violet shadows, sunlit yellow slopes, valleys fading into blue air. Keeps Google's labels. |
-| **Nolli Plan** | After Nolli's plan of Rome (1748): building footprints from OpenStreetMap drawn dark and hatched, streets and squares left white. Best zoomed into a city. |
 | **Sanborn** | A fire insurance map: every building outlined and tinted, with storeys written in. Tinted by OpenStreetMap height, not by material, and the key says so. |
 | **Daedong** | After Kim Jeong-ho's woodblock map of Korea (1861): mountains as continuous ridgelines traced along the crests, double-line rivers. Google Maps doesn't allow the extension to draw inside South Korea itself. |
 | **Cassini** | A sheet of the Cassini map of France (1750s): fine hatched hills, little trees, churches with crosses, scale in lieues and toises. |
@@ -70,7 +68,7 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 | **While moving** | All effects, Light only (drops the heavier effects while panning or zooming) or Off |
 
 
-The panel lists styles in two groups: **Relief maps** (shaded relief, Google's own labels) and **Figurative maps** (drawn in a period manner, with their own lettering). Switches under the styles add **Old German lettering** (Fraktur and German names on any drawn style) and **Survey lines** (red survey traverses with station marks, after Inō Tadataka). Styles retired in 1.31 move anyone using them to their nearest replacement.
+The panel lists styles in two groups: **Relief maps** (shaded relief, Google's own labels) and **Figurative maps** (drawn in a period manner, with their own lettering). Edo includes red survey traverses with station marks, after Inō Tadataka. Styles retired in 1.31 move anyone using them to their nearest replacement.
 
 - **Hold to compare**: press and hold to see the original map.
 - Click any value readout to reset that slider.
