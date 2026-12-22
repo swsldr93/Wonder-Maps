@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Wonder Maps for Google Maps™",
-  "version": "1.37.0",
-  "description": "Explore Google Maps™ as a beautiful paper map: shaded relief, classic atlas colours and hand-drawn charts of landforms worldwide.",
+  "name": "Wonder Maps for Google Maps\u2122",
+  "version": "1.38.0",
+  "description": "Explore Google Maps\u2122 as a beautiful paper map: shaded relief, classic atlas colours and hand-drawn charts of landforms worldwide.",
   "permissions": [
     "storage",
     "unlimitedStorage",
@@ -74,7 +74,10 @@
     {
       "resources": [
         "img/creatures/*.png",
-        "fonts/*.woff2"
+        "fonts/*.woff2",
+        "engrave.js",
+        "decor.js",
+        "engrave-worker.js"
       ],
       "matches": [
         "https://www.google.com/*",

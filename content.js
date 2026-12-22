@@ -793,7 +793,7 @@
         g.drawImage(bmp, 0, 0, 256, 256, 0, 0, 64, 64);
         var d = g.getImageData(0, 0, 64, 64).data, sm = new Float32Array(4096);
         for (var i = 0; i < 4096; i++) sm[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-        var entry = { bmp: bmp, small: sm, f: null };
+        var entry = { bmp: bmp, small: sm, f: null, key: key };
         if (cache.size > 400) { var old = cache.keys().next().value; var oe = cache.get(old); if (oe && oe.bmp.close) oe.bmp.close(); cache.delete(old); }
         cache.set(key, entry);
         return entry;
@@ -944,17 +944,55 @@
         dc = layer.__decor = document.createElement("canvas");
         dc.className = "rs-layer rs-decor";
         layer.insertAdjacentElement("afterend", dc);
-        var sync = function () {
-          if (dc.__off) return;
-          dc.style.cssText = layer.style.cssText;
-          dc.classList.toggle("rs-show", layer.classList.contains("rs-show"));
-        };
+        var sync = function () { placeDecor(dc); };
         new MutationObserver(sync).observe(layer, { attributes: true, attributeFilter: ["style", "class"] });
         dc.__sync = sync;
       }
       if (dc.previousElementSibling !== layer) layer.insertAdjacentElement("afterend", dc);
       dc.__off = false; dc.__sync();
       return dc;
+    }
+    // The engraved drawing arrives from the worker a moment after the relief. Until then the old
+    // drawing stays exactly where it was drawn (and stretched with the relief while zooming),
+    // rather than jumping to the relief's new position or going blank.
+    function placeDecor(dc) {
+      if (!dc || dc.__off || !layer) return;
+      var p = dc.__place, lp = layer.__place;
+      dc.style.cssText = layer.style.cssText;
+      if (p && lp && (p.left !== lp.left || p.top !== lp.top || p.w !== lp.w || p.h !== lp.h || p.own[0] !== lp.own[0] || p.own[1] !== lp.own[1])) {
+        var dl = p.left - lp.left, dt = p.top - lp.top;
+        dc.style.left = p.left + "px"; dc.style.top = p.top + "px"; dc.style.width = p.w + "px"; dc.style.height = p.h + "px";
+        var to = layer.style.transformOrigin;
+        if (to) { var oo = to.split(" ").map(parseFloat); dc.style.transformOrigin = (oo[0] - dl) + "px " + (oo[1] - dt) + "px"; }
+        var ex = lp.own[0] - p.own[0], ey = lp.own[1] - p.own[1];
+        if (ex || ey) dc.style.transform = "translate(" + ex + "px," + ey + "px) " + (layer.style.transform || "");
+      }
+      dc.classList.toggle("rs-show", layer.classList.contains("rs-show"));
+    }
+    // a quick cross-fade from the old drawing to the new
+    function fadeFrom(dc) {
+      var gh = dc.__ghost;
+      if (!gh) { gh = dc.__ghost = document.createElement("canvas"); gh.className = dc.className + " rs-ghost"; }
+      if (gh.previousElementSibling !== dc) dc.insertAdjacentElement("afterend", gh);
+      gh.width = dc.width; gh.height = dc.height;
+      gh.getContext("2d").drawImage(dc, 0, 0);
+      gh.style.cssText = dc.style.cssText; gh.className = dc.className + " rs-ghost";
+      gh.style.transition = "none"; gh.style.opacity = "1"; gh.style.display = "";
+      void gh.offsetWidth;
+      gh.style.transition = "opacity 180ms ease-out"; gh.style.opacity = "0";
+      clearTimeout(gh.__t); gh.__t = setTimeout(function () { gh.style.display = "none"; }, 220);
+    }
+    function showDecor(dc, bmp, place, last) {
+      if (!dc || dc.__off) return;
+      if (dc.__has && (!dc.__place || dc.__place.z !== place.z || dc.__place.left !== place.left || dc.__place.top !== place.top)) fadeFrom(dc);
+      if (dc.width !== bmp.width || dc.height !== bmp.height) { dc.width = bmp.width; dc.height = bmp.height; }
+      var g = dc.getContext("2d");
+      g.clearRect(0, 0, dc.width, dc.height); g.drawImage(bmp, 0, 0);
+      if (bmp.close) bmp.close();
+      dc.__place = place; dc.__has = true;
+      placeDecor(dc);
+      if (last && typeof RSEngrave !== "undefined") for (var k in last) RSEngrave.last[k] = last[k];
+      if (state.decor === "fantasy") document.querySelectorAll("canvas.rs-frame").forEach(function (fc) { if (fc.__w) drawFrame(fc, fc.__w, fc.__h); });
     }
     function margin() { return state.terrainRelief > 0 ? MARGIN : 0; }
 
@@ -1021,7 +1059,7 @@
         var dxv = Math.abs(drawn.wx - v.wx), dyv = Math.abs(drawn.wy - v.wy);
         // still covered: no redraw while moving; once stopped, only to sharpen a draft or re-centre
         if (quickNow ? dxv < (layer.__margin || 0) * 0.6 && dyv < (layer.__margin || 0) * 0.6
-                     : !drawn.quick && dxv < 1 && dyv < 1) {
+                     : !drawn.quick && dxv < Math.max(1, (layer.__margin || 0) * 0.3) && dyv < Math.max(1, (layer.__margin || 0) * 0.3)) {
           layer.classList.add("rs-show"); return;
         }
       }
@@ -1134,16 +1172,23 @@
         // hand-drawn decorations and paper wear: their own transparent canvas just above the relief
         // (still under Google's labels), kept exactly in step with it
         var dc = decorCanvas(RSDecor.wanted(s));
+        var place = { left: posX, top: posY, w: W + 2 * M, h: H + 2 * M, own: ownAtPlan, z: v.z };
         if (dc && plan.tiles.length) {
-          if (dc.width !== layer.width || dc.height !== layer.height) { dc.width = layer.width; dc.height = layer.height; }
-          var dctx = dc.getContext("2d");
-          dctx.clearRect(0, 0, dc.width, dc.height);
-          try { RSDecor.draw(dctx, decorInfo(plan, c.entries, scale, dc.width, dc.height, v, lo, hi), s); } catch (e) { console.warn("Wonder Maps drawings:", e); }
+          if (typeof Engr !== "undefined" && Engr && Engr.ok()) {
+            // drawn in the background worker; shown when it's ready (the newest view wins)
+            Engr.draw(plan, c.entries, resolveEntry, scale, layer.width, layer.height, v, lo, hi, s, function (bmp, last) { showDecor(dc, bmp, place, last); });
+          } else {
+            if (dc.width !== layer.width || dc.height !== layer.height) { dc.width = layer.width; dc.height = layer.height; }
+            var dctx = dc.getContext("2d");
+            dctx.clearRect(0, 0, dc.width, dc.height);
+            try { RSDecor.draw(dctx, decorInfo(plan, c.entries, scale, dc.width, dc.height, v, lo, hi), s); } catch (e) { console.warn("Wonder Maps drawings:", e); }
+            dc.__place = place; dc.__has = true;
+            if (s.decor === "fantasy") document.querySelectorAll("canvas.rs-frame").forEach(function (fc) { if (fc.__w) drawFrame(fc, fc.__w, fc.__h); });
+          }
         }
         document.documentElement.classList.toggle("rs-trails-on", !!dc && s.trails === "on" && v.z >= 12.5);
-        if (dc && s.decor === "fantasy") document.querySelectorAll("canvas.rs-frame").forEach(function (fc) { if (fc.__w) drawFrame(fc, fc.__w, fc.__h); });
         // place the image where this view was, inside the moving wrapper
-        layer.__margin = M;
+        layer.__margin = M; layer.__place = place;
         layer.style.left = posX + "px"; layer.style.top = posY + "px";
         layer.style.width = (W + 2 * M) + "px"; layer.style.height = (H + 2 * M) + "px";
         drawn = { wx: v.wx, wy: v.wy, z: v.z, key: key, range: [lo, hi], quick: quick || !final, own: ownAtPlan };
@@ -1157,6 +1202,7 @@
             net: stats.net, local: stats.local, made: stats.made, netMs: stats.net ? Math.round(stats.ms / stats.net) : 0 } });
           stats = { net: 0, local: 0, made: 0, ms: 0 };
           prefetch(v, W + 2 * M, H + 2 * M);
+          if (RSDecor.wanted(s) && typeof Engr !== "undefined" && Engr) Engr.prefetch(v, W + 2 * M, H + 2 * M, s);
           var tip = shaded && /!1e4/.test(location.href) ? " · Tip: turn Google's Terrain layer off for cleaner relief" : "";
           status(Math.round(lo) + "–" + Math.round(hi) + " m" + (cs ? " · contours " + cs.interval + " m" : "") +
             (mode !== "unknown" ? " · pan mode: " + mode : "") + tip);
@@ -1174,6 +1220,16 @@
       Promise.all(missing.map(function (t) { return getTile(t.z, t.wx, t.y, 2); })).then(function () { paint(true); });
     }
 
+    function resolveEntry(plan, entries, ix, iy) {
+      var en = entries[ix + "," + iy];
+      if (en) return en;
+      var t0 = plan.tiles[0], nT = Math.pow(2, t0.z), wx = ((ix % nT) + nT) % nT;
+      for (var dz = 1; dz <= 4 && t0.z - dz >= 0; dz++) {
+        var pe = cache.get((t0.z - dz) + "/" + (wx >> dz) + "/" + (iy >> dz));
+        if (pe) return subEntry(pe, dz, wx & ((1 << dz) - 1), iy & ((1 << dz) - 1));
+      }
+      return null;
+    }
     function decorInfo(plan, entries, scale, W, H, v, lo, hi) {
       var t0 = plan.tiles[0], offx = (t0.wx - t0.x) * 256, step = plan.step, nT = Math.pow(2, t0.z), fb = {};
       // a tile that failed or hasn't arrived: borrow a coarser one already loaded, so the
@@ -1635,6 +1691,115 @@
       if (typeof RSEngrave !== "undefined") RSEngrave.setFrakturReady();
       if (state && state.decorScript === "fraktur") Height.refresh();
     }, function (e) { console.warn("Wonder Maps fonts:", e); });
+  })();
+
+  // ---- The engraved drawings, drawn in a background worker ----
+  // Hachures, buildings and lettering take a while to draw; in a worker the map keeps moving
+  // smoothly meanwhile. The worker is built from the same drawing code the page uses.
+  var Engr = (function () {
+    var w = null, ready = false, broken = false, sent = new Set(), CAP = 600, nid = 0, cbs = new Map();
+    function sendMsg(m, transfer) { try { w.postMessage(m, transfer || []); } catch (e) { console.warn("Wonder Maps worker:", e); broken = true; } }
+    Promise.all(["engrave.js", "decor.js", "engrave-worker.js"].map(function (f) {
+      return fetch(chrome.runtime.getURL(f)).then(function (r) { if (!r.ok) throw new Error(f); return r.text(); });
+    })).then(function (src) {
+      w = new Worker(URL.createObjectURL(new Blob(["var window = self;\n" + src.join("\n;\n")], { type: "text/javascript" })));
+      w.onerror = function (e) { console.warn("Wonder Maps worker:", e.message); broken = true; };
+      w.onmessage = onMsg;
+    }).catch(function (e) { console.warn("Wonder Maps worker unavailable, drawing on the page:", e); broken = true; });
+    function onMsg(e) {
+      var m = e.data;
+      if (m.type === "ready") {
+        ready = true;
+        // the period typefaces, and the sea creatures
+        var fl = [["RSFell", "fonts/fell.woff2", "normal", "fell"], ["RSFell", "fonts/fell-italic.woff2", "italic", "fell"], ["RSFellSC", "fonts/fell-sc.woff2", "normal", "fell"],
+          ["RSScript", "fonts/script.woff2", "", "script"], ["RSBrush", "fonts/brush.woff2", "", "brush"], ["RSFraktur", "fonts/fraktur.woff2", "", "fraktur"], ["RSFrakturCook", "fonts/fraktur-cook.woff2", "", "fraktur"]];
+        Promise.all(fl.map(function (f) { return fetch(chrome.runtime.getURL(f[1])).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return [f[0], b, f[2], f[3]]; }); }))
+          .then(function (list) { sendMsg({ type: "fonts", list: list }, list.map(function (x) { return x[1]; })); }, function () { });
+        var sendSprites = function () {
+          var sp = RSDecor.sprites();
+          if (!sp.length) return setTimeout(sendSprites, 500);
+          Promise.all(sp.map(function (x) { return createImageBitmap(x.img).then(function (b) { return { name: x.name, img: b }; }); }))
+            .then(function (l) { sendMsg({ type: "sprites", list: l }, l.map(function (x) { return x.img; })); }, function () { });
+        };
+        sendSprites();
+        Height.refresh();
+      } else if (m.type === "fetch") {
+        queue.push(m); pump();
+      } else if (m.type === "refresh") {
+        if (RSDecor.wanted(state)) Height.refresh();
+      } else if (m.type === "done") {
+        var cb = cbs.get(m.id);
+        cbs.forEach(function (_, id) { if (id <= m.id) cbs.delete(id); });   // older views will never come back
+        if (cb) cb(m.bmp, m.last); else if (m.bmp.close) m.bmp.close();
+        console.debug("Wonder Maps: engraved in the background in " + m.ms + " ms (hachures " + (m.last && m.last.msHach || 0) + " ms; " + (m.last && m.last.msPh) + " | " + (m.last && m.last.msDecor) + " | " + (m.last && m.last.msPre) + ")");
+      } else if (m.type === "error") {
+        console.warn("Wonder Maps drawings:", m.error);
+      }
+    }
+    // Map data requests go to the background a few at a time, the view on screen first and
+    // fetching ahead only when nothing else waits, so the next view never queues behind it.
+    var queue = [], inflight = 0;
+    function pump() {
+      while (inflight < 4 && queue.length) {
+        var bi = 0;
+        for (var i = 1; i < queue.length; i++) if (queue[i].prio > queue[bi].prio) bi = i;
+        if (queue[bi].prio === 0 && inflight > 0) return;
+        var m = queue.splice(bi, 1)[0];
+        inflight++;
+        (function (m) {
+          chrome.runtime.sendMessage({ type: m.kind === "depth" ? "rs-depth" : "rs-vt", z: m.z, x: m.x, y: m.y }, function (r) {
+            var err = chrome.runtime.lastError;
+            inflight--;
+            sendMsg({ type: "fetched", id: m.id, ok: !err && r && r.ok, data: r && r.data, error: err ? String(err.message) : r && r.error });
+            pump();
+          });
+        })(m);
+      }
+    }
+    function remember(key) {
+      sent.add(key);
+      if (sent.size > CAP) sent.delete(sent.values().next().value);   // the worker forgets in the same order
+    }
+    return {
+      ok: function () { return ready && !broken; },
+      draw: function (plan, entries, resolve, scale, W, H, v, lo, hi, s, cb) {
+        var t0 = plan.tiles[0], tiles = [], bitmaps = {}, need = function (en) {
+          if (!sent.has(en.key) && en.bmp) { bitmaps[en.key] = en.bmp; remember(en.key); }
+        };
+        plan.tiles.forEach(function (t) {
+          var en = resolve(plan, entries, t.x, t.y);
+          if (!en) return;
+          if (en.anc) { if (!en.anc.key) return; need(en.anc); tiles.push({ lx: t.x, ly: t.y, anc: en.anc.key, dz: en.dz, sx: en.sx, sy: en.sy }); }
+          else if (en.key) { need(en); tiles.push({ lx: t.x, ly: t.y, key: en.key }); }
+        });
+        var id = ++nid;
+        cbs.set(id, cb);
+        sendMsg({ type: "draw", id: id, W: W, H: H, scale: scale, vz: v.z, lat: v.lat, lo: lo, hi: hi, s: s, tiles: tiles, bitmaps: bitmaps,
+          plan: { x0: plan.x0, y0: plan.y0, step: plan.step, z: t0.z, offx: (t0.wx - t0.x) * 256 } });
+      },
+      // map data for around the view and one zoom level in, so the next move finds it ready
+      prefetch: function (v, W, H, s) {
+        if (!this.ok()) return;
+        var out = [], seen = {};
+        function add(zt, hw, hh, cap) {
+          if (zt < 0 || zt > 14) return;
+          var ts = 256 * Math.pow(2, v.z - zt), n = Math.pow(2, zt), list = [];
+          for (var ty = Math.floor((v.wy - hh) / ts); ty <= Math.floor((v.wy + hh) / ts); ty++)
+            for (var tx = Math.floor((v.wx - hw) / ts); tx <= Math.floor((v.wx + hw) / ts); tx++) {
+              if (ty < 0 || ty >= n) continue;
+              var k = zt + "/" + (((tx % n) + n) % n) + "/" + ty;
+              if (!seen[k]) { seen[k] = 1; list.push([zt, ((tx % n) + n) % n, ty, Math.hypot(tx * ts + ts / 2 - v.wx, ty * ts + ts / 2 - v.wy)]); }
+            }
+          list.sort(function (a, b) { return a[3] - b[3]; });
+          out = out.concat(list.slice(0, cap));
+        }
+        var zl = Math.max(0, Math.min(14, Math.floor(v.z) - 1));
+        add(zl, W * 0.8, H * 0.8, 24);           // around the view
+        add(zl + 1, W * 0.35, H * 0.35, 12);     // one level in, near the middle
+        if (s.decorCity || ["sanborn", "nolli", "swiss", "usgs", "ostown"].indexOf(s.decorKind) >= 0) { if (v.z >= 12) add(14, W * 0.45, H * 0.45, 16); }
+        sendMsg({ type: "prefetch", vt: out });
+      }
+    };
   })();
 
   // ---- Storage sync ----

@@ -6,6 +6,8 @@
 // Carta Marina, the Skalholt map): hatched seas, rhumb lines from wind roses, hand-coloured
 // coasts, shaded hummock mountains, a ruled border, ink sunk into mottled vellum.
 var RSDecor = (function () {
+  // a canvas: on the page, or an OffscreenCanvas when drawing in the background worker
+  function newCanvas() { return typeof document !== "undefined" && document.createElement ? document.createElement("canvas") : new OffscreenCanvas(1, 1); }
   "use strict";
 
   // ---- small seeded random ----
@@ -38,7 +40,7 @@ var RSDecor = (function () {
   var fibreTile = null;
   function fibres() {
     if (fibreTile) return fibreTile;
-    var c = document.createElement("canvas"); c.width = c.height = 256;
+    var c = newCanvas(); c.width = c.height = 256;
     var g = c.getContext("2d"), r = rng(0.137);
     for (var i = 0; i < 900; i++) {
       var x = r() * 256, y = r() * 256, a = r() * 6.283, l = 3 + r() * 14, dark = r() < 0.55;
@@ -60,7 +62,7 @@ var RSDecor = (function () {
     var i0 = Math.floor(a0[0] / cell) - 1, j0 = Math.floor(a0[1] / cell) - 1, i1 = Math.ceil(a1[0] / cell) + 1, j1 = Math.ceil(a1[1] / cell) + 1;
     var nw = i1 - i0 + 1, nh = j1 - j0 + 1;
     if (nw * nh > 40000) return;
-    var c = document.createElement("canvas"); c.width = nw; c.height = nh;
+    var c = newCanvas(); c.width = nw; c.height = nh;
     var cg = c.getContext("2d"), img = cg.createImageData(nw, nh), d = img.data, rgb = hexRgb(col);
     for (var j = 0; j < nh; j++) for (var i = 0; i < nw; i++) {
       var v = hash(i0 + i, j0 + j, seed), q = (j * nw + i) * 4;
@@ -130,7 +132,7 @@ var RSDecor = (function () {
   // Hand-colouring along the coast: a soft band of colour on the land side, a paler one at sea.
   function coastWash(g, info, cg, landCol, seaCol) {
     if (!cg.Dland) return;
-    var c = document.createElement("canvas"); c.width = cg.gw; c.height = cg.gh;
+    var c = newCanvas(); c.width = cg.gw; c.height = cg.gh;
     var x = c.getContext("2d"), img = x.createImageData(cg.gw, cg.gh), d = img.data, L = hexRgb(landCol), S = hexRgb(seaCol);
     // brush unevenness: world-anchored noise (~90 screen px), so the wash pans with the map
     var nc = 90 * info.tilePxPerCss;
@@ -384,6 +386,7 @@ var RSDecor = (function () {
   }
 
   function fantasy(g, info, s) {
+    var tF0 = performance.now();
     var k = info.scale, ink = s.decorInk || "#2b1d12", paperCol = s.decorPaper || s.neutralColor || "#efe2c4";
     var wash = rgba(s.decorWash || "#8a6234", 0.22);
     var tz = info.tz, mpp = info.mPerTilePx, vz = info.vz || tz;
@@ -451,7 +454,7 @@ var RSDecor = (function () {
           if (hash(bx, by, tz * 13 + 5) > (golden ? 0.55 : 0.45)) continue;
           var q2 = info.fromWorld((bx + 0.2 + hash(bx, by, tz * 13 + 6) * 0.6) * big, (by + 0.2 + hash(bx, by, tz * 13 + 7) * 0.6) * big);
           var sp = SPRITES[Math.floor(hash(bx, by, 99) * SPRITES.length)];
-          var sw = (150 + hash(bx, by, 97) * 60) * k, sh = sw * sp.img.naturalHeight / sp.img.naturalWidth;
+          var sw = (150 + hash(bx, by, 97) * 60) * k, sh = sw * (sp.img.naturalHeight || sp.img.height) / (sp.img.naturalWidth || sp.img.width);
           var clear = seaDist(cg, q2[0], q2[1]) >= 14;
           for (var t2 = 0; t2 < 16 && clear; t2++) {
             var ang = t2 * 0.3927;
@@ -466,7 +469,9 @@ var RSDecor = (function () {
         }
       }
     }
+    var tE = performance.now();
     if (typeof RSEngrave !== "undefined") RSEngrave.draw(g, info, s, cg, { ink: ink, paper: paperCol, beforeLabels: peaksAndCreatures });
+    if (typeof RSEngrave !== "undefined") RSEngrave.last.msPre = Math.round(tE - tF0) + " pre · " + Math.round(performance.now() - tE) + " engrave";
     else peaksAndCreatures();
     g.restore();
   }
@@ -1152,11 +1157,16 @@ var RSDecor = (function () {
   if (typeof RSEngrave !== "undefined") RSEngrave.init({ hash: hash, rng: rng, rgba: rgba, hexRgb: hexRgb, vtTile: function (z, x, y) { return trailTile(z, x, y); }, depthTile: depthTile });
 
   function draw(g, info, s) {
+    var t0 = performance.now();
     if (s.decor === "fantasy") fantasy(g, info, s);
+    var t1 = performance.now();
     if (s.trails === "on") trails(g, info, s);
+    var t2 = performance.now();
     if (s.paperWear) wear(g, info, s);
+    if (typeof RSEngrave !== "undefined") RSEngrave.last.msDecor = "fantasy " + Math.round(t1 - t0) + " · trails " + Math.round(t2 - t1) + " · wear " + Math.round(performance.now() - t2);
   }
   function wanted(s) { return s.decor === "fantasy" || (s.paperWear || 0) > 0 || s.trails === "on"; }
 
-  return { draw: draw, frame: frame, wanted: wanted, loadSprites: loadSprites, trailSource: trailSource, depthSource: depthSource };
+  return { draw: draw, frame: frame, wanted: wanted, loadSprites: loadSprites, trailSource: trailSource, depthSource: depthSource,
+    sprites: function () { return SPRITES; }, setSprites: function (l) { SPRITES = l; spritesReady = true; }, vtTile: trailTile, depthTile: depthTile };
 })();

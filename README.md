@@ -30,7 +30,7 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Topographic** | Iron-gall ink contours and shading on aged paper |
 | **Motor Atlas** | 1950s road atlas: flat pastel layer tints, mint to lilac |
 | **Linocut** | Bold carved relief, black ink on kraft paper |
-| **Admiralty Chart** | A British sea chart: depth soundings in fathoms scattered across the water (from the AWS sea-floor data), dotted and dashed depth lines at 5, 10, 20, 50 and 100 fathoms, a pale shoal band, a chart rose graduated in degrees with its magnetic ring, plain buff land with light hachures, and a scale in nautical miles and cables. |
+| **Admiralty Chart** | A British sea chart with an Ordnance Survey inland: soundings, depth lines and a chart rose at sea; hachured hills, woods and rivers ashore; the Victorian town plan, buildings hatched in pink, when you zoom into a town. |
 | **Edo** | A painted Edo-period map: rounded blue-green mountains, wave-pattern (seigaiha) seas, bold red roads, names on white paper slips in their local script (kanji in Japan), a tall title slip with a red seal, and a scale in ri. |
 | **Frontier Survey** | An early explorer's survey: rivers traced heavily, names in copperplate script, dashed wagon roads, hachured ranges, a plain north arrow, and notes written across empty country ("Extensive Plains", "Broken Country", "Snowy Range"). |
 | **Munster** | A hand-coloured 19th-century German atlas sheet: dense hachures, Fraktur lettering and German names, red post roads, woods washed green, borders in colour. Zoom into a city and it becomes a Nolli-style plan of every building. |
@@ -38,10 +38,8 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **General Staff** | A Soviet General Staff topographic sheet: brown contours, flat green woods, Cyrillic names, a kilometre grid, the real international sheet number for the place, and a "secret" heading. |
 | **Imhof** | A Swiss school-atlas relief painting after Eduard Imhof: blue-violet shadows, sunlit yellow slopes, valleys fading into blue air. Keeps Google's labels. |
 | **Daedong** | After Kim Jeong-ho's woodblock map of Korea (1861): mountains as continuous ridgelines traced along the crests, double-line rivers. Google Maps doesn't allow the extension to draw inside South Korea itself. |
-| **Cassini** | A sheet of the Cassini map of France (1750s): fine hatched hills, little trees, churches with crosses, scale in lieues and toises. |
 | **Swiss National Map** | The Swiss Landeskarte: grey rock drawn on the cliffs, brown contours, blue water, red and yellow roads. |
 | **Street Directory** | The glovebox street directory: roads coloured by size, street names along the streets, a lettered grid. |
-| **Ordnance Survey** | An engraved hachured sheet from afar; the Victorian 1:2500 town plan, buildings hatched in pink, when zoomed in. |
 | **USGS Quadrangle** | A 1950s US Geological Survey quad sheet: brown contours, green woods, red highways, black houses. |
 | **Moonlit** | Night map with glowing ridges |
 
@@ -147,7 +145,7 @@ Google Maps is a trademark of Google LLC. Use of this trademark is subject to Go
 
 ## City plans
 
-Zoom into a city (from about zoom 13) on Frontier Survey, Admiralty Chart, Golden Age Atlas or Munster and the buildings appear as a Nolli-style plan, black and hatched. On Cassini, General Staff and Daedong they appear Sanborn-style, tinted by height.
+Zoom into a city (from about zoom 13) on Frontier Survey, Golden Age Atlas or Munster and the buildings appear as a Nolli-style plan, black and hatched. On Admiralty Chart they appear as an Ordnance Survey town plan, hatched in pink; on General Staff and Daedong, Sanborn-style, tinted by height.
 
 ## 3D view and posters
 

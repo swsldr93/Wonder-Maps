@@ -3,6 +3,8 @@
 // Called from decor.js with its helpers. Map data for lettering, cliffs and woods:
 // © OpenStreetMap contributors, © OpenMapTiles, tiles by OpenFreeMap.
 var RSEngrave = (function () {
+  // a canvas: on the page, or an OffscreenCanvas when drawing in the background worker
+  function newCanvas() { return typeof document !== "undefined" && document.createElement ? document.createElement("canvas") : new OffscreenCanvas(1, 1); }
   var H = null; // helpers from decor.js: hash, rng, rgba, hexRgb, vtTile
   function init(helpers) { H = helpers; }
 
@@ -95,6 +97,10 @@ var RSEngrave = (function () {
   // steep ground, sparse on gentle ground, none on the flat. Slopes facing the light (north-west)
   // are drawn finer, those facing away heavier, as on the Swiss Dufour map.
   function hachures(g, info, s, ink) {
+    var tH = performance.now();
+    try { return hachures0(g, info, s, ink); } finally { LAST.msHach = (LAST.msHach || 0) + Math.round(performance.now() - tH); }
+  }
+  function hachures0(g, info, s, ink) {
     var k = info.scale, mPerCss = info.mPerTilePx * info.tilePxPerCss, mPerPx = mPerCss / k;
     var G = elevGrid(info, 2.4);
     // contour interval from the slopes in view: the steeper third of the land gets rows
@@ -193,9 +199,15 @@ var RSEngrave = (function () {
       cb(d, function (u, v) { return [o[0] + (bx + u * span) * sx, o[1] + (by + v * span) * sy]; });
     }
   }
+  // tile coordinates to canvas pixels, dropping points closer than about half a pixel to the last one
+  // kept: zoomed out, a road or coast carries far more detail than the screen can show
   function toPts(arr, from, P) {
-    var out = [];
-    for (var i = from; i + 1 < arr.length; i += 2) { var p = P(arr[i], arr[i + 1]); out.push(p[0], p[1]); }
+    var out = [], lx = 1e9, ly = 1e9, last = arr.length - 2;
+    for (var i = from; i + 1 < arr.length; i += 2) {
+      var p = P(arr[i], arr[i + 1]), dx = p[0] - lx, dy = p[1] - ly;
+      if (dx * dx + dy * dy < 0.36 && i < last) continue;
+      out.push(p[0], p[1]); lx = p[0]; ly = p[1];
+    }
     return out;
   }
 
@@ -379,7 +391,7 @@ var RSEngrave = (function () {
       if (cg.sea[q] && !(D[q] === D[q])) D[q] = 0;
     }
     // shoal water tinted, as on later Admiralty charts (under 10 fathoms)
-    var c = document.createElement("canvas"); c.width = gw; c.height = gh;
+    var c = newCanvas(); c.width = gw; c.height = gh;
     var x = c.getContext("2d"), img = x.createImageData(gw, gh), dd = img.data;
     for (q = 0; q < D.length; q++) if (cg.sea[q] && D[q] < 10) { var o = q * 4; dd[o] = 150; dd[o + 1] = 196; dd[o + 2] = 214; dd[o + 3] = Math.round(110 * (1 - D[q] / 14)); }
     x.putImageData(img, 0, 0);
@@ -462,19 +474,19 @@ var RSEngrave = (function () {
   }
   function seigaiha(g, info, cg, s) {
     if (!cg.anySea) return;
-    var k = info.scale, R = 9 * k, tile = document.createElement("canvas");
+    var k = info.scale, R = 9 * k, tile = newCanvas();
     tile.width = Math.ceil(2 * R); tile.height = Math.ceil(R);
     var tg = tile.getContext("2d"), col = s.decorWaterInk || "#2c4f73";
     tg.strokeStyle = col; tg.lineWidth = 0.7 * k;
     [[R, R], [0, R / 2], [2 * R, R / 2], [0, R * 1.5], [2 * R, R * 1.5], [R, 0]].forEach(function (c) {
       for (var r = R * 0.95; r > 1; r -= R / 3.2) { tg.beginPath(); tg.arc(c[0], c[1], r, Math.PI, 2 * Math.PI); tg.stroke(); }
     });
-    var layer = document.createElement("canvas"); layer.width = info.W; layer.height = info.H;
+    var layer = newCanvas(); layer.width = info.W; layer.height = info.H;
     var lg = layer.getContext("2d"), pat = lg.createPattern(tile, "repeat"), w0 = info.toWorld(0, 0);
     if (pat.setTransform) pat.setTransform(new DOMMatrix([1, 0, 0, 1, -((w0[0] / info.tilePxPerCss * k) % tile.width), -((w0[1] / info.tilePxPerCss * k) % tile.height)]));
     lg.fillStyle = pat; lg.globalAlpha = 0.55; lg.fillRect(0, 0, info.W, info.H);
     // keep it to the open sea
-    var m = document.createElement("canvas"); m.width = cg.gw; m.height = cg.gh;
+    var m = newCanvas(); m.width = cg.gw; m.height = cg.gh;
     var mx = m.getContext("2d"), img = mx.createImageData(cg.gw, cg.gh);
     for (var q = 0; q < cg.sea.length; q++) if (cg.sea[q] && (!cg.Dsea || cg.Dsea[q] > 2.5)) img.data[q * 4 + 3] = 255;
     mx.putImageData(img, 0, 0);
@@ -688,26 +700,43 @@ var RSEngrave = (function () {
   }
 
   // ---------- buildings, for the city plans ----------
+  // Buildings as several smaller paths: one path of tens of thousands of outlines is very slow to fill
   function buildingPaths(list, test) {
-    var P = new Path2D(), n = 0;
+    var out = [], P = null, n = 0;
     list.forEach(function (b) {
       if (test && !test(b)) return;
       var p = b.pts; if (p.length < 6) return;
+      if (!P || n >= 300) { P = new Path2D(); out.push(P); n = 0; }
       P.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); P.closePath(); n++;
     });
-    return n ? P : null;
+    return out.length ? out : null;
   }
+  function fillAll(g, P) { for (var i = 0; i < P.length; i++) g.fill(P[i], "nonzero"); }
+  function strokeAll(g, P) { for (var i = 0; i < P.length; i++) g.stroke(P[i]); }
+
   // Nolli: buildings dark and finely hatched, streets and open ground left white
+  // A tile of diagonal hatching as a fill pattern, anchored to the ground so it doesn't swim when
+  // the map moves: far quicker than clipping and stroking every line over the whole view
+  var HATCH = {};
+  function hatchFill(g, info, col, lw, sp) {
+    var key = col + "|" + lw.toFixed(2) + "|" + sp.toFixed(2), t = HATCH[key];
+    if (!t) {
+      var n = Math.max(2, Math.round(sp)), c = newCanvas(); c.width = c.height = n;
+      var cg = c.getContext("2d"); cg.strokeStyle = col; cg.lineWidth = lw; cg.beginPath();
+      for (var o = -n; o <= n; o += n) { cg.moveTo(o, n); cg.lineTo(o + n, 0); }
+      cg.stroke(); t = HATCH[key] = { c: c, n: n };
+    }
+    var p = g.createPattern(t.c, "repeat"), o0 = info.fromWorld(0, 0);
+    if (p.setTransform && typeof DOMMatrix !== "undefined") p.setTransform(new DOMMatrix([1, 0, 0, 1, ((o0[0] % t.n) + t.n) % t.n, ((o0[1] % t.n) + t.n) % t.n]));
+    return p;
+  }
   function nolliBuildings(g, info, list, ink, paperCol) {
     var P = buildingPaths(list); if (!P) return;
     var k = info.scale;
-    g.save(); g.fillStyle = H.rgba(ink, 0.82); g.fill(P, "nonzero");
-    if ((info.vz || 0) < 14.5) { g.restore(); g.save(); g.strokeStyle = ink; g.lineWidth = 0.6 * k; g.stroke(P); g.restore(); return; }   // too small to hatch
-    g.clip(P, "nonzero"); g.strokeStyle = H.rgba(paperCol, 0.35); g.lineWidth = 0.5 * k; g.beginPath();
-    var sp = 2.2 * k, a0 = info.toWorld(0, 0), off = ((a0[0] + a0[1]) / info.tilePxPerCss * k) % sp;
-    for (var t = -info.H - off; t < info.W; t += sp) { g.moveTo(t, info.H); g.lineTo(t + info.H, 0); }
-    g.stroke(); g.restore();
-    g.save(); g.strokeStyle = ink; g.lineWidth = 0.8 * k; g.stroke(P); g.restore();
+    g.save(); g.fillStyle = H.rgba(ink, 0.82); fillAll(g, P);
+    if ((info.vz || 0) < 14.5) { g.restore(); g.save(); g.strokeStyle = ink; g.lineWidth = 0.6 * k; strokeAll(g, P); g.restore(); return; }   // too small to hatch
+    g.fillStyle = hatchFill(g, info, H.rgba(paperCol, 0.35), 0.5 * k, 2.2 * k); fillAll(g, P); g.restore();
+    g.save(); g.strokeStyle = ink; g.lineWidth = 0.8 * k; strokeAll(g, P); g.restore();
   }
   // Sanborn: footprints tinted by height class, outlined, storeys written in the bigger ones
   var SANBORN = [[8, "#f1d36b"], [25, "#e79a9a"], [1e9, "#8fb0d6"]];
@@ -717,8 +746,8 @@ var RSEngrave = (function () {
     SANBORN.forEach(function (cls, i) {
       var lo = i ? SANBORN[i - 1][0] : -1, P = buildingPaths(list, function (b) { return b.h > lo && b.h <= cls[0]; });
       if (!P) return;
-      g.fillStyle = cls[1]; g.globalAlpha = 0.92; g.fill(P, "nonzero");
-      g.globalAlpha = 1; g.strokeStyle = ink; g.lineWidth = 0.7 * k; g.stroke(P);
+      g.fillStyle = cls[1]; g.globalAlpha = 0.92; fillAll(g, P);
+      g.globalAlpha = 1; g.strokeStyle = ink; g.lineWidth = 0.7 * k; strokeAll(g, P);
     });
     if ((info.vz || 0) >= 16.5) {
       g.fillStyle = ink; g.font = (8 * k).toFixed(1) + "px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
@@ -895,17 +924,14 @@ var RSEngrave = (function () {
   // Buildings as plain dark blocks (survey sheets), or hatched in a tint (Ordnance Survey town plans)
   function flatBuildings(g, info, list, col, alpha) {
     var P = buildingPaths(list); if (!P) return;
-    g.save(); g.fillStyle = col; g.globalAlpha = alpha; g.fill(P, "nonzero"); g.restore();
+    g.save(); g.fillStyle = col; g.globalAlpha = alpha; fillAll(g, P); g.restore();
   }
   function osBuildings(g, info, list, ink, tint, hatch) {
     var P = buildingPaths(list); if (!P) return;
     var k = info.scale;
-    g.save(); g.fillStyle = tint; g.globalAlpha = 0.85; g.fill(P, "nonzero");
-    g.clip(P, "nonzero"); g.strokeStyle = hatch; g.globalAlpha = 0.6; g.lineWidth = 0.55 * k; g.beginPath();
-    var sp = 2.6 * k;
-    for (var t = -info.H; t < info.W; t += sp) { g.moveTo(t, info.H); g.lineTo(t + info.H, 0); }
-    g.stroke(); g.restore();
-    g.save(); g.strokeStyle = ink; g.lineWidth = 0.8 * k; g.globalAlpha = 0.9; g.stroke(P); g.restore();
+    g.save(); g.fillStyle = tint; g.globalAlpha = 0.85; fillAll(g, P);
+    g.globalAlpha = 0.6; g.fillStyle = hatchFill(g, info, hatch, 0.55 * k, 2.6 * k); fillAll(g, P); g.restore();
+    g.save(); g.strokeStyle = ink; g.lineWidth = 0.8 * k; g.globalAlpha = 0.9; strokeAll(g, P); g.restore();
   }
   // Street names laid along their streets, kept upright, one of each name nearby, clear of other lettering
   function streetNames(g, info, list, font, col, halo, vz, caps, boxes) {
@@ -1335,6 +1361,7 @@ var RSEngrave = (function () {
   // ---------- the engraved fantasy layer ----------
   var LAST = { title: null, mPerCss: 0, key: "" };
   function draw(g, info, s, cg, opt) {
+    LAST.msHach = 0; var T0 = performance.now();
     var german = false;
     M.fr = (s.decorScript === "fraktur" || german) && FONTS.fraktur; M.de = s.decorLang === "de" || german; M.dense = s.decorDense || 1;
     M.script = german ? "" : (s.decorScript || ""); M.local = !german && s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
@@ -1376,6 +1403,7 @@ var RSEngrave = (function () {
         bl.push({ h: b[0], pts: toPts(b, 1, P) });
       });
     }, 110);
+    var T1 = performance.now();
     var red = s.decorRed || "#8e2f1e", roadFill = s.decorRoadFill || red, band = s.decorBorder || red, G = null;
     feats.cg = cg;
     if (kind === "swiss") {        // Swiss national map: green woods, grey rock, blue water, red and yellow roads, black buildings
@@ -1510,13 +1538,17 @@ var RSEngrave = (function () {
       woods(g, info, wd, ink, paperCol, G);
       if (s.decorWoodWash) riverLines(g, info, feats.rivers, waterInk, vz, 0.9);
       cliffs(g, info, cl, ink);
-      if (kind === "frontier") riverLines(g, info, feats.rivers, waterInk, vz);
-      roads(g, info, rd, ink, paperCol, roadFill, vz, kind === "frontier" ? "trail" : kind === "admiralty" ? "thin" : "");
+      if (kind === "frontier" || kind === "admiralty") riverLines(g, info, feats.rivers, waterInk, vz, kind === "admiralty" ? 0.8 : undefined);
+      roads(g, info, rd, ink, paperCol, roadFill, vz, kind === "frontier" ? "trail" : "");
       borderLines(g, info, bd, ink, vz);
     }
+    var T2 = performance.now();
     if (s.decorCity && vz >= CITY_Z && bl.length) {   // the city plan when zoomed in: Nolli's black hatched blocks, or Sanborn's tinted ones
-      if (s.decorCity === "sanborn") sanbornBuildings(g, info, bl, ink); else nolliBuildings(g, info, bl, ink, paperCol);
+      if (s.decorCity === "sanborn") sanbornBuildings(g, info, bl, ink);
+      else if (s.decorCity === "os") osBuildings(g, info, bl, ink, s.decorTint || "#efc2b6", s.decorRed || "#b04a3a");
+      else nolliBuildings(g, info, bl, ink, paperCol);
     }
+    var T3 = performance.now();
     if (opt.beforeLabels) opt.beforeLabels();
     if (s.decorSurvey) { shoreline(g, cg, k, M.red, 1.2); surveyLines(g, info, rd, M.red, vz); }
     var title = M.gl ? centralTitle(info, feats) : lettering(g, info, s, feats, ink, waterInk, paperCol);
@@ -1525,6 +1557,7 @@ var RSEngrave = (function () {
       var sf = s.decorStreets === "fell" ? face("it", 10.5 * k) : (s.decorStreets === "bold" ? "bold " : "") + (9.5 * k).toFixed(1) + "px 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif";
       streetNames(g, info, feats.streets, sf, ink, s.decorStreets === "fell" ? paperCol : "rgba(255,255,255,0.85)", vz, s.decorStreets !== "fell", LAST.boxes || []);
     }
+    LAST.msPh = "gather " + Math.round(T1 - T0) + " · ground " + Math.round(T2 - T1) + " · city " + Math.round(T3 - T2) + " · letters " + Math.round(performance.now() - T3);
     LAST.mPerCss = info.mPerTilePx * info.tilePxPerCss;
     LAST.title = title;
     LAST.de = M.de; LAST.fr = M.fr; LAST.kind = kind; LAST.script = M.script;
