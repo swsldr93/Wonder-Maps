@@ -415,8 +415,8 @@ var RSDecor = (function () {
         });
       }
       // ---- sea creatures: few and large, in open water only ----
-      var golden = s.decorKind === "golden";
-      if (golden) {
+      var golden = s.decorKind === "golden", ships = golden || !!s.decorShips;
+      if (ships) {
         var red = s.decorRed || "#9b2f22";
         var sc = 620 * info.tilePxPerCss;
         var sx0 = Math.floor(a0[0] / sc) - 1, sx1 = Math.ceil(a1[0] / sc) + 1, sy0 = Math.floor(a0[1] / sc) - 1, sy1 = Math.ceil(a1[1] / sc) + 1;
@@ -425,7 +425,8 @@ var RSDecor = (function () {
           if (hv > 0.62) continue;
           var sp2 = info.fromWorld((shx + 0.2 + hash(shx, shy, tz * 17 + 4) * 0.6) * sc, (shy + 0.2 + hash(shx, shy, tz * 17 + 5) * 0.6) * sc);
           if (seaDist(cg, sp2[0], sp2[1]) < 9) continue;
-          if (hv < 0.12) { if (seaDist(cg, sp2[0], sp2[1]) >= 16) whirlpool(g, sp2[0], sp2[1], 34 * k, s.decorWaterInk || ink); continue; }
+          if (hv < 0.12) { if (golden && seaDist(cg, sp2[0], sp2[1]) >= 16) whirlpool(g, sp2[0], sp2[1], 34 * k, s.decorWaterInk || ink); continue; }
+          if (!golden && hv > 0.3) continue;
           galleon(g, sp2[0], sp2[1], 0.95 * k, ink, paperCol, red, hash(shx, shy, 6) < 0.5);
         }
       }
@@ -571,7 +572,21 @@ var RSDecor = (function () {
       }
     }
     // ruled border with a graduated band, as on old charts
-    if (fantasyOn && (s.decorKind === "edo" || s.decorKind === "dufour")) {
+    var KF = s.decorKind || "";
+    if (fantasyOn && KF === "mappa") {
+      // a red band studded with gold, as round the Hereford map
+      g.fillStyle = rgba(paperCol, 0.96); g.beginPath(); g.rect(0, 0, w, h); g.rect(10, 10, w - 20, h - 20); g.fill("evenodd");
+      g.fillStyle = s.decorRed || "#b3261e"; g.beginPath(); g.rect(10, 10, w - 20, h - 20); g.rect(24, 24, w - 48, h - 48); g.fill("evenodd");
+      g.strokeStyle = ink; g.lineWidth = 1.4; g.strokeRect(10, 10, w - 20, h - 20); g.strokeRect(24, 24, w - 48, h - 48);
+      g.fillStyle = "#e0b347";
+      for (var gx = 30; gx < w - 20; gx += 26) { g.beginPath(); g.arc(gx, 17, 2.6, 0, 6.3); g.fill(); g.beginPath(); g.arc(gx, h - 17, 2.6, 0, 6.3); g.fill(); }
+      for (var gy = 30; gy < h - 20; gy += 26) { g.beginPath(); g.arc(17, gy, 2.6, 0, 6.3); g.fill(); g.beginPath(); g.arc(w - 17, gy, 2.6, 0, 6.3); g.fill(); }
+    } else if (fantasyOn && KF === "shanshui") {
+      // a silk mounting round the painting
+      g.fillStyle = "rgba(92,104,98,0.92)"; g.beginPath(); g.rect(0, 0, w, h); g.rect(22, 22, w - 44, h - 44); g.fill("evenodd");
+      g.strokeStyle = "rgba(230,222,200,0.9)"; g.lineWidth = 2; g.strokeRect(22, 22, w - 44, h - 44);
+      g.strokeStyle = "rgba(40,40,36,0.6)"; g.lineWidth = 0.8; g.strokeRect(6, 6, w - 12, h - 12);
+    } else if (fantasyOn && (KF === "edo" || KF === "dufour" || KF === "yuji" || KF === "genshtab" || KF === "portolan")) {
       g.fillStyle = rgba(paperCol, 0.96);
       g.beginPath(); g.rect(0, 0, w, h); g.rect(14, 14, w - 28, h - 28); g.fill("evenodd");
       g.strokeStyle = ink; g.lineWidth = 2.4; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 0.8; g.strokeRect(19, 19, w - 38, h - 38);
@@ -632,20 +647,23 @@ var RSDecor = (function () {
         chartRose(g, cx, cy, 66, ink, paperCol);
       } else if (kindF === "frontier") {
         northArrow(g, cx, cy, 40, ink, paperCol);
-      } else if (kindF !== "edo" && kindF !== "dufour") {
-      g.save(); g.lineWidth = 0.55;
+      } else if (["edo", "dufour", "yuji", "shanshui", "genshtab", "mappa"].indexOf(kindF) < 0) {
+      var porto = kindF === "portolan";
+      if (porto) { cx = w * 0.5; cy = h * 0.55; RR = Math.min(w, h) * 0.38; }
+      g.save(); g.lineWidth = porto ? 0.8 : 0.55;
       var nodes = [[cx, cy]];
       for (var ni = 0; ni < 16; ni++) nodes.push([cx + Math.cos(ni / 16 * 6.2832) * RR, cy + Math.sin(ni / 16 * 6.2832) * RR]);
       nodes.forEach(function (nd, idx) {
         for (var ri = 0; ri < 16; ri++) {
           var an = ri / 16 * 6.2832;
           g.strokeStyle = ri % 4 === 0 ? ink : (ri % 2 === 0 ? red : green);
-          g.globalAlpha = (ri % 4 === 0 ? 0.16 : 0.1) * (idx ? 0.75 : 1);
+          g.globalAlpha = (ri % 4 === 0 ? 0.16 : 0.1) * (idx ? 0.75 : 1) * (porto ? 3.2 : 1);
           g.beginPath(); g.moveTo(nd[0] + Math.cos(an) * (idx ? 4 : 30), nd[1] + Math.sin(an) * (idx ? 4 : 30)); g.lineTo(nd[0] + Math.cos(an) * L, nd[1] + Math.sin(an) * L); g.stroke();
         }
       });
       g.restore();
-      compass(g, cx, cy, 52, ink, paperCol, red, true);
+      if (porto) [2, 6, 10, 14].forEach(function (ni) { compass(g, nodes[ni + 1][0], nodes[ni + 1][1], 20, ink, paperCol, red, false); });
+      compass(g, cx, cy, porto ? 44 : 52, ink, paperCol, red, true);
       }
       cartouche(g, w, h, s, ink, paperCol, red);
     }
@@ -658,7 +676,9 @@ var RSDecor = (function () {
     if (typeof RSEngrave === "undefined") return;
     var last = RSEngrave.last, t = last.title, F = RSEngrave.face;
     var de = !!last.de, fr = !!last.fr, kind = s.decorKind || "";
-    if (kind === "edo") return edoSlip(g, w, h, s, ink, paperCol, red, last, F);
+    if (kind === "edo" || kind === "shanshui") return edoSlip(g, w, h, s, ink, paperCol, red, last, F);
+    if (kind === "yuji") return yujiTitle(g, w, h, ink, red, last);
+    if (kind === "genshtab") return sovHeader(g, w, h, s, ink, paperCol, red, last, F);
     var name = t ? t.name : (de ? "Unbekanntes Land" : "Terra Incognita"), sea = t && t.kind === "sea";
     var line1, line3, big;
     if (de) {
@@ -668,6 +688,12 @@ var RSDecor = (function () {
     } else if (kind === "admiralty") {
       line1 = sea ? "Chart of" : t && t.kind === "island" ? "Chart of the Island of" : "Chart of the Coast about";
       line3 = "Soundings in Fathoms \u00b7 Surveyed by the Officers of H.M. Ships \u00b7 " + new Date().getFullYear();
+    } else if (kind === "portolan") {
+      line1 = "Carta de navegar";
+      line3 = "Feta en Mallorca \u00b7 any " + roman(new Date().getFullYear());
+    } else if (kind === "mappa") {
+      line1 = "Hic est descriptio";
+      line3 = "Anno Domini " + roman(new Date().getFullYear());
     } else if (kind === "golden") {
       line1 = "Nova et Accurata Descriptio";
       line3 = "Amstelodami \u00b7 Anno " + roman(new Date().getFullYear());
@@ -721,6 +747,8 @@ var RSDecor = (function () {
       var units = de ? [["Deutsche Meilen", 7532.5], ["Kilometer", 1000], ["Ruthen", 3.766 * 10]] :
         kind === "admiralty" ? [["Nautical Miles", 1852], ["Cables", 185.2]] :
         kind === "golden" ? [["Milliaria Germanica", 7408], ["Milliaria Italica", 1480], ["Stadia", 185]] :
+        kind === "portolan" ? [["Leguas", 5920], ["Millas", 1480]] :
+        kind === "mappa" ? [["Leucae", 2222], ["Stadia", 185]] :
         kind === "frontier" ? [["Miles", 1609.344], ["Rods", 5.0292 * 10]] :
         [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
       for (var u = 0; u < units.length && !pick; u++) {
@@ -783,17 +811,64 @@ var RSDecor = (function () {
     g.fillStyle = red; g.globalAlpha = 0.85; g.fillRect(sx, sy, 38, 38); g.globalAlpha = 1;
     g.strokeStyle = "#fbf6e8"; g.lineWidth = 1.5; g.strokeRect(sx + 3, sy + 3, 32, 32);
     g.fillStyle = "#fbf6e8"; g.font = "15px 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif";
-    g.fillText("\u5730", sx + 19, sy + 11); g.fillText("\u56f3", sx + 19, sy + 28);
+    var cn = s.decorKind === "shanshui";
+    g.fillText(cn ? "\u8f3f" : "\u5730", sx + 19, sy + 11); g.fillText(cn ? "\u5716" : "\u56f3", sx + 19, sy + 28);
     // scale in ri (and cho)
     var mpc = last.mPerCss;
     if (mpc > 0) {
       var ri = 3927 / mpc, unit = "Ri", n = 1;
-      if (ri > 150) { ri = 109.09 * 6 / mpc; unit = "Six Ch\u014d"; }
+      if (cn) { ri = 556 * 10 / mpc; unit = "Ten Li"; if (ri < 12) { ri = 556 * 100 / mpc; unit = "Hundred Li"; } if (ri > 150) { ri = 556 / mpc; unit = "Li"; } }
+      else if (ri > 150) { ri = 109.09 * 6 / mpc; unit = "Six Ch\u014d"; }
       [1, 2, 3, 5, 10].forEach(function (v) { if (v * ri <= 150) n = v; });
       var bx = w - 40 - n * ri, by = sy + 64;
       for (var q = 0; q < n; q++) { g.fillStyle = q % 2 ? "#fbf6e8" : ink; g.fillRect(bx + q * ri, by, ri, 4); }
       g.strokeStyle = ink; g.lineWidth = 0.8; g.strokeRect(bx, by, n * ri, 4);
       g.fillStyle = ink; g.font = F("rm", 10); g.textAlign = "right"; g.fillText(n + " " + unit, w - 40, by + 14);
+    }
+    g.restore();
+  }
+  // Yu Ji Tu: the stele's title carved in a column, with the grid's measure beside it
+  var CN = { 1: "\u4e00", 5: "\u4e94", 10: "\u5341", 50: "\u4e94\u5341", 100: "\u767e", 500: "\u4e94\u767e", 1000: "\u5343" };
+  function yujiTitle(g, w, h, ink, red, last) {
+    var x = w - 70, y = 84, f = "30px RSBrush, 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif";
+    g.save(); g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle"; g.font = f;
+    "\u79b9\u8de1\u5716".split("").forEach(function (c, i) { g.fillText(c, x, y + i * 38); });
+    g.font = "14px RSBrush, 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif"; g.globalAlpha = 0.85;
+    var note = "\u6bcf\u65b9\u6298\u5730" + (CN[last.li] || "\u767e") + "\u91cc";
+    note.split("").forEach(function (c, i) { g.fillText(c, x - 34, y - 4 + i * 17); });
+    // a collector's seal, red on the black
+    var sx = x - 17, sy = y + 3 * 38 + 6;
+    g.globalAlpha = 0.85; g.fillStyle = red; g.fillRect(sx, sy, 34, 34); g.globalAlpha = 1;
+    g.strokeStyle = "#1c1c1a"; g.lineWidth = 1.3; g.strokeRect(sx + 3, sy + 3, 28, 28);
+    g.fillStyle = "#1c1c1a"; g.font = "13px 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif";
+    g.fillText("\u91d1", sx + 10, sy + 10); g.fillText("\u77f3", sx + 10, sy + 24); g.fillText("\u62d3", sx + 24, sy + 10); g.fillText("\u672c", sx + 24, sy + 24);
+    g.restore();
+  }
+  // Soviet General Staff sheet heading: secrecy, sheet number, name, scale
+  function sovHeader(g, w, h, s, ink, paperCol, red, last, F) {
+    var t = last.title, name = t ? t.name : "", sans = "'Arial Narrow', 'PT Sans Narrow', 'Liberation Sans Narrow', Arial, 'DejaVu Sans', sans-serif";
+    var bw = 250, bh = 118, x = w - bw - 36, y = 70;
+    g.save();
+    g.fillStyle = paperCol; g.globalAlpha = 0.97; g.fillRect(x, y, bw, bh); g.globalAlpha = 1;
+    g.strokeStyle = ink; g.lineWidth = 1.2; g.strokeRect(x, y, bw, bh);
+    g.textBaseline = "alphabetic"; g.fillStyle = red; g.textAlign = "right"; g.font = "bold 11px " + sans;
+    g.fillText("\u0421\u0415\u041a\u0420\u0415\u0422\u041d\u041e", x + bw - 10, y + 18);
+    g.fillStyle = ink; g.textAlign = "left"; g.font = "10px " + sans;
+    g.fillText("\u0413\u0415\u041d\u0415\u0420\u0410\u041b\u042c\u041d\u042b\u0419 \u0428\u0422\u0410\u0411", x + 10, y + 18);
+    g.textAlign = "center"; g.font = "bold 24px " + sans; g.fillText(last.sheet || "", x + bw / 2, y + 48);
+    g.font = "bold 17px " + sans;
+    var fit = Math.min(1, (bw - 24) / Math.max(1, g.measureText(name.toUpperCase()).width));
+    g.save(); g.translate(x + bw / 2, y + 70); g.scale(fit, 1); g.fillText(name.toUpperCase(), 0, 0); g.restore();
+    var mpc = last.mPerCss;
+    if (mpc > 0) {
+      var ratio = mpc / 0.0002646, mag = Math.pow(10, Math.floor(Math.log10(ratio))), nice = [1, 2, 2.5, 5, 10].map(function (v) { return v * mag; }).reduce(function (a, b) { return Math.abs(b - ratio) < Math.abs(a - ratio) ? b : a; });
+      g.font = "11px " + sans; g.fillText("\u041c\u0430\u0441\u0448\u0442\u0430\u0431 1:" + Math.round(nice).toLocaleString("ru-RU"), x + bw / 2, y + 88);
+      var km = 1000 / mpc, n = 1;
+      [1, 2, 5, 10, 20, 50, 100].forEach(function (v) { if (v * km <= 160) n = v; });
+      var seg = n * km / 4, bx = x + bw / 2 - n * km / 2, by = y + 96;
+      for (var q = 0; q < 4; q++) { g.fillStyle = q % 2 ? paperCol : ink; g.fillRect(bx + q * seg, by, seg, 4); }
+      g.strokeStyle = ink; g.lineWidth = 0.7; g.strokeRect(bx, by, n * km, 4);
+      g.fillStyle = ink; g.font = "9px " + sans; g.fillText(n + " \u043a\u043c", x + bw / 2, by + 15);
     }
     g.restore();
   }

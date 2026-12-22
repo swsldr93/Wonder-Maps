@@ -47,6 +47,11 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Dufour** | In the manner of the Dufour map of Switzerland: black copperplate hachures on white, fine on slopes facing the north-west light and heavy in shadow, roman lettering, no colour. |
 | **Hollandia Nova** | A Dutch discovery chart of the 1640s: an engraved shoreline with ripple lines, coastal places named at right angles to the shore, the interior left blank, rhumb lines, a compass rose and the odd sea creature. |
 | **Golden Age Atlas** | After Blaeu and Ortelius: rows of molehill mountains shaded on one side, stippled seas, galleons, the Maelstrom and sea creatures, each frontier washed in its own colour, a strapwork cartouche with a Latin title and a scale in German miles. |
+| **Yu Ji Tu** | A rubbing of the 1136 Chinese stone map: white lines cut into black stone, the square grid (each square so many li), brush-lettered names, a red collector's seal. |
+| **Shan Shui** | A Chinese scroll map in ink on silk: brush-painted peaks fading into mist, rivers in grey-blue, a vertical title and red seal, a silk mount. |
+| **Portolan Chart** | A Catalan sailing chart: a web of red, green and black rhumb lines from a ring of wind roses, coast names at right angles in red and black, islands painted red, gold, green and blue, ships. |
+| **General Staff** | A Soviet General Staff topographic sheet: brown contours, flat green woods, Cyrillic names, a kilometre grid, the real international sheet number for the place, and a "secret" heading. |
+| **Mappa Mundi** | A medieval world map on vellum: a green sea, thick blue rivers, towns as little red-and-gold castles, curled mountain ranges, gothic lettering in red and black, a gilded red border. |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
