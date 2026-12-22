@@ -204,10 +204,11 @@
     b.className = "stylecard"; b.dataset.id = st.id;
     b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name;
     b.addEventListener("click", function () {
-      var keepMove = state.moveMode, keepWear = state.paperWear;
+      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails;
       state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
       // paper wear is a personal taste: carry it over unless the style brings its own
       if (!(st.values && "paperWear" in st.values)) state.paperWear = keepWear || 0;
+      state.trails = keepTrails || "on";
       render(); save();
     });
     styleBox.appendChild(b);
@@ -236,6 +237,7 @@
   segWire("labelMode", "lm", "labelMode");
   segWire("layering", "ly", "layering");
   segWire("decor", "dc", "decor");
+  segWire("trails", "tr", "trails");
   segWire("contours", "ct", "contours");
   segWire("renderQuality", "q", "renderQuality");
 
@@ -437,7 +439,8 @@
     im.onload = function () {
       var c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
       var g = c.getContext("2d"); g.drawImage(im, 0, 0);
-      var k = Math.max(1, im.width / 1400), text = "Map data \u00a9 Google \u00b7 Elevation: Mapterhorn, AWS Terrain Tiles \u00b7 Wonder Maps";
+      var k = Math.max(1, im.width / 1400), text = "Map data \u00a9 Google \u00b7 Elevation: Mapterhorn, AWS Terrain Tiles" +
+        (state.trails === "on" ? " \u00b7 Trails: OpenFreeMap \u00a9 OpenMapTiles, OpenStreetMap" : "") + " \u00b7 Wonder Maps";
       g.font = Math.round(11 * k) + "px system-ui, sans-serif";
       var tw = g.measureText(text).width, pad = 6 * k, h = 18 * k;
       g.fillStyle = "rgba(255,255,255,0.72)"; g.fillRect(im.width - tw - pad * 2, im.height - h, tw + pad * 2, h);

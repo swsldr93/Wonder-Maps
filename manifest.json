@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Wonder Maps for Google Maps™",
-  "version": "1.21.1",
+  "version": "1.22.0",
   "description": "Explore Google Maps™ as a beautiful paper map: shaded relief, classic atlas colours and hand-drawn charts of landforms worldwide.",
   "permissions": [
     "storage",
@@ -54,6 +54,7 @@
   ],
   "host_permissions": [
     "https://tiles.mapterhorn.com/*",
+    "https://tiles.openfreemap.org/*",
     "https://s3.amazonaws.com/elevation-tiles-prod/*",
     "https://elevation-tiles-prod.s3.amazonaws.com/*",
     "https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/*"

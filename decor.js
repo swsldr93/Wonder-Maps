@@ -565,11 +565,87 @@ var RSDecor = (function () {
     g.restore();
   }
 
+
+  // ---- Hiking trails (OpenStreetMap via OpenFreeMap), drawn in the style's own ink ----
+  var VT = { store: new Map(), asked: new Set(), fetch: null, done: null, timer: 0 };
+  function trailSource(fetchFn, onArrive) { VT.fetch = fetchFn; VT.done = onArrive; }
+  var TRAIL_INK = {
+    cyanotype: "#f4f8fb", moonlit: "#e9e4d2", penink: "#2a1d14", inkwash: "#1d1b19", pencil: "#4a4a4a",
+    riso: "#e0457b", linocut: "#3b2a1e", snowfield: "#9d2a2a", redcentre: "#5a1f12", fantasy: null
+  };
+  function trailTile(z, x, y) {
+    var k = z + "/" + x + "/" + y, d = VT.store.get(k);
+    if (d) return d;
+    if (!VT.asked.has(k) && VT.fetch) {
+      VT.asked.add(k);
+      VT.fetch(z, x, y).then(function (data) {
+        VT.store.set(k, data || { ext: 4096, lines: [] });
+        if (VT.store.size > 400) VT.store.delete(VT.store.keys().next().value);
+        clearTimeout(VT.timer); VT.timer = setTimeout(function () { VT.done && VT.done(); }, 120);
+      }, function () { VT.asked.delete(k); });
+    }
+    return null;
+  }
+  function trails(g, info, s) {
+    var vz = info.vz || 0;
+    if (vz < 12.5) return;
+    var zt = Math.min(14, Math.floor(vz)), f = Math.pow(2, zt - info.tz), n = Math.pow(2, zt);
+    var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
+    var tx0 = Math.floor(a0[0] * f / 256), tx1 = Math.floor(a1[0] * f / 256);
+    var ty0 = Math.max(0, Math.floor(a0[1] * f / 256)), ty1 = Math.min(n - 1, Math.floor(a1[1] * f / 256));
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 80) return;   // far too wide a view for trail detail
+    // world (at the relief's zoom) -> canvas is a plain scale and shift
+    var o = info.fromWorld(0, 0), q = info.fromWorld(256, 256), sx = (q[0] - o[0]) / 256, sy = (q[1] - o[1]) / 256;
+    var k = info.scale, fantasy = s.decor === "fantasy";
+    var ink = fantasy ? (s.decorInk || "#3a2a1c") : (s.trailColor || TRAIL_INK[s.styleId] || "#a3271b");
+    var halo = s.decorPaper || s.neutralColor || "#f4ecd8";
+    var w = (vz >= 15 ? 1.9 : vz >= 14 ? 1.6 : 1.35) * k, alpha = Math.min(1, 0.55 + (vz - 12.5) * 0.45);
+    var batches = { 1: [], 2: [], 3: [] };
+    for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
+      var d = trailTile(zt, ((tx % n) + n) % n, ty);
+      if (!d) continue;
+      var span = 256 / f / d.ext, bx = tx * 256 / f, by = ty * 256 / f;
+      for (var i = 0; i < d.lines.length; i++) {
+        var L = d.lines[i], pts = new Array(L.length - 1);
+        for (var j = 1; j < L.length; j += 2) {
+          pts[j - 1] = o[0] + (bx + L[j] * span) * sx;
+          pts[j] = o[1] + (by + L[j + 1] * span) * sy;
+        }
+        batches[L[0]].push(pts);
+      }
+    }
+    function path(list) {
+      g.beginPath();
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i]; g.moveTo(p[0], p[1]);
+        for (var j = 2; j < p.length; j += 2) g.lineTo(p[j], p[j + 1]);
+      }
+    }
+    g.save(); g.lineJoin = "round"; g.globalAlpha = alpha;
+    // a faint paper-coloured casing lifts the line off dark slopes
+    g.lineCap = "round"; g.setLineDash([]); g.strokeStyle = halo; g.globalAlpha = alpha * 0.45;
+    path(batches[1].concat(batches[2])); g.lineWidth = w * 2.6; g.stroke();
+    g.globalAlpha = alpha; g.strokeStyle = ink;
+    if (fantasy) {                                  // dotted route, as on an old explorer's chart
+      g.lineCap = "round"; g.setLineDash([0.1 * k, 3.4 * k]);
+      path(batches[1]); g.lineWidth = w * 1.25; g.stroke();
+      g.setLineDash([0.1 * k, 2.0 * k]); path(batches[2]); g.stroke();
+      g.globalAlpha = alpha * 0.6; g.setLineDash([3 * k, 3 * k]); g.lineCap = "butt"; path(batches[3]); g.lineWidth = w * 0.8; g.stroke();
+    } else {
+      g.lineCap = "butt"; g.setLineDash([5 * k, 3.2 * k]);
+      path(batches[1]); g.lineWidth = w; g.stroke();
+      g.setLineDash([1.2 * k, 1.2 * k]); path(batches[2]); g.lineWidth = w * 1.8; g.stroke();
+      g.globalAlpha = alpha * 0.7; g.setLineDash([9 * k, 4 * k]); path(batches[3]); g.lineWidth = w * 0.75; g.stroke();
+    }
+    g.restore();
+  }
+
   function draw(g, info, s) {
     if (s.decor === "fantasy") fantasy(g, info, s);
+    if (s.trails === "on") trails(g, info, s);
     if (s.paperWear) wear(g, info, s);
   }
-  function wanted(s) { return s.decor === "fantasy" || (s.paperWear || 0) > 0; }
+  function wanted(s) { return s.decor === "fantasy" || (s.paperWear || 0) > 0 || s.trails === "on"; }
 
-  return { draw: draw, frame: frame, wanted: wanted, loadSprites: loadSprites };
+  return { draw: draw, frame: frame, wanted: wanted, loadSprites: loadSprites, trailSource: trailSource };
 })();

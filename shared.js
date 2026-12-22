@@ -45,6 +45,7 @@ var RS_DEFAULTS = {
   labelContrast: 100,     // %, how much darker labels are drawn under relief styles
   layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   decor: "off",           // "fantasy": sketched mountains, coast ripples, sea creatures, compass
+  trails: "on",           // "on": hiking trails from OpenStreetMap (OpenFreeMap tiles) from zoom 13
   paperWear: 0,           // 0-11: foxing, stains, coffee rings, splatters, folds, tears, burns
   decorInk: "#3a2a1c",
   decorPaper: "#e8d7b2",

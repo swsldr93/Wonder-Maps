@@ -1,4 +1,4 @@
-importScripts("shared.js");
+importScripts("shared.js", "vt.js");
 
 chrome.commands.onCommand.addListener(function (command) {
   if (command !== "toggle-grade") return;
@@ -110,6 +110,48 @@ async function getUnit(src, z, x, y, prio, localOnly) {
   return { buf: buf, local: false };
 }
 
+
+// ---- Hiking trails: OpenFreeMap vector tiles (OpenMapTiles schema, OpenStreetMap data) ----
+// The tile address carries a build date, so it comes from OpenFreeMap's TileJSON, re-read daily.
+var OFM = "https://tiles.openfreemap.org/planet", VTCACHE = "rs-vt-v1", VT_MAX = 2500, vtTemplate = null, vtAt = 0, vtPuts = 0;
+var vtPending = new Map();
+async function vtUrl(z, x, y) {
+  if (!vtTemplate || Date.now() - vtAt > 864e5) {
+    var j = await (await fetch(OFM)).json();
+    vtTemplate = j.tiles[0]; vtAt = Date.now();
+  }
+  return vtTemplate.replace("{z}", z).replace("{x}", x).replace("{y}", y);
+}
+async function gunzipIfNeeded(buf) {
+  var u8 = new Uint8Array(buf);
+  if (u8[0] !== 0x1f || u8[1] !== 0x8b) return u8;
+  var ds = new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip")));
+  return new Uint8Array(await ds.arrayBuffer());
+}
+async function getTrails(z, x, y) {
+  var key = "https://rs-vt/" + z + "/" + x + "/" + y + ".pbf";
+  if (vtPending.has(key)) return vtPending.get(key);
+  var job = (async function () {
+    var cache = await caches.open(VTCACHE), hit = await cache.match(key), buf;
+    if (hit) buf = await hit.arrayBuffer();
+    else {
+      var r = await fetch(await vtUrl(z, x, y));
+      if (r.status === 404) buf = new ArrayBuffer(0);
+      else if (!r.ok) throw new Error("HTTP " + r.status);
+      else buf = await r.arrayBuffer();
+      await cache.put(key, new Response(buf));
+      if (++vtPuts % 100 === 0) {
+        var keys = await cache.keys();
+        if (keys.length > VT_MAX) await Promise.all(keys.slice(0, keys.length - VT_MAX).map(function (k) { return cache.delete(k); }));
+      }
+    }
+    return buf.byteLength ? RSVT.decode(await gunzipIfNeeded(buf)) : { ext: 4096, lines: [] };
+  })();
+  vtPending.set(key, job);
+  job.finally(function () { vtPending.delete(key); });
+  return job;
+}
+
 chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (!msg) return;
   if (msg.type === "rs-tile") {
@@ -118,6 +160,11 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
       .then(function (r) { reply({ ok: true, data: toBase64(r.buf), local: r.local, ms: Date.now() - t0 }); })
       .catch(function (e) { reply({ ok: false, error: String(e) }); });
     return true; // async reply
+  }
+  if (msg.type === "rs-vt") {
+    getTrails(msg.z, msg.x, msg.y).then(function (d) { reply({ ok: true, data: d }); })
+      .catch(function (e) { reply({ ok: false, error: String(e) }); });
+    return true;
   }
   if (msg.type === "rs-area-save") { startArea(msg.area); reply({ ok: true }); return; }
   if (msg.type === "rs-area-delete") { deleteArea(msg.id).then(function () { reply({ ok: true }); }); return true; }

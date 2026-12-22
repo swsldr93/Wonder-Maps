@@ -1,6 +1,6 @@
 # Wonder Maps privacy policy
 
-Last updated: 22 December 2026
+Last updated: 22 December 2026 (hiking trails added)
 
 Wonder Maps is a Chrome extension that restyles Google Maps™ with shaded relief and classic atlas colours.
 
@@ -23,6 +23,8 @@ To draw relief, Wonder Maps downloads public elevation tiles for the part of the
 - Mapterhorn (tiles.mapterhorn.com)
 - AWS Terrain Tiles (s3.amazonaws.com and elevation-tiles-prod hosts)
 
+When hiking trails are shown (from zoom 13), it also downloads OpenStreetMap map data for the visible area from OpenFreeMap (tiles.openfreemap.org).
+
 Like any web request, these servers can see your IP address and which map tiles were requested. Wonder Maps sends them nothing else. Their own policies apply to those requests.
 
 ## Permissions
@@ -31,6 +33,7 @@ Like any web request, these servers can see your IP address and which map tiles 
 - **activeTab:** capture the visible map when you press "Save picture".
 - **Access to Google Maps pages:** to draw the relief and styles on the map.
 - **Access to the elevation tile hosts above:** to download elevation data.
+- **Access to tiles.openfreemap.org:** to download hiking trail data.
 
 ## Contact
 

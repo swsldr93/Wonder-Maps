@@ -28,6 +28,10 @@
     ".rs-frame{display:var(--rs-frame-d,none);}" +
     // "Save picture": hide all of Google's interface, leaving only the map and our layers
     "html.rs-clean body *{visibility:hidden!important;}" +
+    ".rs-credit{position:absolute;left:8px;bottom:6px;z-index:1;pointer-events:auto!important;display:none;font:10px/1.3 Arial,sans-serif;color:#3a3a3a;" +
+    "background:rgba(255,255,255,.72);padding:1px 5px;border-radius:2px;}" +
+    ".rs-credit a{color:inherit;text-decoration:none;}html.rs-trails-on .rs-credit{display:block;}" +
+    "html.rs-clean .rs-credit,html.rs-clean .rs-credit *{visibility:visible!important;}" +
     "html.rs-clean .rs-cleanshow,html.rs-clean .rs-cleanshow *{visibility:visible!important;}" +
     ".rs-decor{mix-blend-mode:var(--rs-h-blend);opacity:0;}" +
     ".rs-decor.rs-show{opacity:var(--rs-h-op);}" +
@@ -324,6 +328,10 @@
   // Effects only belong on the plain map. Photos, Street View, 3D and satellite views
   // have a different address format (e.g. "@lat,lng,3a,75y,90t" or "...,24000m") and the
   // same big canvas, so everything is switched off there.
+  // On sites other than Google Maps (experimental personal build), the page's own embedded
+  // Google map is found by a hook in the page (embed-hook.js) and drawn by renderEmbed below.
+  var EMBED = !/(^|\.)google\.[a-z.]+$/.test(location.hostname);
+
   function isMapView() {
     if (!/@-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,\d+(?:\.\d+)?z/.test(location.href)) return false;
     // the address can lag a moment behind; Google also labels the main area "Photo" / "Street View"
@@ -500,6 +508,7 @@
   }
 
   function scan() {
+    if (EMBED) return; // other sites: only maps that the page hook hands us (embed.js)
     var canvases = document.querySelectorAll("canvas");
     for (var i = 0; i < canvases.length; i++) {
       var c = canvases[i];
@@ -526,6 +535,12 @@
         (box || c.parentElement).appendChild(grain);
         (box || c.parentElement).appendChild(vig);
         (box || c.parentElement).appendChild(frameCv);
+        var credit = document.createElement("div");
+        credit.className = "rs-credit";
+        credit.innerHTML = 'Trails: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' +
+          '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from ' +
+          '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+        (box || c.parentElement).appendChild(credit);
         (box || c.parentElement).classList.add("rs-paper"); // backdrop for any gap in the relief
         c.__rsLayers = [hc, tint, grain, vig, frameCv];
         if (keyed(state)) c.insertAdjacentElement("beforebegin", hc);
@@ -743,6 +758,62 @@
       entry.f = e; return e;
     }
 
+    // ---- Embedded maps on other sites: draw the relief for one view into a given canvas ----
+    // v = {lat, lng, z} at the canvas centre; W, H = the canvas's CSS size.
+    function renderEmbed(cv, v, W, H) {
+      var s = state;
+      cv.__tok = (cv.__tok || 0) + 1;
+      var tok = cv.__tok;
+      if (!s.enabled || comparing || s.heightStrength <= 0) { cv.style.visibility = "hidden"; return; }
+      var dpr = window.devicePixelRatio || 1, scale = Math.min(Math.round(dpr) || 1, 2);
+      if (W * H * scale * scale > 5e6) scale = Math.sqrt(5e6 / (W * H));
+      var plan = RSTerrain.plan(v, W, H, scale, 1);
+      if (plan.tiles.length > 160) return;
+      Promise.all(plan.tiles.map(function (t) { return getTile(t.z, t.wx, t.y, 2); })).then(function () {
+        if (tok !== cv.__tok) return;
+        var entries = {}, list = [];
+        plan.tiles.forEach(function (t) {
+          var k = t.z + "/" + t.wx + "/" + t.y, e = cache.get(k);
+          if (e) { entries[t.x + "," + t.y] = e; list.push({ x: t.x, y: t.y, key: k, bmp: e.bmp }); return; }
+          for (var dz = 1; dz <= 3 && t.z - dz >= 0; dz++) {
+            var pk = (t.z - dz) + "/" + (t.wx >> dz) + "/" + (t.y >> dz), pe = cache.get(pk);
+            if (pe) { list.push({ x: t.x, y: t.y, key: pk, bmp: pe.bmp, dz: dz, sx: t.wx & ((1 << dz) - 1), sy: t.y & ((1 << dz) - 1) }); return; }
+          }
+        });
+        if (!list.length) return;
+        var lo = s.heightMin, hi = s.heightMax;
+        if (s.heightAuto) { var r = viewRange(plan, entries, 0); lo = r[0]; hi = r[1]; }
+        if (hi - lo < 20) hi = lo + 20;
+        var cs = contourSpec(s, v.z, lo, hi), shaded = s.terrainRelief > 0;
+        var opts = {
+          stops: rsRampStops(s), lo: lo, hi: hi,
+          relief: s.terrainRelief / 100, reliefFade: v.z <= 14 ? 1 : Math.max(0.4, 1 - (v.z - 14) * 0.2),
+          colour: s.terrainColour / 100, haze: s.terrainHaze / 100,
+          light: s.terrainLight, sun: s.sunAngle, shadow: s.shadowTint, highlight: s.highlightTint,
+          hazeColor: s.hazeColor, neutral: s.neutralColor, bands: s.heightBands,
+          smoothTexels: Math.max(0.6, Math.min(8, RSTerrain.smoothRadius(plan.pxSize) * plan.step * (s.terrainSoftness / 100))),
+          depth: s.terrainDepth / 100,
+          contourInterval: cs && cs.interval, contourIndex: cs && cs.index,
+          contourStrength: cs ? cs.strength : 0, contourColor: cs && cs.color,
+          seaColor: s.seaColor, seaStrength: s.seaStrength / 100, waterFlat: 0
+        };
+        if (cv.__gpu === undefined) cv.__gpu = RSGpu.create(cv);
+        var ok = cv.__gpu && cv.__gpu.render(plan, list, opts);
+        if (!ok) {
+          var data = {};
+          Object.keys(entries).forEach(function (k) { data[k] = tileFloats(entries[k]); });
+          var g = RSTerrain.grid(plan, data);
+          if (shaded) g = RSTerrain.smooth(g, plan.gw, plan.gh, Math.max(1, Math.round(RSTerrain.smoothRadius(plan.pxSize) * s.terrainSoftness / 100)), 2);
+          var px = RSTerrain.render(g, plan.gw, plan.gh, plan.pxSize, opts);
+          cv.width = plan.gw - 2; cv.height = plan.gh - 2;
+          cv.getContext("2d").putImageData(new ImageData(px, plan.gw - 2, plan.gh - 2), 0, 0);
+        }
+        cv.style.opacity = Math.min(1, s.heightStrength / 100);
+        cv.style.mixBlendMode = s.heightBlend || "multiply";
+        cv.style.visibility = "visible";
+      });
+    }
+
     // Lowest/highest ground in the visible part (not the margin), from the small samples.
     function viewRange(plan, entries, margin) {
       var vals = [], w = plan.gw - 2, h = plan.gh - 2;
@@ -775,14 +846,14 @@
       return { interval: interval, index: 5, strength: str * (s.contourStrength / 100), color: s.contourColor };
     }
 
-    function hide() { if (layer) layer.classList.remove("rs-show"); if (typeof endZoomStretch === "function") endZoomStretch(); }
+    function hide() { document.documentElement.classList.remove("rs-trails-on"); if (layer) layer.classList.remove("rs-show"); if (typeof endZoomStretch === "function") endZoomStretch(); }
 
     function settingsKey(s) {
       return [s.heightRamp, s.heightLow, s.heightHigh, s.heightAuto, s.heightMin, s.heightMax, s.heightBands,
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
         s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality, s.layering, s.keepWater,
-        s.decor, s.paperWear, s.decorInk, s.decorPaper].join("|");
+        s.decor, s.paperWear, s.decorInk, s.decorPaper, s.trails, s.styleId].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;
@@ -989,6 +1060,7 @@
           dctx.clearRect(0, 0, dc.width, dc.height);
           try { RSDecor.draw(dctx, decorInfo(plan, c.entries, scale, dc.width, dc.height, v, lo, hi), s); } catch (e) { console.warn("Wonder Maps drawings:", e); }
         }
+        document.documentElement.classList.toggle("rs-trails-on", !!dc && s.trails === "on" && v.z >= 12.5);
         // place the image where this view was, inside the moving wrapper
         layer.__margin = M;
         layer.style.left = posX + "px"; layer.style.top = posY + "px";
@@ -1034,7 +1106,7 @@
         return (sm[y0 * 64 + x0] * (1 - ax) + sm[y0 * 64 + x1] * ax) * (1 - ay) + (sm[y1 * 64 + x0] * (1 - ax) + sm[y1 * 64 + x1] * ax) * ay;
       }
       return {
-        W: W, H: H, scale: scale, tz: t0.z, lo: lo, hi: hi,
+        W: W, H: H, scale: scale, tz: t0.z, vz: v.z, lo: lo, hi: hi,
         tilePxPerCss: step * scale,
         mPerTilePx: 40075016.686 * Math.cos(v.lat * Math.PI / 180) / (256 * Math.pow(2, t0.z)),
         elevPx: elevPx,
@@ -1239,6 +1311,7 @@
         return true;
       },
       attach: function (c, l) { mapCanvas = c; layer = l; drawn = null; gpu = undefined; base = null; draw(); },
+      renderEmbed: renderEmbed,
       update: function () { if (!moving) draw(); },
       invalidate: function () { draw(); },
       onDragStart: function () { dragWrap0 = wrapXY(); ownLive = [0, 0]; requestAnimationFrame(tick); },
@@ -1395,7 +1468,26 @@
   // ---- Storage sync ----
   // sea-creature woodcuts for the fantasy drawings (packaged with the extension)
   RSDecor.loadSprites(function (p) { return chrome.runtime.getURL(p); }, function () { if (RSDecor.wanted(state)) Height.refresh(); });
-  rsLoad(function (s) { state = s; apply(); scan(); });
+  RSDecor.trailSource(function (z, x, y) {
+    return new Promise(function (res, rej) {
+      chrome.runtime.sendMessage({ type: "rs-vt", z: z, x: x, y: y }, function (r) {
+        if (chrome.runtime.lastError || !r || !r.ok) rej(r && r.error); else res(r.data);
+      });
+    });
+  }, function () { if (state.trails === "on") Height.refresh(); });
+  var embedReq = new Map(); // canvas id -> last request, redrawn when settings change
+  function embedDraw(id) {
+    var q = embedReq.get(id), cv = document.querySelector('canvas.rs-embed[data-rs-id="' + id + '"]');
+    if (!q || !cv) return;
+    Height.renderEmbed(cv, { lat: q.lat, lng: q.lng, z: q.z }, q.w, q.h);
+  }
+  if (EMBED) window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (e.source !== window || !d || d.__rs !== "embed") return;
+    embedReq.set(d.id, d);
+    if (state) embedDraw(d.id);
+  });
+  rsLoad(function (s) { state = s; apply(); scan(); embedReq.forEach(function (q, id) { embedDraw(id); }); });
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area !== "local") return;
     if (changes.rs_settings) state = Object.assign({}, RS_DEFAULTS, changes.rs_settings.newValue);
@@ -1409,5 +1501,6 @@
     // status and progress writes don't change how the map looks
     if (!changes.rs_settings && !changes.rs_compare) return;
     apply();
+    embedReq.forEach(function (q, id) { embedDraw(id); });
   });
 })();

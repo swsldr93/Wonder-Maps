@@ -48,6 +48,7 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 |---|---|
 | **Roads & labels** | *On top* (default): the relief sits underneath Google's map, and only Google's roads, text, icons and water are kept on top, in their own colours. *Blended*: the relief is multiplied over the whole map, as in earlier versions. |
 | **Save area** | Pick a region (around this view, Sydney & Blue Mountains, a state, Australia, New Zealand) and full or half detail. Its elevation downloads to this computer in the background (it carries on after a restart), so the relief there never waits on the network. Shows progress and size; pause, resume or delete. Below it, a speed readout shows how long the last redraw waited for tiles and drew. |
+| **Hiking trails** | *Show* (default) draws walking tracks, steps, bridleways and fire trails from OpenStreetMap from zoom 13, in the style's own ink: red dashes on most styles, a dotted route on Fantasy. Trail data comes from OpenFreeMap and is cached; a credit line appears on the map while trails are shown. |
 | **Drawings** | *Fantasy* adds the Fantasy Realm drawings (mountains, coast ripples, sea creatures, compass) to any style. |
 | **Paper grain** and **Paper wear** | Side by side in the main panel. Wear runs 0 to 11 on any style and simply ages the sheet: handmade-paper texture (fibres, laid and chain lines), blotchy mottling, yellowing, darker edges, foxing, tide-marked stains, fold and crumple creases, coffee rings and ink splatter, getting older with each step. Marks pan with the map; folds and edge darkening stay with the screen. |
 | **Save picture** | Saves the current view as a PNG with Google's search box, panels and buttons hidden, so only the styled map and its drawings are in the picture. Named after the style and place. If you share it publicly, credit the map data to Google. |
@@ -111,6 +112,12 @@ Recolour works by building masks from Google's fixed palette: water is distinctl
 ## Data
 
 Elevation: [Mapterhorn](https://mapterhorn.com) (© Mapterhorn; sources listed at [mapterhorn.com/attribution](https://mapterhorn.com/attribution)), global 30 m Copernicus data plus finer regional data. Fallback: Terrain Tiles on AWS Open Data (Tilezen/Mapzen), compiled from SRTM, GMTED2010, NED, ETOPO1 and other public sources.
+
+Hiking trails: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
+
+## Personal build: maps embedded in other sites (experimental)
+
+`python3 tools/make_personal.py` writes a separate copy to `dist/personal` that also runs on the sites listed in that script (currently domain.com.au). A small script in the page (`embed-hook.js`) finds the page's Google map and adds a relief layer through Google's own overlay system, blended over the map (embedded maps bake their labels into the map images, so the "On top" mode isn't available there). Load it with Load unpacked. It is not part of the store version.
 
 ## Image credits
 
