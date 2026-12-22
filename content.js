@@ -1212,6 +1212,7 @@
     return {
       onTrackpad: onTrackpad,
       setAreas: function (a) { areas = a || []; drawn = null; if (!moving) draw(); },
+      refresh: function () { drawn = null; if (!moving) draw(); },
       onWheelNotch: function (dir, cx, cy) {
         // only if there's a relief on screen to stretch
         if (!layer || !drawn || !layer.classList.contains("rs-show") && !zs) return false;
@@ -1364,6 +1365,8 @@
   }, 150);
 
   // ---- Storage sync ----
+  // sea-creature woodcuts for the fantasy drawings (packaged with the extension)
+  RSDecor.loadSprites(function (p) { return chrome.runtime.getURL(p); }, function () { if (RSDecor.wanted(state)) Height.refresh(); });
   rsLoad(function (s) { state = s; apply(); scan(); });
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area !== "local") return;

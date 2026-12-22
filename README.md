@@ -37,7 +37,7 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Coloured Pencil** | Crayon colours on white paper, dark graphite shading |
 | **Motor Atlas** | 1950s road atlas: flat pastel layer tints, mint to lilac |
 | **Linocut** | Bold carved relief, black ink on kraft paper |
-| **Fantasy Realm** | An old hand-drawn sea chart in the manner of the 16th-century Scandinavian charts (Olaus Magnus's Carta Marina): mottled vellum, a ruled border, wave-hatched seas with rhumb lines from wind roses, hand-coloured coasts, shaded mountains where the real ranges are, sea creatures and ships in open water, water washed in teal and roads and labels in sepia ink, printed into the paper |
+| **Fantasy Realm** | An old hand-drawn chart: mottled vellum, a ruled border, wave-hatched seas, one compass rose with rhumb lines, hand-coloured coasts, mountain ranges drawn as massed hatched peaks along the real ridgelines, a few genuine 16th-century sea monsters (woodcuts from Olaus Magnus's Carta Marina, 1539) in open water, teal-washed water, and roads and labels in sepia ink printed into the paper |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
@@ -49,7 +49,7 @@ Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, 
 | **Roads & labels** | *On top* (default): the relief sits underneath Google's map, and only Google's roads, text, icons and water are kept on top, in their own colours. *Blended*: the relief is multiplied over the whole map, as in earlier versions. |
 | **Save area** | Pick a region (around this view, Sydney & Blue Mountains, a state, Australia, New Zealand) and full or half detail. Its elevation downloads to this computer in the background (it carries on after a restart), so the relief there never waits on the network. Shows progress and size; pause, resume or delete. Below it, a speed readout shows how long the last redraw waited for tiles and drew. |
 | **Drawings** | *Fantasy* adds the Fantasy Realm drawings (mountains, coast ripples, sea creatures, compass) to any style. |
-| **Paper wear** | 0 to 11, for any style. Aged, blotchy paper and foxing first, then tide-marked stains, soft fold creases and coffee rings (4), crumple creases (5), ink splatter (6), torn edges with a pale fibrous rim and browned band (7), large water stains (8), scorch marks (10) and burnt-through holes and a tear (11). Marks are tied to the map, so they pan with it; folds, creases and torn edges stay with the screen, like the edges of the sheet. |
+| **Paper grain** and **Paper wear** | Side by side in the main panel. Wear runs 0 to 11 on any style: aged, blotchy paper and foxing, then tide-marked stains, fold creases and coffee rings (4), crumple creases (5), ink splatter (6), a torn edge with loose fibres over a wooden desk (7), bigger bites out of it (8), scorched and charred edges with ash (9-10), burnt-through holes and a tear (11). Marks pan with the map; folds and edges stay with the screen, like the edges of the sheet. |
 | **My presets** | Save the current look under a name. Click to apply; click × twice to delete. |
 | **Filters** (Advanced) | Original, Deep Relief, Topo Paper, Outback, Eucalypt, Bathymetry, Golden Hour, Teal & Orange, Hypsometric, Alpine, Night Ops, Blueprint, Ink Print, Mono Atlas |
 | **Light** | Brightness, contrast, whites, midtones, blacks |
@@ -110,6 +110,10 @@ Recolour works by building masks from Google's fixed palette: water is distinctl
 ## Data
 
 Elevation: [Mapterhorn](https://mapterhorn.com) (© Mapterhorn; sources listed at [mapterhorn.com/attribution](https://mapterhorn.com/attribution)), global 30 m Copernicus data plus finer regional data. Fallback: Terrain Tiles on AWS Open Data (Tilezen/Mapzen), compiled from SRTM, GMTED2010, NED, ETOPO1 and other public sources.
+
+## Image credits
+
+Sea creatures: woodcut details from Olaus Magnus, *Carta Marina* (1539), public domain; scan from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Carta_Marina.jpeg).
 
 ## Licence
 

@@ -183,239 +183,146 @@ var RSDecor = (function () {
     g.stroke(); g.restore();
   }
 
-  // Rhumb lines: straight compass lines radiating from wind roses out at sea (old sea charts).
-  function rhumbs(g, info, cg, k, ink, red) {
-    if (!cg.anySea) return [];
-    var big = 900 * info.tilePxPerCss, a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H), roses = [];
-    var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
-    for (var by = by0; by <= by1; by++) for (var bx = bx0; bx <= bx1; bx++) {
-      if (hash(bx, by, 601) > 0.7) continue;
-      var p = info.fromWorld((bx + 0.25 + hash(bx, by, 602) * 0.5) * big, (by + 0.25 + hash(bx, by, 603) * 0.5) * big);
-      var ds = seaDist(cg, p[0], p[1]);
-      if (ds < 0 && !(p[0] < 0 || p[1] < 0 || p[0] > info.W || p[1] > info.H)) continue; // on land, in view
-      if (ds >= 0 && ds < 12) continue;
-      roses.push(p);
-    }
-    var L = Math.hypot(info.W, info.H) * 1.5;
-    g.save(); g.lineWidth = 0.6 * k;
-    roses.forEach(function (p) {
-      for (var i = 0; i < 32; i++) {
-        var a = i / 32 * Math.PI * 2;
-        g.strokeStyle = i % 4 === 0 ? ink : (i % 2 === 0 ? red : rgba("#3f6b4c", 1));
-        g.globalAlpha = i % 4 === 0 ? 0.34 : 0.24;
-        g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + Math.cos(a) * L, p[1] + Math.sin(a) * L); g.stroke();
-      }
-    });
-    g.restore();
-    return roses;
-  }
-
   // ================= Mountains =================
-  // Shaded hummocks seen side-on: an ink outline, a brown wash and hatching on the shadow side,
-  // filled with paper so ones behind are hidden.
+  // In the manner of classic hand-drawn fantasy maps: peaks seen side-on, a clean lit face on
+  // the left, the right face shaded with close hatching running down the slope, a crisp outline
+  // with a notch or two on the ridge, peaks overlapping back to front along the real ridgelines.
+  function peakPath(r, x, y, h, w) {
+    var ax = x + wob(r, w * 0.08), ay = y - h;
+    var lx = x - w * (0.48 + r() * 0.1), rx = x + w * (0.48 + r() * 0.12);
+    // left ridge with a shoulder, right ridge with a notch
+    var l1 = [lx + (ax - lx) * 0.45 + wob(r, w * 0.04), y - h * (0.42 + r() * 0.12)];
+    var l2 = [lx + (ax - lx) * 0.8, y - h * (0.82 + r() * 0.06)];
+    var r1 = [ax + (rx - ax) * 0.22, y - h * (0.8 + r() * 0.05)];
+    var r2 = [ax + (rx - ax) * 0.34, y - h * (0.84 + r() * 0.06)];
+    var r3 = [ax + (rx - ax) * 0.62, y - h * (0.42 + r() * 0.12)];
+    return { L: [[lx, y], l1, l2, [ax, ay]], R: [[ax, ay], r1, r2, r3, [rx, y]], ax: ax, ay: ay, lx: lx, rx: rx };
+  }
+  function polyPath(g, pts) { g.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); }
   function mountain(g, r, x, y, h, w, k, ink, paperCol, wash) {
-    var ax = x + wob(r, w * 0.12), ay = y - h;
-    var lx = x - w / 2, rx = x + w / 2;
-    var sh = r() < 0.5, sx = sh ? x - w * 0.28 : x + w * 0.28, sy = y - h * (0.45 + r() * 0.15);
-    var pts = sh ? [[lx, y], [sx, sy], [ax, ay], [rx, y]] : [[lx, y], [ax, ay], [sx, sy], [rx, y]];
-    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
-    for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
-    g.closePath(); g.fillStyle = paperCol; g.fill();
-    // wash over the shadow side
-    g.beginPath(); g.moveTo(ax, ay); g.lineTo(rx, y); g.lineTo(ax - w * 0.05, y); g.closePath();
-    g.fillStyle = wash; g.fill();
-    g.strokeStyle = ink;
-    inkLine(g, r, pts, 1.3 * k, 0.6 * k);
-    var n = Math.max(2, Math.round(h / (3 * k)));
-    for (var t = 1; t <= n; t++) {
-      var f = t / (n + 1), px = ax + (rx - ax) * f, py = ay + (y - ay) * f;
-      var len = (y - py) * (0.55 + r() * 0.3);
-      inkLine(g, r, [[px, py + 1 * k], [px - len * 0.35, py + len]], 0.75 * k, 0.4 * k);
+    var P = peakPath(r, x, y, h, w);
+    // body in paper colour hides peaks behind
+    g.beginPath(); polyPath(g, P.L.concat(P.R.slice(1))); g.closePath(); g.fillStyle = paperCol; g.fill();
+    // shadow face: wash, then hatching parallel to the left ridge, running down the slope
+    var face = [[P.ax, P.ay]].concat(P.R.slice(1)).concat([[x + w * 0.04, y]]);
+    g.beginPath(); polyPath(g, face); g.closePath(); g.fillStyle = wash; g.fill();
+    g.save(); g.beginPath(); polyPath(g, face); g.closePath(); g.clip();
+    g.strokeStyle = ink; g.lineWidth = 0.7 * k; g.globalAlpha = 0.85;
+    var dx = P.ax - P.lx, dy = P.ay - y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    var step = Math.max(1.6 * k, w / 11);
+    g.beginPath();
+    for (var t = P.ax - w * 0.1; t < P.rx + w * 0.5; t += step) {
+      var x0 = t + wob(r, 0.3 * k), y0 = P.ay - 2 * k;
+      g.moveTo(x0, y0); g.lineTo(x0 - ux * h * 1.6, y0 - uy * h * 1.6);
     }
-    inkLine(g, r, [[ax, ay + 2 * k], [ax - w * 0.08, ay + h * 0.35]], 0.7 * k, 0.4 * k);
-    // a short ground shadow to the right, so they sit on the paper
-    inkLine(g, r, [[x + w * 0.1, y + 1.2 * k], [x + w * 0.75, y + 1.2 * k]], 0.6 * k, 0.3 * k);
+    g.stroke(); g.restore();
+    // a few short strokes on the lit face, near the ridge
+    g.strokeStyle = ink; g.globalAlpha = 0.6; g.lineWidth = 0.6 * k;
+    for (var j = 0; j < 2; j++) { var f = 0.35 + j * 0.25, px = P.lx + (P.ax - P.lx) * f, py = y + (P.ay - y) * f; inkLine(g, r, [[px + 1.5 * k, py + 1 * k], [px + 1.5 * k + w * 0.06, py + h * 0.22]], 0.6 * k, 0.3 * k); }
+    g.globalAlpha = 1;
+    // outline: heavier on the shadow side
+    inkLine(g, r, P.L, 1.25 * k, 0.35 * k);
+    inkLine(g, r, P.R, 1.55 * k, 0.35 * k);
+    // the ridge line dropping from the summit into the face
+    inkLine(g, r, [[P.ax, P.ay + 1 * k], [P.ax + w * 0.05, P.ay + h * 0.45], [x + w * 0.04, y - h * 0.05]], 0.9 * k, 0.4 * k);
   }
   function hill(g, r, x, y, h, w, k, ink, paperCol, wash) {
-    g.beginPath(); g.moveTo(x - w / 2, y);
-    g.quadraticCurveTo(x, y - h * 2, x + w / 2, y);
-    g.closePath(); g.fillStyle = paperCol; g.fill();
-    g.beginPath(); g.moveTo(x, y - h * 0.95); g.quadraticCurveTo(x + w * 0.35, y - h, x + w / 2, y); g.lineTo(x, y); g.closePath(); g.fillStyle = wash; g.fill();
-    g.strokeStyle = ink;
-    g.beginPath(); g.moveTo(x - w / 2, y); g.quadraticCurveTo(x + wob(r, w * 0.1), y - h * 2, x + w / 2, y);
-    g.lineWidth = 1.1 * k; g.stroke();
-    for (var t = 0; t < 3; t++) {
-      var px = x + w * (0.08 + t * 0.12);
-      inkLine(g, r, [[px, y - h * (0.8 - t * 0.22)], [px - w * 0.05, y - 1 * k]], 0.65 * k, 0.3 * k);
-    }
+    var top = y - h * 2;
+    g.beginPath(); g.moveTo(x - w / 2, y); g.bezierCurveTo(x - w * 0.3, top, x + w * 0.25, top, x + w / 2, y); g.closePath();
+    g.fillStyle = paperCol; g.fill();
+    g.save(); g.clip();
+    g.strokeStyle = ink; g.lineWidth = 0.6 * k; g.globalAlpha = 0.75;
+    g.beginPath();
+    for (var t = x + w * 0.02; t < x + w * 0.6; t += Math.max(1.6 * k, w / 9)) { g.moveTo(t, top); g.lineTo(t - w * 0.18, y); }
+    g.stroke(); g.restore(); g.globalAlpha = 1;
+    g.strokeStyle = ink; g.beginPath(); g.moveTo(x - w / 2, y); g.bezierCurveTo(x - w * 0.3 + wob(r, 1), top, x + w * 0.25, top, x + w / 2, y);
+    g.lineWidth = 1.2 * k; g.stroke();
   }
-  // ---- sea creatures and ships (original drawings, simple ink line work) ----
-  function ripples(g, r, x, y, w, k) {
-    for (var t = 0; t < 3; t++) {
-      var yy = y + t * 3.2 * k, ww = w * (1 - t * 0.22);
-      g.beginPath();
-      for (var u = 0; u <= 1.001; u += 0.1) {
-        var px = x - ww / 2 + ww * u, py = yy + Math.sin(u * Math.PI * 4 + t) * 1.2 * k;
-        if (u === 0) g.moveTo(px, py); else g.lineTo(px, py);
-      }
-      g.globalAlpha = 0.7 - t * 0.2; g.lineWidth = 0.8 * k; g.stroke();
-    }
-    g.globalAlpha = 1;
-  }
-  function serpent(g, r, x, y, k, flip, ink, paper) {
-    var s = 1.6 * k, dir = flip ? -1 : 1;
-    g.save(); g.translate(x, y); g.scale(dir, 1);
-    g.strokeStyle = ink; g.fillStyle = paper; g.lineCap = "round"; g.lineJoin = "round";
-    // three coils rising from the water
-    for (var c = 0; c < 3; c++) {
-      var cx = (-30 + c * 18) * s, h = (12 - c * 2) * s, w = 12 * s;
-      g.beginPath(); g.moveTo(cx - w / 2, 0); g.bezierCurveTo(cx - w / 2, -h, cx + w / 2, -h, cx + w / 2, 0);
-      g.lineTo(cx + w / 2 - 3.5 * s, 0); g.bezierCurveTo(cx + w / 2 - 3.5 * s, -h + 4 * s, cx - w / 2 + 3.5 * s, -h + 4 * s, cx - w / 2 + 3.5 * s, 0);
-      g.closePath(); g.fill(); g.lineWidth = 1.1 * k; g.stroke();
-      // spines
-      for (var sp = 0; sp < 3; sp++) { var a = Math.PI * (0.3 + sp * 0.2); g.beginPath(); g.moveTo(cx - Math.cos(a) * w * 0.45, -Math.sin(a) * h * 0.95); g.lineTo(cx - Math.cos(a) * w * 0.6, -Math.sin(a) * h * 1.25); g.lineWidth = 0.9 * k; g.stroke(); }
-    }
-    // neck and head
-    var hx = 26 * s;
-    g.beginPath(); g.moveTo(14 * s, 0); g.bezierCurveTo(16 * s, -16 * s, 22 * s, -24 * s, hx, -22 * s);
-    g.lineTo(hx + 9 * s, -24 * s); g.lineTo(hx + 4 * s, -19.5 * s); g.lineTo(hx + 8 * s, -16 * s);
-    g.bezierCurveTo(hx - 2 * s, -16 * s, 22 * s, -10 * s, 19 * s, 0); g.closePath(); g.fill(); g.lineWidth = 1.1 * k; g.stroke();
-    g.beginPath(); g.arc(hx + 1 * s, -21 * s, 0.9 * k, 0, 7); g.fillStyle = ink; g.fill();
-    // tail flick
-    g.beginPath(); g.moveTo(-42 * s, 0); g.quadraticCurveTo(-48 * s, -8 * s, -44 * s, -13 * s); g.lineWidth = 1.2 * k; g.stroke();
-    g.restore();
-    ripples(g, r, x, y + 1 * k, 95 * k, k);
-  }
-  function whale(g, r, x, y, k, flip, ink, paper) {
-    var s = 1.5 * k;
-    g.save(); g.translate(x, y); g.scale(flip ? -1 : 1, 1);
-    g.strokeStyle = ink; g.fillStyle = paper; g.lineCap = "round"; g.lineJoin = "round";
-    g.beginPath(); g.moveTo(-26 * s, 0);
-    g.bezierCurveTo(-24 * s, -14 * s, 14 * s, -16 * s, 24 * s, -4 * s);
-    g.quadraticCurveTo(26 * s, 0, 20 * s, 0); g.closePath(); g.fill(); g.lineWidth = 1.2 * k; g.stroke();
-    // flukes
-    g.beginPath(); g.moveTo(-26 * s, -1 * s); g.lineTo(-34 * s, -10 * s); g.lineTo(-30 * s, -3 * s); g.lineTo(-38 * s, -2 * s); g.closePath(); g.fill(); g.stroke();
-    // eye, mouth line, belly lines
-    g.beginPath(); g.arc(15 * s, -5 * s, 0.9 * k, 0, 7); g.fillStyle = ink; g.fill();
-    g.beginPath(); g.moveTo(22 * s, -2.5 * s); g.quadraticCurveTo(14 * s, -1 * s, 8 * s, -2 * s); g.lineWidth = 0.8 * k; g.stroke();
-    for (var b = 0; b < 4; b++) { g.beginPath(); g.moveTo((-8 + b * 6) * s, -1.5 * s); g.lineTo((-4 + b * 6) * s, -5 * s); g.stroke(); }
-    // spout
-    for (var sp = -1; sp <= 1; sp++) { g.beginPath(); g.moveTo(8 * s, -13 * s); g.quadraticCurveTo((8 + sp * 3) * s, -22 * s, (8 + sp * 8) * s, -21 * s); g.lineWidth = 0.9 * k; g.stroke(); }
-    g.restore();
-    ripples(g, r, x, y + 1 * k, 85 * k, k);
-  }
-  function kraken(g, r, x, y, k, flip, ink, paper) {
-    var s = 1.5 * k;
-    g.save(); g.translate(x, y); g.scale(flip ? -1 : 1, 1);
-    g.strokeStyle = ink; g.fillStyle = paper; g.lineCap = "round";
-    var arms = [[-28, 16, -1], [-14, 24, 1], [2, 20, -1], [16, 26, 1], [28, 15, -1]];
-    arms.forEach(function (a) {
-      var bx = a[0] * s, h = a[1] * s, curl = a[2];
-      // tapering arm: several strokes of decreasing width
-      for (var t = 0; t < 7; t++) {
-        var u0 = t / 7, u1 = (t + 1) / 7;
-        function pt(u) { return [bx + Math.sin(u * 3.2) * 6 * s * curl, -h * u + Math.cos(u * 5) * 1.5 * s]; }
-        var p0 = pt(u0), p1 = pt(u1);
-        g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]);
-        g.lineWidth = (3.6 - t * 0.45) * k; g.strokeStyle = ink; g.stroke();
-        g.lineWidth = Math.max(0.1, (2.2 - t * 0.35) * k); g.strokeStyle = paper; g.stroke();
-      }
-      // curled tip
-      var tip = [bx + Math.sin(3.2) * 6 * s * curl, -h + Math.cos(5) * 1.5 * s];
-      g.beginPath(); g.arc(tip[0] + 2.5 * s * curl, tip[1], 2.5 * s, Math.PI, Math.PI * (curl > 0 ? 2.6 : -0.6), curl < 0);
-      g.lineWidth = 0.9 * k; g.strokeStyle = ink; g.stroke();
+
+  // ---- sea creatures: woodcuts from Olaus Magnus's Carta Marina (1539), public domain ----
+  var SPRITES = [], spritesReady = false;
+  function loadSprites(urlFor, done) {
+    var names = ["serpent", "maned", "ziphius", "swine", "swallow"], left = names.length;
+    names.forEach(function (n) {
+      var im = new Image();
+      im.onload = im.onerror = function () { if (im.naturalWidth) SPRITES.push({ name: n, img: im }); if (!--left) { spritesReady = true; if (done) done(); } };
+      im.src = urlFor("img/creatures/" + n + ".png");
     });
-    g.restore();
-    ripples(g, r, x, y + 1 * k, 95 * k, k);
   }
-  function ship(g, r, x, y, k, flip, ink, paper) {
-    var s = 1.5 * k;
-    g.save(); g.translate(x, y); g.scale(flip ? -1 : 1, 1);
-    g.strokeStyle = ink; g.fillStyle = paper; g.lineCap = "round"; g.lineJoin = "round";
-    g.beginPath(); g.moveTo(-18 * s, -6 * s); g.lineTo(18 * s, -7 * s); g.quadraticCurveTo(14 * s, 1 * s, 0, 1 * s); g.quadraticCurveTo(-14 * s, 1 * s, -18 * s, -6 * s); g.closePath(); g.fill(); g.lineWidth = 1.2 * k; g.stroke();
-    for (var p = 0; p < 2; p++) { g.beginPath(); g.moveTo(-14 * s, (-3.5 + p * 2) * s); g.lineTo(14 * s, (-4 + p * 2) * s); g.lineWidth = 0.6 * k; g.stroke(); }
-    [[-6, 30], [7, 24]].forEach(function (m) {
-      var mx = m[0] * s, mh = m[1] * s;
-      g.beginPath(); g.moveTo(mx, -6 * s); g.lineTo(mx, -6 * s - mh); g.lineWidth = 1 * k; g.stroke();
-      for (var sl = 0; sl < 2; sl++) {
-        var top = -6 * s - mh + 3 * s + sl * mh * 0.45, bot = top + mh * 0.38, hw = (9 - sl * 1.5) * s;
-        g.beginPath(); g.moveTo(mx - hw, top); g.quadraticCurveTo(mx, top - 2 * s, mx + hw, top);
-        g.quadraticCurveTo(mx + hw + 3 * s, (top + bot) / 2, mx + hw, bot); g.quadraticCurveTo(mx, bot + 2 * s, mx - hw, bot);
-        g.quadraticCurveTo(mx - hw + 3 * s, (top + bot) / 2, mx - hw, top); g.closePath(); g.fill(); g.lineWidth = 0.9 * k; g.stroke();
-      }
-      g.beginPath(); g.moveTo(mx, -6 * s - mh); g.lineTo(mx + 6 * s, -4 * s - mh); g.lineTo(mx, -2.5 * s - mh); g.lineWidth = 0.8 * k; g.stroke();
-    });
-    g.restore();
-    ripples(g, r, x, y + 2 * k, 70 * k, k);
-  }
-  var CREATURES = [serpent, whale, kraken, ship, ship, whale];
 
   function fantasy(g, info, s) {
     var k = info.scale, ink = s.decorInk || "#3a2a1c", paperCol = s.decorPaper || s.neutralColor || "#efe2c4";
-    var wash = rgba(s.decorWash || "#8a6234", 0.3), red = s.decorRed || "#9b3a26";
+    var wash = rgba(s.decorWash || "#8a6234", 0.22);
     var tz = info.tz, mpp = info.mPerTilePx;
     g.save();
     g.lineCap = "round"; g.lineJoin = "round";
     paper(g, info, s, 0.8 + (s.paperWear || 0) * 0.07);
     var cg = coastGrid(info);
     coastWash(g, info, cg, s.decorCoast || "#7f9a4f", s.decorSea || "#5f9493");
-    var roses = rhumbs(g, info, cg, k, ink, red);
     seaHatch(g, info, cg, k, ink);
     waterLines(g, cg, k, ink);
 
-    // mountains and hills from the real terrain, on a world-fixed grid ~24 screen px apart.
-    // A spot counts by how far it rises above the lowest ground within ~3 cells, in metres, so
-    // only real ranges get mountains (not every slope once zoomed in).
-    var cellCss = 24, cell = cellCss * info.tilePxPerCss, glyphs = [];
+    // ---- mountains along the real ridgelines ----
+    // Sample a world-fixed grid ~15 screen px apart. A sample becomes a peak if it rises well
+    // above the low ground within ~3 cells AND is the highest of its neighbours, so peaks land
+    // on summits and ridge crests and chain along ranges; lesser rises become foothills.
+    var cellCss = 14, cell = cellCss * info.tilePxPerCss;
     var mPerCss = info.tilePxPerCss * mpp, zoomIn = Math.max(0, Math.min(1, (15.5 - tz) / 3.5));
     var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
-    var cx0 = Math.floor(a0[0] / cell) - 1, cx1 = Math.ceil(a1[0] / cell) + 1, cy0 = Math.floor(a0[1] / cell) - 1, cy1 = Math.ceil(a1[1] / cell) + 2;
-    for (var cy = cy0; cy <= cy1 && zoomIn > 0; cy++) for (var cx = cx0; cx <= cx1; cx++) {
-      var h0 = hash(cx, cy, tz * 7 + 1);
-      var wx = (cx + 0.15 + h0 * 0.7) * cell, wy = (cy + 0.15 + hash(cx, cy, tz * 7 + 2) * 0.7) * cell;
-      var p = info.fromWorld(wx, wy), e = info.elevPx(p[0], p[1]);
-      if (!(e > 0.5)) continue;
-      if (hash(cx, cy, tz * 7 + 3) > zoomIn) continue;
-      var mn = e, mx = e;
-      for (var ring = 1; ring <= 3; ring++) for (var t = 0; t < 8; t++) {
-        var an = t * 0.785 + ring * 0.3, rr = info.scale * cellCss * ring;
-        var ee = info.elevPx(p[0] + Math.cos(an) * rr, p[1] + Math.sin(an) * rr);
-        if (ee === ee) { mn = Math.min(mn, ee); mx = Math.max(mx, ee); }
+    var cx0 = Math.floor(a0[0] / cell) - 2, cx1 = Math.ceil(a1[0] / cell) + 2, cy0 = Math.floor(a0[1] / cell) - 2, cy1 = Math.ceil(a1[1] / cell) + 4;
+    var nx = cx1 - cx0 + 1, ny = cy1 - cy0 + 1, glyphs = [];
+    if (zoomIn > 0 && nx * ny < 40000) {
+      var E = new Float32Array(nx * ny), PX = new Float32Array(nx * ny), PY = new Float32Array(nx * ny);
+      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+        var cx = cx0 + i, cy = cy0 + j, q = j * nx + i;
+        var p = info.fromWorld((cx + 0.2 + hash(cx, cy, tz * 7 + 1) * 0.6) * cell, (cy + 0.2 + hash(cx, cy, tz * 7 + 2) * 0.6) * cell);
+        PX[q] = p[0]; PY[q] = p[1]; E[q] = info.elevPx(p[0], p[1]);
       }
-      var top = (e - mn) / Math.max(1, mx - mn);
-      var need = Math.max(60, Math.min(350, 0.05 * mPerCss * cellCss * 3));
-      var sc = (e - mn) / need;
-      if (sc > 1.7 && top > 0.5) glyphs.push({ x: p[0], y: p[1], m: true, sz: Math.min(1.6, 0.6 + sc * 0.12), h: h0 });
-      else if (sc > 1 && top > 0.45) glyphs.push({ x: p[0], y: p[1], m: false, sz: Math.min(1.2, 0.6 + sc * 0.15), h: h0 });
+      var need = Math.max(60, Math.min(350, 0.05 * mPerCss * 24 * 3));
+      for (j = 2; j < ny - 2; j++) for (i = 2; i < nx - 2; i++) {
+        q = j * nx + i; var e = E[q];
+        if (!(e > 0.5)) continue;
+        var mn = e, mx = e;
+        for (var dj = -3; dj <= 3; dj++) for (var di = -3; di <= 3; di++) {
+          var jj = j + dj, ii = i + di; if (jj < 0 || ii < 0 || jj >= ny || ii >= nx) continue;
+          var v = E[jj * nx + ii]; if (v !== v) continue;
+          if (v < mn) mn = v; if (v > mx) mx = v;
+        }
+        // "top": how near this spot is to the local crest (1 = the highest point around)
+        var sc = (e - mn) / need, top = (e - mn) / Math.max(1, mx - mn), hh = hash(cx0 + i, cy0 + j, tz * 7 + 3);
+        if (hh > zoomIn) continue;
+        if (sc > 1.5 && top > 0.6) glyphs.push({ x: PX[q], y: PY[q], m: true, sz: Math.min(1.8, 0.5 + sc * 0.12 + top * 0.3), h: hash(cx0 + i, cy0 + j, 77) });
+        else if (sc > 0.8 && top > 0.5 && hh < 0.45) glyphs.push({ x: PX[q], y: PY[q], m: false, sz: Math.min(1.2, 0.6 + sc * 0.2), h: hash(cx0 + i, cy0 + j, 78) });
+      }
     }
     glyphs.sort(function (a, b) { return a.y - b.y; });
     glyphs.forEach(function (gl) {
       var r = rng(gl.h);
-      if (gl.m) mountain(g, r, gl.x, gl.y + 6 * k, (12 + 10 * gl.sz) * k, (16 + 8 * gl.sz) * k, k, ink, paperCol, wash);
-      else hill(g, r, gl.x, gl.y + 4 * k, (4 + 3 * gl.sz) * k, (14 + 6 * gl.sz) * k, k, ink, paperCol, wash);
+      if (gl.m) mountain(g, r, gl.x, gl.y + 8 * k, (14 + 16 * gl.sz) * k, (18 + 13 * gl.sz) * k, k, ink, paperCol, wash);
+      else hill(g, r, gl.x, gl.y + 4 * k, (3.5 + 3 * gl.sz) * k, (14 + 8 * gl.sz) * k, k, ink, paperCol, wash);
     });
 
-    // wind roses where the rhumb lines meet
-    roses.forEach(function (p) { if (p[0] > -60 && p[1] > -60 && p[0] < info.W + 60 && p[1] < info.H + 60) compass(g, p[0], p[1], 30 * k, ink, paperCol, red, false); });
-
-    // sea creatures and ships in open water: world cells ~300 px apart, only with clear sea around
-    var big = 300 * info.tilePxPerCss;
-    var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
-    for (var by = by0; by <= by1; by++) for (var bx = bx0; bx <= bx1; bx++) {
-      var hh = hash(bx, by, tz * 13 + 5);
-      if (hh > 0.8) continue;
-      var sx = (bx + 0.2 + hash(bx, by, tz * 13 + 6) * 0.6) * big, sy = (by + 0.2 + hash(bx, by, tz * 13 + 7) * 0.6) * big;
-      var q = info.fromWorld(sx, sy);
-      var ds = seaDist(cg, q[0], q[1]);
-      if (ds < 0 || ds < 22 * k / cg.cs * 3.5) continue;
-      var clear = true;
-      for (var t2 = 0; t2 < 12 && clear; t2++) {
-        var ang = t2 * 0.5236;
-        if (seaDist(cg, q[0] + Math.cos(ang) * 95 * k, q[1] + Math.sin(ang) * 65 * k) < 0) clear = false;
+    // ---- sea creatures: few, in open water only (world cells ~650 px apart) ----
+    if (spritesReady && SPRITES.length) {
+      var big = 650 * info.tilePxPerCss;
+      var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
+      for (var by = by0; by <= by1; by++) for (var bx = bx0; bx <= bx1; bx++) {
+        if (hash(bx, by, tz * 13 + 5) > 0.55) continue;
+        var q2 = info.fromWorld((bx + 0.2 + hash(bx, by, tz * 13 + 6) * 0.6) * big, (by + 0.2 + hash(bx, by, tz * 13 + 7) * 0.6) * big);
+        var sp = SPRITES[Math.floor(hash(bx, by, 99) * SPRITES.length)];
+        var sw = (110 + hash(bx, by, 97) * 40) * k, sh = sw * sp.img.naturalHeight / sp.img.naturalWidth;
+        var clear = seaDist(cg, q2[0], q2[1]) >= 0;
+        for (var t2 = 0; t2 < 16 && clear; t2++) {
+          var ang = t2 * 0.3927;
+          if (seaDist(cg, q2[0] + Math.cos(ang) * sw * 0.65, q2[1] + Math.sin(ang) * sh * 0.75) < 0) clear = false;
+        }
+        if (!clear) continue;
+        g.save(); g.translate(q2[0], q2[1]);
+        if (hash(bx, by, 98) < 0.5) g.scale(-1, 1);
+        g.globalAlpha = 0.95;
+        g.drawImage(sp.img, -sw / 2, -sh / 2, sw, sh);
+        g.restore();
       }
-      if (!clear || roses.some(function (rp) { return Math.hypot(rp[0] - q[0], rp[1] - q[1]) < 110 * k; })) continue;
-      var r2 = rng(hh), fn = CREATURES[Math.floor(hash(bx, by, 99) * CREATURES.length)];
-      fn(g, r2, q[0], q[1], k * 1.35, hash(bx, by, 98) < 0.5, ink, paperCol);
     }
     g.restore();
   }
@@ -472,13 +379,17 @@ var RSDecor = (function () {
     g.globalAlpha = 1;
   }
   function burn(g, r, x, y, rad, k, hole) {
-    var gr = g.createRadialGradient(x, y, rad * 0.2, x, y, rad * 1.6);
-    gr.addColorStop(0, "rgba(40,22,10,0.85)"); gr.addColorStop(0.45, "rgba(90,50,20,0.55)"); gr.addColorStop(1, "rgba(150,100,50,0)");
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 1.6, 0, 7); g.fill();
-    if (hole) {
-      g.fillStyle = "#1d1611"; stainBlobSolid(g, r, x, y, rad * 0.75);
-      g.strokeStyle = "rgba(20,10,4,0.9)"; g.lineWidth = 1.5 * k; g.stroke();
-    }
+    var n = edgeNoise(Math.floor(r() * 1e6)), pts = [], m = 64;
+    for (var i = 0; i < m; i++) { var a = i / m * 6.2832, rr = rad * (0.85 + 0.35 * n(i * 9)); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.9]); }
+    // scorch spreading out, darkening to char at the edge
+    var gr = g.createRadialGradient(x, y, rad * 0.5, x, y, rad * 2.4);
+    gr.addColorStop(0, "rgba(60,30,10,0.75)"); gr.addColorStop(0.4, "rgba(110,60,22,0.4)"); gr.addColorStop(1, "rgba(150,100,50,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 2.4, 0, 7); g.fill();
+    g.beginPath(); tracePts(g, pts);
+    if (hole) { g.fillStyle = deskPattern(g); g.fill(); }
+    else { g.fillStyle = "rgba(30,15,6,0.55)"; g.fill(); }
+    g.strokeStyle = "rgba(70,35,12,0.6)"; g.lineWidth = 6 * k; g.stroke();
+    g.strokeStyle = "rgba(20,10,4,0.9)"; g.lineWidth = 2.2 * k; g.stroke();
   }
 
   function wear(g, info, s) {
@@ -510,22 +421,114 @@ var RSDecor = (function () {
   }
 
   // ================= Screen-fixed: border, folds, creases, tears, compass =================
-  function edgePath(g, r, w, h, inset, lv, jag) {
-    // a closed outline of the sheet with ragged edges (used to cut the tears and draw the rim)
-    var sides = [[0, 0, w, 0, 0, 1], [w, 0, w, h, -1, 0], [w, h, 0, h, 0, -1], [0, h, 0, 0, 1, 0]];
-    var pts = [];
-    sides.forEach(function (e) {
-      var len = Math.hypot(e[2] - e[0], e[3] - e[1]), n = Math.max(40, Math.round(len / 4));
-      var p1 = r() * 6, p2 = r() * 6, a1 = 6 + r() * 6, a2 = 17 + r() * 10, bites = [];
-      for (var b = 0; b < Math.round((lv - 6) * 0.8 + r()); b++) bites.push([r(), 0.02 + r() * 0.05, inset * (1.5 + r() * 2.5)]);
-      for (var i = 0; i < n; i++) {
-        var u = i / n, x = e[0] + (e[2] - e[0]) * u, y = e[1] + (e[3] - e[1]) * u;
-        var d = inset * (0.55 + 0.25 * Math.sin(u * a1 + p1) + 0.15 * Math.sin(u * a2 + p2)) + inset * jag * r();
-        bites.forEach(function (bt) { var t = (u - bt[0]) / bt[1]; d += bt[2] * Math.exp(-t * t); });
-        pts.push([x + e[4] * d, y + e[5] * d]);
-      }
-    });
+  // Fractal noise along an edge: several octaves of seeded value noise.
+  function edgeNoise(seed) {
+    var oct = [[0.012, 1], [0.035, 0.5], [0.09, 0.25], [0.25, 0.12], [0.7, 0.06]];
+    return function (u) { // u in pixels along the edge
+      var v = 0;
+      oct.forEach(function (o, i) {
+        var x = u * o[0], i0 = Math.floor(x), f = x - i0, a = hash(i0, i, seed), b = hash(i0 + 1, i, seed);
+        f = f * f * (3 - 2 * f); v += (a + (b - a) * f - 0.5) * 2 * o[1];
+      });
+      return v; // about -1.9 .. 1.9
+    };
+  }
+  // Outline of the sheet, inset from the screen edge by a fractal amount; perimeter walked clockwise.
+  function sheetOutline(w, h, depth, rough, seed, bites) {
+    var n = edgeNoise(seed), pts = [], per = 2 * (w + h), step = 2;
+    for (var u = 0; u < per; u += step) {
+      var x, y, nx, ny;
+      if (u < w) { x = u; y = 0; nx = 0; ny = 1; }
+      else if (u < w + h) { x = w; y = u - w; nx = -1; ny = 0; }
+      else if (u < 2 * w + h) { x = w - (u - w - h); y = h; nx = 0; ny = -1; }
+      else { x = 0; y = h - (u - 2 * w - h); nx = 1; ny = 0; }
+      var d = depth * (1 + 0.55 * n(u) * rough);
+      bites.forEach(function (bt) { var t = (u - bt[0]) / bt[1]; if (Math.abs(t) < 3) d += bt[2] * Math.exp(-t * t) * (0.8 + 0.4 * n(u * 3 + 999)); });
+      pts.push([x + nx * Math.max(1, d), y + ny * Math.max(1, d)]);
+    }
     return pts;
+  }
+  function tracePts(g, pts) { g.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
+  var deskCache = null;
+  function deskPattern(g) {
+    if (!deskCache) {
+      var c = document.createElement("canvas"); c.width = 512; c.height = 512;
+      var x = c.getContext("2d"), r = rng(0.913);
+      x.fillStyle = "#2a1d13"; x.fillRect(0, 0, 512, 512);
+      for (var i = 0; i < 140; i++) {
+        var y0 = r() * 512, a = 0.04 + r() * 0.1;
+        x.strokeStyle = r() < 0.5 ? "rgba(0,0,0," + a + ")" : "rgba(120,80,45," + a + ")"; x.lineWidth = 0.6 + r() * 2.5;
+        x.beginPath(); x.moveTo(0, y0);
+        for (var t = 0; t <= 512; t += 32) x.lineTo(t, y0 + Math.sin(t * 0.01 + i) * 6 + wob(r, 1.5));
+        x.stroke();
+      }
+      deskCache = c;
+    }
+    return g.createPattern(deskCache, "repeat");
+  }
+  function edges(g, r, w, h, lv) {
+    var burnt = lv >= 9, depth = 6 + (lv - 7) * 5, bites = [], per = 2 * (w + h);
+    var nb = lv >= 8 ? (lv - 6) * 2 : 1;
+    for (var i = 0; i < nb; i++) bites.push([r() * per, 25 + r() * 70, depth * (1.5 + r() * 3)]);
+    var pts = sheetOutline(w, h, depth, burnt ? 1.4 : 0.9, 31 + lv, bites);
+    // the desk beyond the sheet, with the sheet's shadow falling on it
+    g.save();
+    g.beginPath(); g.rect(-4, -4, w + 8, h + 8); tracePts(g, pts); g.clip("evenodd");
+    g.fillStyle = deskPattern(g); g.fillRect(0, 0, w, h);
+    g.beginPath(); tracePts(g, pts);
+    g.strokeStyle = "rgba(0,0,0,0.35)"; g.lineWidth = 18; g.stroke();
+    g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 7; g.stroke();
+    g.restore();
+    // on the sheet side of the edge
+    g.save();
+    g.beginPath(); tracePts(g, pts); g.clip();
+    if (burnt) {
+      // scorch: a wide uneven brown band, darkening to char at the edge
+      var s2 = sheetOutline(w, h, depth + 10, 2.2, 77 + lv, bites);
+      g.beginPath(); tracePts(g, s2); g.strokeStyle = "rgba(140,85,35,0.22)"; g.lineWidth = 70 + lv * 4; g.stroke();
+      g.beginPath(); tracePts(g, s2); g.strokeStyle = "rgba(110,60,22,0.3)"; g.lineWidth = 34; g.stroke();
+      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(70,35,12,0.55)"; g.lineWidth = 16; g.stroke();
+      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(25,12,5,0.9)"; g.lineWidth = 6; g.stroke();
+      // flecks of ash and char just inside the edge
+      for (i = 0; i < pts.length; i += 3) {
+        if (r() < 0.35) {
+          var p = pts[i], q = pts[(i + 4) % pts.length], nx = -(q[1] - p[1]), ny = q[0] - p[0], L = Math.hypot(nx, ny) || 1, d = 2 + r() * 10;
+          g.fillStyle = r() < 0.6 ? "rgba(20,10,4,0.75)" : "rgba(160,150,140,0.55)";
+          g.beginPath(); g.arc(p[0] + nx / L * d, p[1] + ny / L * d, 0.6 + r() * 1.6, 0, 7); g.fill();
+        }
+      }
+    } else {
+      // torn: a slightly browned band, then the pale torn-through fibres at the very edge
+      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(120,80,35,0.16)"; g.lineWidth = 30; g.stroke();
+      g.beginPath(); tracePts(g, pts); g.strokeStyle = "rgba(250,244,228,0.9)"; g.lineWidth = 5; g.stroke();
+    }
+    g.restore();
+    if (!burnt) {
+      // loose fibres sticking out past the tear
+      g.save(); g.strokeStyle = "rgba(245,238,220,0.75)"; g.lineWidth = 0.6;
+      g.beginPath();
+      for (i = 0; i < pts.length; i += 2) {
+        if (r() < 0.55) {
+          var p2 = pts[i], q2 = pts[(i + 3) % pts.length], ox = q2[1] - p2[1], oy = -(q2[0] - p2[0]), L2 = Math.hypot(ox, oy) || 1, len = 1 + r() * 4, an = wob(r, 0.8);
+          var dx = ox / L2, dy = oy / L2, cs = Math.cos(an), sn = Math.sin(an);
+          g.moveTo(p2[0], p2[1]); g.lineTo(p2[0] + (dx * cs - dy * sn) * len, p2[1] + (dx * sn + dy * cs) * len);
+        }
+      }
+      g.stroke(); g.restore();
+    }
+    if (lv === 11) {
+      // a tear running in from the top, its edges scorched
+      var tx = w * 0.62, ty = 0, left = [[tx - 6, -2]], right = [[tx + 6, -2]];
+      for (var t3 = 0; t3 < 18; t3++) { tx += wob(r, 10) - 1; ty += h * 0.018 + r() * 5; var gap = Math.max(0.5, 12 - t3 * 0.7); left.push([tx - gap / 2 + wob(r, 1), ty]); right.push([tx + gap / 2 + wob(r, 1), ty + wob(r, 2)]); }
+      g.save();
+      g.beginPath(); left.forEach(function (p3, i3) { if (i3) g.lineTo(p3[0], p3[1]); else g.moveTo(p3[0], p3[1]); });
+      for (var qq = right.length - 1; qq >= 0; qq--) g.lineTo(right[qq][0], right[qq][1]);
+      g.closePath();
+      g.strokeStyle = "rgba(90,45,15,0.45)"; g.lineWidth = 14; g.stroke();
+      g.strokeStyle = "rgba(25,12,5,0.85)"; g.lineWidth = 4; g.stroke();
+      g.fillStyle = deskPattern(g); g.fill();
+      g.restore();
+    }
   }
   function frame(cv, w, h, s, dpr) {
     var lv = Math.max(0, Math.min(11, s.paperWear || 0)), fantasyOn = s.decor === "fantasy";
@@ -586,31 +589,21 @@ var RSDecor = (function () {
         g.strokeStyle = "rgba(70,45,20,0.13)"; g.lineWidth = 0.7; g.stroke();
       }
     }
-    // torn edges: browned band inside the tear, a pale fibrous rim, the desk beyond
-    if (lv >= 7) {
-      var inset = 4 + (lv - 7) * 4, pts = edgePath(g, r, w, h, inset, lv, 0.35), desk = "#241a12";
-      g.beginPath(); pts.forEach(function (p, i2) { if (i2) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath();
-      g.save(); g.clip();
-      g.strokeStyle = "rgba(110,70,30,0.22)"; g.lineWidth = 26; g.stroke();
-      g.strokeStyle = "rgba(110,70,30,0.25)"; g.lineWidth = 10; g.stroke();
-      g.restore();
-      g.fillStyle = desk;
-      g.beginPath(); g.rect(-2, -2, w + 4, h + 4);
-      pts.forEach(function (p, i2) { if (i2) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath();
-      g.fill("evenodd");
-      g.beginPath(); pts.forEach(function (p, i2) { if (i2) g.lineTo(p[0] + wob(r, 0.6), p[1] + wob(r, 0.6)); else g.moveTo(p[0], p[1]); }); g.closePath();
-      g.strokeStyle = "rgba(246,236,214,0.85)"; g.lineWidth = 1.6; g.stroke();
-      if (lv === 11) {
-        // a tear running in from the top edge
-        var tx = w * 0.62, ty = 0, left = [[tx, ty]], right = [[tx + 2, ty]];
-        for (var t3 = 0; t3 < 16; t3++) { tx += wob(r, 12) - 1.5; ty += h * 0.017 + r() * 5; var gap = Math.max(1, 10 - t3 * 0.6); left.push([tx, ty]); right.push([tx + gap + r() * 2, ty + wob(r, 2)]); }
-        g.beginPath(); left.forEach(function (p, i2) { if (i2) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); });
-        for (var q = right.length - 1; q >= 0; q--) g.lineTo(right[q][0], right[q][1]);
-        g.closePath(); g.fillStyle = desk; g.fill();
-        g.strokeStyle = "rgba(246,236,214,0.8)"; g.lineWidth = 1.2; g.stroke();
+    // ---- the sheet's edge: torn (7+), scorched (9+), burnt away with a tear (11) ----
+    if (lv >= 7) edges(g, r, w, h, lv);
+    if (fantasyOn) {
+      // one compass rose, with faint rhumb lines running out from it across the chart
+      var cx = w - 95, cy = h - 250, L = Math.hypot(w, h);
+      g.save(); g.lineWidth = 0.6;
+      for (var ri = 0; ri < 32; ri++) {
+        var an = ri / 32 * 6.2832;
+        g.strokeStyle = ri % 4 === 0 ? ink : (ri % 2 === 0 ? (s.decorRed || "#9b3a26") : "#3f6b4c");
+        g.globalAlpha = ri % 4 === 0 ? 0.2 : 0.14;
+        g.beginPath(); g.moveTo(cx + Math.cos(an) * 30, cy + Math.sin(an) * 30); g.lineTo(cx + Math.cos(an) * L, cy + Math.sin(an) * L); g.stroke();
       }
+      g.restore();
+      compass(g, cx, cy, 46, ink, paperCol, s.decorRed || "#9b3a26", true);
     }
-    if (fantasyOn) compass(g, w - 95, h - 250, 46, ink, paperCol, s.decorRed || "#9b3a26", true);
     return true;
   }
   function compass(g, x, y, R, ink, paperCol, red, withN) {
@@ -644,5 +637,5 @@ var RSDecor = (function () {
   }
   function wanted(s) { return s.decor === "fantasy" || (s.paperWear || 0) > 0; }
 
-  return { draw: draw, frame: frame, wanted: wanted };
+  return { draw: draw, frame: frame, wanted: wanted, loadSprites: loadSprites };
 })();
