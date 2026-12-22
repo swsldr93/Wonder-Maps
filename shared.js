@@ -46,6 +46,7 @@ var RS_DEFAULTS = {
   layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   decor: "off",           // "fantasy": sketched mountains, coast ripples, sea creatures, compass
   lettering: "period",    // figurative maps: "period" lettering of their own, or "google" (Google's names, clickable)
+  customTitle: "",       // your own title in the title box and on posters (blank: the place name)
   titleBox: "on",         // figurative maps: the title box (cartouche) and compass rose
   icons: "on",            // "on": Google's place icons stay visible (inked) on styles with their own lettering
   moveModeV2: true,       // set once effects-while-moving became the default
@@ -124,7 +125,7 @@ function rsPresetSettings(preset, enabled) {
 }
 
 // Styles retired in 1.31: anyone on one moves to the style that replaced it, keeping their own switches.
-var RS_RETIRED = { swiss: "imhof", survey: "penink", pencil: "motoratlas", fantasy: "goldenage", ino: "edo",
+var RS_RETIRED = { sanborn:"cassini", swiss: "imhof", survey: "penink", pencil: "motoratlas", fantasy: "goldenage", ino: "edo",
   silkmap: "motoratlas", shikisai: "watercolour", riso: "watercolour", tanaka: "topographic", lamplight: "goldenage",
   hollandia: "admiralty", portolan: "admiralty", dufour: "munster", nolli: "munster", topographic: "penink", inkwash: "penink", shanshui: "penink", yujitu: "penink", mappamundi: "goldenage", idrisi: "goldenage" };
 function rsMigrate(s) {
@@ -132,7 +133,7 @@ function rsMigrate(s) {
   if (!to) return s;
   var st = RS_STYLES.find(function (x) { return x.id === to; });
   var n = rsStyleSettings(st);
-  ["moveMode", "moveModeV2", "paperWear", "trails", "icons", "enabled"].forEach(function (k) { if (k in s) n[k] = s[k]; });
+  ["moveMode", "moveModeV2", "paperWear", "trails", "icons", "enabled", "customTitle"].forEach(function (k) { if (k in s) n[k] = s[k]; });
   n.styleId = to;
   return n;
 }
@@ -299,7 +300,7 @@ var RS_STYLES = [
       seaColor: "#cdb184", seaStrength: 70 } },
   { id: "admiralty", name: "Admiralty Chart", note: "A British sea chart: depth soundings in fathoms, dotted depth lines, shoal tint, chart rose",
     swatch: "radial-gradient(circle at 70% 30%,#1c2329 0 1px,transparent 2px),linear-gradient(135deg,#f6f3ea 55%,#cfe1e7 56%,#9cc3d3)",
-    values: { heightRamp: "chartland", terrainRelief: 10, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
+    values: { decorCity: "nolli", heightRamp: "chartland", terrainRelief: 10, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
       contours: "off", shadowTint: "#6b6252", highlightTint: "#ffffff", hazeColor: "#f2ead7", neutralColor: "#f2ead7",
       seaColor: "#f7f5ee", seaStrength: 100, decor: "fantasy", decorKind: "admiralty", decorDense: 0.85, decorCoast: "#c9b98f", decorSea: "#9cc3d3",
       decorCreatures: "off", paperWear: 1, keepWater: 90, inkSepia: 75, waterTint: "#cfe1e7", labelContrast: 100, labelBlend: "multiply",
@@ -316,23 +317,23 @@ var RS_STYLES = [
       decorPaperTex: 0.6, grain: 30, vignette: 10 } },
   { id: "frontier", name: "Frontier Survey", note: "An early explorer's survey: rivers traced heavily, copperplate script, notes on the unexplored country",
     swatch: "linear-gradient(160deg,transparent 45%,#26394a 46% 48%,transparent 49%),linear-gradient(135deg,#e9d8b0,#d6bf94)",
-    values: { heightRamp: "parchment", terrainRelief: 14, terrainColour: 60, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 80,
+    values: { decorCity: "nolli", heightRamp: "parchment", terrainRelief: 14, terrainColour: 60, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 80,
       contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e9d9b5", neutralColor: "#e9d9b5",
       seaColor: "#dccaa2", seaStrength: 100, decor: "fantasy", decorKind: "frontier", decorScript: "script", decorDense: 0.9,
       decorCoast: "#b49a62", decorSea: "#7d9a95", decorCreatures: "off", paperWear: 4, keepWater: 75, inkSepia: 85, waterTint: "#7f9b98",
       labelContrast: 100, labelBlend: "multiply", decorInk: "#2e2115", decorPaper: "#e9d8b0", decorWaterInk: "#26394a", decorRed: "#7d3a20",
       decorBorder: "#9a5a2e", decorRoadFill: "#9a5a2e", grain: 40, vignette: 22 } },
-  { id: "munster", name: "Munster", note: "An old German survey: black copperplate hachures, Fraktur lettering and German names. Zoom into a city for a Nolli-style plan of every building",
-    swatch: "repeating-linear-gradient(60deg,#0d0d0d 0 1px,transparent 1px 3px),linear-gradient(135deg,#ffffff,#e8e6e0)",
-    values: { heightRamp: "whitepaper", terrainRelief: 6, terrainColour: 30, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
-      contours: "off", shadowTint: "#555555", highlightTint: "#ffffff", hazeColor: "#f4f2ee", neutralColor: "#f4f2ee",
-      seaColor: "#f6f5f1", seaStrength: 100, decor: "fantasy", decorKind: "dufour", decorScript: "fraktur", decorLang: "de", decorCity: "nolli", decorDense: 1.2, decorLit: 0.55, decorShade: 1.2,
-      decorMono: true, decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 80, inkSepia: 0, waterTint: "#c9c9c6",
-      labelContrast: 100, labelBlend: "multiply", decorInk: "#0d0d0d", decorPaper: "#f7f6f2", decorWaterInk: "#1a1a1a", decorRed: "#0d0d0d",
-      decorGreen: "#666666", decorRoadFill: "#f7f6f2", decorBorder: "#777777", decorPaperTex: 0.25, grain: 20, vignette: 6 } },
+  { id: "munster", name: "Munster", note: "A hand-coloured 19th-century German atlas sheet: dense hachures, Fraktur names in German, red post roads, borders washed in colour. Zoom into a city for a Nolli-style plan of every building",
+    swatch: "repeating-linear-gradient(60deg,#2a2118 0 1px,transparent 1px 3px) 0 0/55% 100% no-repeat,linear-gradient(90deg,transparent 0 62%,#c0587a 62% 70%,transparent 70%),linear-gradient(0deg,transparent 0 40%,#b8322a 40% 44%,transparent 44%),#f1e7cf",
+    values: { heightRamp: "chartland", terrainRelief: 6, terrainColour: 25, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 60,
+      contours: "off", shadowTint: "#6b5a44", highlightTint: "#fffaf0", hazeColor: "#f1e7cf", neutralColor: "#f1e7cf",
+      seaColor: "#dfe6e0", seaStrength: 100, decor: "fantasy", decorKind: "dufour", decorScript: "fraktur", decorLang: "de", decorCity: "nolli", decorDense: 1.3, decorLit: 0.5, decorShade: 1.25,
+      decorWoodWash: "#cdd7a8", decorCoast: "none", decorCreatures: "off", paperWear: 2, keepWater: 70, inkSepia: 30, waterTint: "#b9cfd6",
+      labelContrast: 100, labelBlend: "multiply", decorInk: "#2a2118", decorPaper: "#f1e7cf", decorWaterInk: "#2f5f8f", decorRed: "#b8322a",
+      decorGreen: "#6f8a4a", decorRoadFill: "#c8463a", decorBorder: "#c0587a", decorPaperTex: 0.45, grain: 22, vignette: 10 } },
   { id: "goldenage", name: "Golden Age Atlas", note: "After Blaeu and Ortelius: stippled seas, the Maelstrom, hand-coloured frontiers",
     swatch: "radial-gradient(circle at 30% 65%,#2a2016 0 1px,transparent 2px),radial-gradient(circle at 60% 40%,#86ad72 0 8%,transparent 9%),linear-gradient(135deg,#f2e8cf,#e0d0a8)",
-    values: { heightRamp: "goldage", terrainRelief: 25, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
+    values: { decorCity: "nolli", heightRamp: "goldage", terrainRelief: 25, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
       contours: "off", shadowTint: "#6b4f33", highlightTint: "#fffaf0", hazeColor: "#f0e6cc", neutralColor: "#f0e6cc",
       seaColor: "#f0e6cc", seaStrength: 100, decor: "fantasy", decorKind: "golden", decorCoast: "#7fa35a", decorSea: "#6f9fb0",
       paperWear: 0, keepWater: 50, inkSepia: 85, waterTint: "#8fb2b5", labelContrast: 100, labelBlend: "multiply",
@@ -340,30 +341,54 @@ var RS_STYLES = [
       grain: 35, vignette: 16 } },
   { id: "genshtab", name: "General Staff", note: "A Soviet General Staff topographic sheet: brown contours, green woods, Cyrillic names, kilometre grid, sheet number",
     swatch: "repeating-linear-gradient(0deg,rgba(20,20,20,.45) 0 1px,transparent 1px 12px),radial-gradient(circle at 30% 60%,#9ccc8a 0 22%,transparent 23%),repeating-radial-gradient(circle at 70% 40%,#a8693e 0 1px,#f6f3ea 1px 5px)",
-    values: { heightRamp: "sovpaper", terrainRelief: 4, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 30,
+    values: { decorCity: "sanborn", heightRamp: "sovpaper", terrainRelief: 4, terrainColour: 40, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 30,
       contours: "on", contourStrength: 95, contourColor: "#a8693e", shadowTint: "#7a6a5a", highlightTint: "#ffffff",
       hazeColor: "#f6f3ea", neutralColor: "#f6f3ea", seaColor: "#bcdcec", seaStrength: 100, decor: "fantasy", decorKind: "genshtab",
       decorScript: "sov", decorLang: "cyr", decorCoast: "none", decorCreatures: "off", paperWear: 1, keepWater: 100, waterTint: "#a9d0e6",
       inkSepia: 0, labelContrast: 100, labelBlend: "multiply", decorInk: "#151515", decorPaper: "#f6f3ea", decorWaterInk: "#1d5f99",
       decorRed: "#c8102e", decorRoadFill: "#e57a32", decorBorder: "#7a4fa0", decorGreen: "#a6d394", decorPaperTex: 0.15, vignette: 5, grain: 12 } },
-  { id: "sanborn", name: "Sanborn", note: "A fire insurance map: every building outlined and tinted, storeys marked. Tinted by height, not material. Zoom into a city",
-    swatch: "linear-gradient(90deg,#f1d36b 0 30%,#f5f1e5 30% 36%,#e79a9a 36% 66%,#f5f1e5 66% 72%,#8fb0d6 72%)",
-    values: { heightRamp: "cream", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
-      contours: "off", shadowTint: "#777777", highlightTint: "#ffffff", hazeColor: "#f5f1e5", neutralColor: "#f5f1e5", seaColor: "#cfe0e6", seaStrength: 100,
-      decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "sanborn", decorLabels: "google", paperWear: 1, keepWater: 100, waterTint: "#9cc7dd", inkSepia: 20,
-      decorInk: "#3a2f25", decorPaper: "#f5f1e5", decorWaterInk: "#3a5a6a", grain: 20, vignette: 10 } },
   { id: "daedong", name: "Daedong", note: "After Kim Jeong-ho's woodblock map of Korea (1861): mountains as one web of ridgelines, double-line rivers",
     swatch: "repeating-linear-gradient(60deg,transparent 0 6px,#1d1a16 6px 8px),repeating-linear-gradient(-60deg,transparent 0 9px,#1d1a16 9px 10px),#ecdfbd",
-    values: { heightRamp: "hanji", terrainRelief: 3, terrainColour: 20, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 20,
+    values: { decorCity: "sanborn", heightRamp: "hanji", terrainRelief: 3, terrainColour: 20, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 20,
       contours: "off", shadowTint: "#6b5a3a", highlightTint: "#fffaf0", hazeColor: "#ecdfbd", neutralColor: "#ecdfbd", seaColor: "#e2dbc2", seaStrength: 100,
       decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "daedong", decorScript: "brush", decorLang: "local", paperWear: 2, keepWater: 40, waterTint: "#d6d3bf", inkSepia: 40,
       decorInk: "#1d1a16", decorPaper: "#ecdfbd", decorWaterInk: "#1d1a16", decorRed: "#b8321f", decorRoadFill: "#b8321f", decorPaperTex: 0.6, grain: 35, vignette: 12 } },
   { id: "cassini", name: "Cassini", note: "A sheet of the Cassini map of France (1750s): fine hatched hills, little trees, churches, borders washed in colour",
     swatch: "repeating-linear-gradient(80deg,#2b2520 0 1px,transparent 1px 5px),radial-gradient(circle at 70% 30%,#2b2520 0 2px,transparent 3px),linear-gradient(135deg,#f2eee4,#e6e0d2)",
-    values: { heightRamp: "whitepaper", terrainRelief: 4, terrainColour: 20, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
+    values: { decorCity: "sanborn", heightRamp: "whitepaper", terrainRelief: 4, terrainColour: 20, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
       contours: "off", shadowTint: "#666666", highlightTint: "#ffffff", hazeColor: "#f2eee4", neutralColor: "#f2eee4", seaColor: "#eef0ea", seaStrength: 100,
       decor: "fantasy", decorCreatures: "off", decorCoast: "none", labelContrast: 100, labelBlend: "multiply", decorKind: "cassini", decorDense: 0.8, decorLit: 0.4, paperWear: 2, keepWater: 70, waterTint: "#c9d6d8", inkSepia: 40,
       decorInk: "#2b2520", decorPaper: "#f2eee4", decorWaterInk: "#33424a", decorRed: "#8e2f1e", decorRoadFill: "#f2eee4", decorBorder: "#d48f84", grain: 30, vignette: 14 } },
+  { id: "landeskarte", name: "Swiss National Map", note: "The Swiss Landeskarte: grey rock drawn on the cliffs, brown contours, blue water, red and yellow roads. Best in mountains",
+    swatch: "repeating-linear-gradient(70deg,#55585c 0 1px,transparent 1px 4px) 0 0/40% 100% no-repeat,repeating-radial-gradient(circle at 70% 40%,#b07a4a 0 1px,#f7f5ef 1px 6px),linear-gradient(90deg,#f7f5ef,#c9dfb1)",
+    values: { heightRamp: "whitepaper", terrainRelief: 28, terrainColour: 10, terrainHaze: 0, terrainSoftness: 200, terrainDepth: 110,
+      contours: "on", contourStrength: 80, contourColor: "#b0784a", shadowTint: "#5d6a78", highlightTint: "#fffdf2",
+      hazeColor: "#f7f5ef", neutralColor: "#f7f5ef", seaColor: "#c6e1f0", seaStrength: 100, decor: "fantasy", decorKind: "swiss",
+      decorScript: "sans", decorCoast: "none", decorCreatures: "off", decorStreets: "plain", paperWear: 0, keepWater: 100, waterTint: "#a7d0ea",
+      inkSepia: 0, labelContrast: 100, labelBlend: "multiply", decorInk: "#1c1c1c", decorPaper: "#f7f5ef", decorWaterInk: "#2a78b5",
+      decorRed: "#d52b1e", decorBorder: "#9b3b7a", decorGreen: "#c9dfb1", decorPaperTex: 0, vignette: 0, grain: 6 } },
+  { id: "directory", name: "Street Directory", note: "The glovebox street directory (Gregory's, UBD, the A\u2013Z): roads coloured by size, street names, a lettered grid. Zoom into a city",
+    swatch: "linear-gradient(90deg,transparent 0 30%,#e35a33 30% 38%,transparent 38% 62%,#f6cf4d 62% 68%,transparent 68%),linear-gradient(0deg,transparent 0 45%,#f29a35 45% 52%,transparent 52%),#f7f4ea",
+    values: { heightRamp: "sovpaper", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
+      contours: "off", shadowTint: "#777777", highlightTint: "#ffffff", hazeColor: "#f7f4ea", neutralColor: "#f7f4ea", seaColor: "#b9dcef", seaStrength: 100,
+      decor: "fantasy", decorKind: "directory", decorScript: "sans", decorCoast: "none", decorCreatures: "off", decorStreets: "bold",
+      paperWear: 0, keepWater: 100, waterTint: "#9fd0ec", inkSepia: 0, labelContrast: 100, labelBlend: "multiply",
+      decorInk: "#2b2b2b", decorPaper: "#f7f4ea", decorWaterInk: "#2a7ab0", decorRed: "#e35a33", decorBorder: "#7a4fa0", decorGreen: "#cfe6b8", decorPaperTex: 0, vignette: 0, grain: 5 } },
+  { id: "ostown", name: "Ordnance Survey", note: "Victorian Ordnance Survey: an engraved hachured sheet from afar, and the 1:2500 town plan when you zoom in, buildings hatched in pink",
+    swatch: "repeating-linear-gradient(45deg,#b04a3a 0 1px,#efc2b6 1px 4px) 20% 30%/30% 35% no-repeat,repeating-linear-gradient(45deg,#b04a3a 0 1px,#efc2b6 1px 4px) 70% 70%/25% 30% no-repeat,#f4efe2",
+    values: { heightRamp: "whitepaper", terrainRelief: 4, terrainColour: 10, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 40,
+      contours: "off", shadowTint: "#666666", highlightTint: "#ffffff", hazeColor: "#f4efe2", neutralColor: "#f4efe2", seaColor: "#e3ece8", seaStrength: 100,
+      decor: "fantasy", decorKind: "ostown", decorCoast: "none", decorCreatures: "off", decorStreets: "fell", decorDense: 0.9,
+      paperWear: 1, keepWater: 70, waterTint: "#bcd6dc", inkSepia: 25, labelContrast: 100, labelBlend: "multiply",
+      decorInk: "#2a2522", decorPaper: "#f4efe2", decorWaterInk: "#3d6f8a", decorRed: "#b04a3a", decorTint: "#efc2b6", decorPaperTex: 0.25, vignette: 6, grain: 18 } },
+  { id: "usgs", name: "USGS Quadrangle", note: "A 1950s US Geological Survey quad sheet: brown contours, green woods, red highways, black roads and buildings",
+    swatch: "repeating-radial-gradient(circle at 30% 60%,#a86a3c 0 1px,transparent 1px 6px),linear-gradient(90deg,transparent 0 55%,#d8432f 55% 60%,transparent 60%),linear-gradient(135deg,#cfe5c1 0 40%,#fbfaf4 40%)",
+    values: { heightRamp: "sovpaper", terrainRelief: 0, terrainColour: 0, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 0,
+      contours: "on", contourStrength: 95, contourColor: "#a86a3c", shadowTint: "#777777", highlightTint: "#ffffff",
+      hazeColor: "#fbfaf4", neutralColor: "#fbfaf4", seaColor: "#bfe0f0", seaStrength: 100, decor: "fantasy", decorKind: "usgs",
+      decorScript: "sans", decorCoast: "none", decorCreatures: "off", decorStreets: "plain", paperWear: 1, keepWater: 100, waterTint: "#a6d3ec",
+      inkSepia: 0, labelContrast: 100, labelBlend: "multiply", decorInk: "#1a1a1a", decorPaper: "#fbfaf4", decorWaterInk: "#2a7ab0",
+      decorRed: "#d8432f", decorBorder: "#1a1a1a", decorGreen: "#cfe5c1", decorPaperTex: 0.1, vignette: 3, grain: 8 } },
   { id: "moonlit", name: "Moonlit", note: "Night relief with glowing ridges",
     swatch: "linear-gradient(135deg,#050b14,#12304a 50%,#5fa3a6 85%,#bff0ea)",
     values: { contourColor: "#3e8a86", heightRamp: "moon", heightBlend: "screen", terrainRelief: 70, terrainColour: 100, terrainHaze: 25,

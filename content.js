@@ -34,6 +34,13 @@
     ".rs-grain{mix-blend-mode:overlay;opacity:var(--rs-grain);background-size:256px 256px;display:var(--rs-grain-d,none);}" +
     ".rs-frame{display:var(--rs-frame-d,none);}" +
     // "Save picture": hide all of Google's interface, leaving only the map and our layers
+    "html.rs-noframe canvas.rs-frame,html.rs-noframe .rs-upsell{visibility:hidden!important;}" +
+    ".rs-3d{position:fixed;inset:0;z-index:2147483646;background:#211e1b;}" +
+    ".rs-3d canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none;}" +
+    ".rs-3d-bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:#f3ead4;color:#3a2f25;border:2px solid #3f6b4c;padding:8px 14px;font:13px Georgia,serif;box-shadow:0 4px 18px rgba(0,0,0,.4);white-space:nowrap;}" +
+    ".rs-3d-bar b{color:#b3261e;letter-spacing:.08em;font-weight:normal;}.rs-3d-bar span{opacity:.75;font-style:italic;}" +
+    ".rs-3d-bar button{font:13px Georgia,serif;background:#fffaf0;border:1px solid #3a2f25;padding:4px 10px;cursor:pointer;}" +
+    ".rs-3d-bar .rs-3d-x{background:#3f6b4c;color:#fff;border-color:#3f6b4c;}" +
     "html.rs-clean body *{visibility:hidden!important;}" +
     ".rs-credit{position:absolute;left:8px;bottom:6px;z-index:1;pointer-events:auto!important;display:none;font:10px/1.3 Arial,sans-serif;color:#3a3a3a;" +
     "background:rgba(255,255,255,.72);padding:1px 5px;border-radius:2px;}" +
@@ -531,7 +538,7 @@
   // Folds, torn edges and the compass rose: fixed to the screen, like the edges of the sheet.
   function drawFrame(cv, w, h) {
     var s = state, on = s.enabled && !comparing && isMapView() && s.heightStrength > 0 && RSDecor.wanted(s);
-    var key = [w, h, on, s.titleBox, s.decor, s.decorKind, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, s.decorLamp, window.devicePixelRatio,
+    var key = [w, h, on, s.titleBox, s.customTitle, s.decor, s.decorKind, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, s.decorLamp, window.devicePixelRatio,
       s.decor === "fantasy" && typeof RSEngrave !== "undefined" ? RSEngrave.last.key + "|" + fontsReady : ""].join("|");
     cv.__w = w; cv.__h = h;
     if (cv.__key === key) return;
@@ -576,7 +583,7 @@
     var canvases = document.querySelectorAll("canvas");
     for (var i = 0; i < canvases.length; i++) {
       var c = canvases[i];
-      if (!isMapCanvas(c)) continue;
+      if (c.closest(".rs-3d") || !isMapCanvas(c)) continue;   // our own 3D view is not a map to restyle
       if (!c.classList.contains("rs-target")) c.classList.add("rs-target");
       if (!c.__rsLayers || !c.__rsLayers[0].isConnected) {
         var hc = document.createElement("canvas");
@@ -633,6 +640,7 @@
   // ---- Colour by height ----
   // Real elevation from AWS Terrain Tiles, lined up with the Google map using the
   // "@lat,lng,zoomz" part of the address bar. Hidden while the map moves.
+  var RS3DSrc = null;
   var Height = (function () {
     var mapCanvas = null, layer = null;
     var cache = new Map(), inflight = new Map();
@@ -1121,6 +1129,8 @@
           layer.width = w; layer.height = h;
           layer.__ctx2d.putImageData(new ImageData(px, w, h), 0, 0);
         }
+        // keep a height sampler for the 3D view: the same tiles, lined up with this layer
+        try { RS3DSrc = { info: decorInfo(plan, c.entries, scale, layer.width, layer.height, v, lo, hi), layer: layer }; } catch (e) { }
         // hand-drawn decorations and paper wear: their own transparent canvas just above the relief
         // (still under Google's labels), kept exactly in step with it
         var dc = decorCanvas(RSDecor.wanted(s));
@@ -1554,6 +1564,21 @@
     if (mv !== lastView) { lastView = mv; apply(); }
   }, 150);
 
+  // the place this view shows: the engraved title if there is one, else what Google calls it
+  function placeName() {
+    try { if (state.decor === "fantasy" && typeof RSEngrave !== "undefined" && RSEngrave.last.title) return RSEngrave.last.title.name; } catch (e) { }
+    var t = (document.title || "").replace(/\s*[-\u2013]\s*Google Maps\s*$/, "");
+    return t && t !== "Google Maps" ? t : "";
+  }
+
+  // ---- 3D view: the popup sends a clean capture of the map; we lift it onto the heights ----
+  chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+    if (!msg || msg.type !== "rs-3d") return;
+    var st = RS_STYLES.find(function (x) { return x.id === state.styleId; });
+    var ok = typeof RS3D !== "undefined" && RS3DSrc && RS3D.open(msg.img, RS3DSrc, state.decorPaper || state.neutralColor, st && st.name);
+    reply({ ok: !!ok });
+  });
+
   // ---- Clean view for "Save picture" ----
   chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
     if (!msg || msg.type !== "rs-clean") return;
@@ -1562,12 +1587,13 @@
       document.querySelectorAll("canvas.rs-target").forEach(function (c) { if (c.parentElement) c.parentElement.classList.add("rs-cleanshow"); });
       document.querySelectorAll(".rs-layer").forEach(function (l) { l.classList.add("rs-cleanshow"); });
       root.classList.add("rs-clean");
+      root.classList.toggle("rs-noframe", !!msg.noFrame);   // the 3D view drapes the map alone, without the sheet's border
     } else {
-      root.classList.remove("rs-clean");
+      root.classList.remove("rs-clean", "rs-noframe");
       document.querySelectorAll(".rs-cleanshow").forEach(function (e) { e.classList.remove("rs-cleanshow"); });
     }
     // answer after the page has repainted
-    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { reply({ ok: true, view: Height && location.href }); }, 30); }); });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { reply({ ok: true, view: Height && location.href, place: placeName() }); }, 30); }); });
     return true;
   });
 

@@ -363,3 +363,10 @@ input[type=range]::-webkit-slider-thumb { border-color: var(--red) !important; }
 #u-buy:hover { filter: brightness(1.08); }
 .stylecard .pv { position: absolute; top: 3px; right: 3px; background: #f4e8c8; color: var(--red); border: 1px solid var(--red); font: 9px "WM Goudy", serif; letter-spacing: .8px; padding: 0 4px; border-radius: 3px; text-transform: uppercase; }
 .stylecard { position: relative; }
+
+.titlein { width: 100%; box-sizing: border-box; font: 13px "WM Goudy", Georgia, serif; padding: 6px 8px; border: 1px solid var(--line); background: #fffaf0; color: var(--text); margin-bottom: 4px; }
+#poster { border-color: var(--teal); }
+footer { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 10px 12px 12px; }
+footer > button { grid-column: span 2; }
+footer > #snap, footer > #reset, footer > button:last-child { grid-column: span 3; }
+footer button.ghost { padding-left: 8px; padding-right: 8px; }

@@ -33,13 +33,16 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Admiralty Chart** | A British sea chart: depth soundings in fathoms scattered across the water (from the AWS sea-floor data), dotted and dashed depth lines at 5, 10, 20, 50 and 100 fathoms, a pale shoal band, a chart rose graduated in degrees with its magnetic ring, plain buff land with light hachures, and a scale in nautical miles and cables. |
 | **Edo** | A painted Edo-period map: rounded blue-green mountains, wave-pattern (seigaiha) seas, bold red roads, names on white paper slips in their local script (kanji in Japan), a tall title slip with a red seal, and a scale in ri. |
 | **Frontier Survey** | An early explorer's survey: rivers traced heavily, names in copperplate script, dashed wagon roads, hachured ranges, a plain north arrow, and notes written across empty country ("Extensive Plains", "Broken Country", "Snowy Range"). |
-| **Munster** | An old German survey sheet in the manner of the Dufour map: black copperplate hachures lit from the north-west, Fraktur lettering and German place names. Zoom into a city and it becomes a Nolli-style plan: every building dark and hatched, streets and squares left white. |
+| **Munster** | A hand-coloured 19th-century German atlas sheet: dense hachures, Fraktur lettering and German names, red post roads, woods washed green, borders in colour. Zoom into a city and it becomes a Nolli-style plan of every building. |
 | **Golden Age Atlas** | After Blaeu and Ortelius: rows of molehill mountains shaded on one side, stippled seas, galleons, the Maelstrom and sea creatures, each frontier washed in its own colour, a strapwork cartouche with a Latin title and a scale in German miles. |
 | **General Staff** | A Soviet General Staff topographic sheet: brown contours, flat green woods, Cyrillic names, a kilometre grid, the real international sheet number for the place, and a "secret" heading. |
 | **Imhof** | A Swiss school-atlas relief painting after Eduard Imhof: blue-violet shadows, sunlit yellow slopes, valleys fading into blue air. Keeps Google's labels. |
-| **Sanborn** | A fire insurance map: every building outlined and tinted, with storeys written in. Tinted by OpenStreetMap height, not by material, and the key says so. |
 | **Daedong** | After Kim Jeong-ho's woodblock map of Korea (1861): mountains as continuous ridgelines traced along the crests, double-line rivers. Google Maps doesn't allow the extension to draw inside South Korea itself. |
 | **Cassini** | A sheet of the Cassini map of France (1750s): fine hatched hills, little trees, churches with crosses, scale in lieues and toises. |
+| **Swiss National Map** | The Swiss Landeskarte: grey rock drawn on the cliffs, brown contours, blue water, red and yellow roads. |
+| **Street Directory** | The glovebox street directory: roads coloured by size, street names along the streets, a lettered grid. |
+| **Ordnance Survey** | An engraved hachured sheet from afar; the Victorian 1:2500 town plan, buildings hatched in pink, when zoomed in. |
+| **USGS Quadrangle** | A 1950s US Geological Survey quad sheet: brown contours, green woods, red highways, black houses. |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.
@@ -141,6 +144,14 @@ MIT License. See [LICENSE](LICENSE).
 ---
 
 Google Maps is a trademark of Google LLC. Use of this trademark is subject to Google Permissions. Wonder Maps is not made, endorsed or sponsored by Google.
+
+## City plans
+
+Zoom into a city (from about zoom 13) on Frontier Survey, Admiralty Chart, Golden Age Atlas or Munster and the buildings appear as a Nolli-style plan, black and hatched. On Cassini, General Staff and Daedong they appear Sanborn-style, tinted by height.
+
+## 3D view and posters
+
+**3D** in the panel lifts the current view into a landscape you can turn and tilt, draped with the map as styled (a prototype). **Poster** (Pro) saves the view framed on paper with a title: your own title from "Your own title", or the place name.
 
 ## Free and paid
 

@@ -40,6 +40,7 @@ var RSEngrave = (function () {
   }
   var CJK = "'Yu Mincho', 'YuMincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', 'MS Mincho', serif";
   function face(kind, px, fraktur) {
+    if (M.script === "sans") return (kind === "it" ? "italic " : "") + (kind === "title" || kind === "sc" ? "bold " : "") + px.toFixed(1) + "px 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif";
     if (M.script === "sov") return (kind === "it" ? "italic " : kind === "sc" || kind === "title" ? "bold " : "") + px.toFixed(1) + "px 'Arial Narrow', 'PT Sans Narrow', 'Liberation Sans Narrow', Arial, 'DejaVu Sans', sans-serif";
     if (M.script === "brush" && FONTS.brush) return px.toFixed(1) + "px RSBrush, " + CJK;
     if (M.script === "script" && FONTS.script && (kind === "rm" || kind === "it"))
@@ -112,6 +113,7 @@ var RSEngrave = (function () {
     var I = nice(Math.max(2, p70 * 7 / dn * mPerCss));
     var d = 3.0 / Math.sqrt(M.dense) * info.tilePxPerCss;   // seed spacing, in world px (stable while panning)
     var stepPx = 1.0 * k, maxSteps = Math.round(15 * k / stepPx), gMin = Math.max(0.025, p70 * 0.28 / dn);
+    if (M.rock) gMin = Math.max(gMin, 0.7);   // rock faces only: slopes over about 35 degrees
     var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
     var x0 = Math.floor(a0[0] / d), x1 = Math.ceil(a1[0] / d), y0 = Math.floor(a0[1] / d), y1 = Math.ceil(a1[1] / d);
     if ((x1 - x0) * (y1 - y0) > 1.6e6) return;
@@ -177,12 +179,12 @@ var RSEngrave = (function () {
   // ---------- vector features for the view ----------
   // Lettering, cliffs and woods come from tiles one zoom level coarser than the view
   // (fewer, more important names; a quarter of the downloads).
-  function viewTiles(info, zl, cb) {
+  function viewTiles(info, zl, cb, cap) {
     var f = Math.pow(2, zl - info.tz), n = Math.pow(2, zl);
     var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
     var tx0 = Math.floor(a0[0] * f / 256), tx1 = Math.floor(a1[0] * f / 256);
     var ty0 = Math.max(0, Math.floor(a0[1] * f / 256)), ty1 = Math.min(n - 1, Math.floor(a1[1] * f / 256));
-    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 64) return;
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > (cap || 64)) return;
     var o = info.fromWorld(0, 0), q = info.fromWorld(256, 256), sx = (q[0] - o[0]) / 256, sy = (q[1] - o[1]) / 256;
     for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
       var d = H.vtTile(zl, ((tx % n) + n) % n, ty);
@@ -700,6 +702,7 @@ var RSEngrave = (function () {
     var P = buildingPaths(list); if (!P) return;
     var k = info.scale;
     g.save(); g.fillStyle = H.rgba(ink, 0.82); g.fill(P, "nonzero");
+    if ((info.vz || 0) < 14.5) { g.restore(); g.save(); g.strokeStyle = ink; g.lineWidth = 0.6 * k; g.stroke(P); g.restore(); return; }   // too small to hatch
     g.clip(P, "nonzero"); g.strokeStyle = H.rgba(paperCol, 0.35); g.lineWidth = 0.5 * k; g.beginPath();
     var sp = 2.2 * k, a0 = info.toWorld(0, 0), off = ((a0[0] + a0[1]) / info.tilePxPerCss * k) % sp;
     for (var t = -info.H - off; t < info.W; t += sp) { g.moveTo(t, info.H); g.lineTo(t + info.H, 0); }
@@ -868,6 +871,92 @@ var RSEngrave = (function () {
       if (d < 0.35 && sc < bs) { bs = sc; best = { name: p.name, kind: p.cls, s: sc }; }
     });
     return best;
+  }
+
+  // ---------- survey sheets and street plans ----------
+  // Roads coloured by class: casing first, then fills, widest last so junctions read cleanly
+  function roadsColored(g, info, list, casing, fills, vz, wmul) {
+    if (!list.length || M.gl) return;
+    var k = info.scale * (wmul || 1), zf = Math.max(0.6, Math.min(1.6, (vz - 6) / 7)), maxRank = vz < 8 ? 2 : vz < 10 ? 3 : vz < 12 ? 4 : 5;
+    var W = { 1: 3.4, 2: 3.0, 3: 2.6, 4: 2.1, 5: 1.5 };
+    if (vz >= 15) W = { 1: 6, 2: 5.4, 3: 4.8, 4: 4.2, 5: 3.4 };
+    var by = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+    list.forEach(function (r) { if (r.rk <= maxRank || (r.rk === 6 && vz >= 9)) by[r.rk].push(r.pts); });
+    var P = {}; for (var r = 1; r <= 6; r++) P[r] = by[r].length ? polyPath2(by[r]) : null;
+    g.save(); g.lineCap = "round"; g.lineJoin = "round"; g.globalAlpha = 1;
+    [5, 4, 3, 2, 1].forEach(function (rk) { if (P[rk]) { g.strokeStyle = casing; g.lineWidth = (W[rk] + 1.4) * k * zf; g.stroke(P[rk]); } });
+    [5, 4, 3, 2, 1].forEach(function (rk) { if (P[rk]) { g.strokeStyle = fills[rk]; g.lineWidth = W[rk] * k * zf; g.stroke(P[rk]); } });
+    if (P[6]) {
+      g.lineCap = "butt"; g.strokeStyle = casing; g.lineWidth = 2.2 * k * zf; g.stroke(P[6]);
+      g.strokeStyle = "#ffffff"; g.lineWidth = 1.0 * k * zf; g.setLineDash([5 * k, 5 * k]); g.stroke(P[6]); g.setLineDash([]);
+    }
+    g.restore();
+  }
+  // Buildings as plain dark blocks (survey sheets), or hatched in a tint (Ordnance Survey town plans)
+  function flatBuildings(g, info, list, col, alpha) {
+    var P = buildingPaths(list); if (!P) return;
+    g.save(); g.fillStyle = col; g.globalAlpha = alpha; g.fill(P, "nonzero"); g.restore();
+  }
+  function osBuildings(g, info, list, ink, tint, hatch) {
+    var P = buildingPaths(list); if (!P) return;
+    var k = info.scale;
+    g.save(); g.fillStyle = tint; g.globalAlpha = 0.85; g.fill(P, "nonzero");
+    g.clip(P, "nonzero"); g.strokeStyle = hatch; g.globalAlpha = 0.6; g.lineWidth = 0.55 * k; g.beginPath();
+    var sp = 2.6 * k;
+    for (var t = -info.H; t < info.W; t += sp) { g.moveTo(t, info.H); g.lineTo(t + info.H, 0); }
+    g.stroke(); g.restore();
+    g.save(); g.strokeStyle = ink; g.lineWidth = 0.8 * k; g.globalAlpha = 0.9; g.stroke(P); g.restore();
+  }
+  // Street names laid along their streets, kept upright, one of each name nearby, clear of other lettering
+  function streetNames(g, info, list, font, col, halo, vz, caps, boxes) {
+    if (!list.length || M.gl) return;
+    var k = info.scale, done = [], minRank = vz >= 16 ? 5 : vz >= 15 ? 4 : vz >= 14 ? 3 : 2;
+    list = list.filter(function (r) { return r.name && r.rk <= minRank; }).sort(function (a, b) { return a.rk - b.rk; });
+    g.save(); g.font = font; g.textBaseline = "middle";
+    list.forEach(function (r) {
+      var text = caps ? r.name.toUpperCase() : r.name, p = r.pts, n = p.length / 2;
+      if (n < 2) return;
+      var cum = [0];
+      for (var i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]));
+      var L = cum[n - 1], tw = g.measureText(text).width + text.length * 0.6 * k;
+      if (L < tw * 1.15) return;
+      var s0 = (L - tw) / 2, mid = at(L / 2);
+      if (mid[0] < 0 || mid[1] < 0 || mid[0] > info.W || mid[1] > info.H) return;
+      for (var d = 0; d < done.length; d++) if (done[d][0] === text && Math.hypot(done[d][1] - mid[0], done[d][2] - mid[1]) < 320 * k) return;
+      var a = at(s0), b = at(s0 + tw), flip = b[0] < a[0];
+      var bx = [Math.min(a[0], b[0], mid[0]) - 6 * k, Math.min(a[1], b[1], mid[1]) - 7 * k, Math.max(a[0], b[0], mid[0]) + 6 * k, Math.max(a[1], b[1], mid[1]) + 7 * k];
+      for (var q = 0; q < boxes.length; q++) { var o = boxes[q]; if (bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1]) return; }
+      boxes.push(bx); done.push([text, mid[0], mid[1]]);
+      var chars = flip ? text.split("").reverse() : text.split(""), pos = s0;
+      chars.forEach(function (c) {
+        var cw = g.measureText(c).width, sp = 0.6 * k, m = pos + cw / 2, pt = at(m), pa = at(Math.max(0, m - 2)), pb = at(Math.min(L, m + 2));
+        var ang = Math.atan2(pb[1] - pa[1], pb[0] - pa[0]); if (flip) ang += Math.PI;
+        g.save(); g.translate(pt[0], pt[1]); g.rotate(ang);
+        if (halo) { g.strokeStyle = halo; g.lineWidth = 2.6 * k; g.lineJoin = "round"; g.strokeText(c, -cw / 2, 0); }
+        g.fillStyle = col; g.fillText(c, -cw / 2, 0); g.restore();
+        pos += cw + sp;
+      });
+      function at(dd) {
+        var lo = 0; while (lo < n - 2 && cum[lo + 1] < dd) lo++;
+        var seg = cum[lo + 1] - cum[lo] || 1, t = (dd - cum[lo]) / seg;
+        return [p[lo * 2] + (p[lo * 2 + 2] - p[lo * 2]) * t, p[lo * 2 + 1] + (p[lo * 2 + 3] - p[lo * 2 + 1]) * t];
+      }
+    });
+    g.restore();
+  }
+  // Street directory grid: lettered columns, numbered rows, the reference in each square's corner
+  function directoryGrid(g, info, ink, paperCol) {
+    var gk = groundGrid(info, 1, [250, 500, 1000, 2000, 5000, 10000, 20000, 50000], 150), k = info.scale;
+    gridLines(g, info, gk.step, ink, 0.45, 0.7, function (i0, i1, j0, j1, step) {
+      g.globalAlpha = 1; g.font = "bold " + (9.5 * k).toFixed(1) + "px Arial, 'Liberation Sans', sans-serif"; g.textBaseline = "top"; g.textAlign = "left";
+      for (var i = i0; i <= i1; i++) for (var j = j0; j <= j1; j++) {
+        var pp = info.fromWorld(i * step, j * step), ref = String.fromCharCode(65 + ((i % 26) + 26) % 26) + (((j % 40) + 40) % 40 + 1);
+        var w = g.measureText(ref).width;
+        g.fillStyle = paperCol; g.fillRect(pp[0] + 2 * k, pp[1] + 2 * k, w + 5 * k, 12 * k);
+        g.fillStyle = ink; g.fillText(ref, pp[0] + 4.5 * k, pp[1] + 3.5 * k);
+      }
+    });
+    LAST.page = Math.abs(Math.round(info.toWorld(info.W / 2, info.H / 2)[0] / (gk.step * 4)) * 7 + Math.round(info.toWorld(info.W / 2, info.H / 2)[1] / (gk.step * 4)) * 3) % 600 + 1;
   }
 
   // ---------- Frontier: rivers traced heavily, explorer's notes in empty country ----------
@@ -1258,7 +1347,8 @@ var RSEngrave = (function () {
     // features from the coarser tiles
     var zl = Math.max(0, Math.min(14, Math.floor(vz) - 1));
     var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [], de: {}, loc: {} }, cl = [], wd = [], rd = [], bd = [], bl = [];
-    var wantB = kind === "nolli" || kind === "sanborn" || s.decorCity === "nolli";
+    var CITY_Z = 13, wantB = kind === "nolli" || kind === "sanborn" || !!s.decorCity || kind === "swiss" || kind === "usgs" || kind === "ostown";
+    feats.streets = [];
     viewTiles(info, zl, function (d, P) {
       if (d.de) for (var dk in d.de) feats.de[dk] = d.de[dk];
       if (d.loc) for (var lk in d.loc) feats.loc[lk] = d.loc[lk];
@@ -1270,13 +1360,59 @@ var RSEngrave = (function () {
       (d.parks || []).forEach(function (p) { var q = P(p[0], p[1]); feats.parks.push({ x: q[0], y: q[1], cls: p[2], name: p[3] }); });
       if (vz >= 12) (d.cliffs || []).forEach(function (c) { cl.push(toPts(c, 0, P)); });
       (d.roads || []).forEach(function (r) { rd.push({ rk: r[0], pts: toPts(r, 1, P) }); });
+      if (vz >= 13.5) (d.streets || []).forEach(function (r) { feats.streets.push({ rk: r[0], name: r[1], pts: toPts(r, 2, P) }); });
       (d.borders || []).forEach(function (b) { bd.push({ lv: b[0], pts: toPts(b, 1, P) }); });
       if (vz >= 10.5) (d.woods || []).forEach(function (w) { wd.push(toPts(w, 0, P)); });
-      if (wantB && vz >= 13.5) (d.buildings || []).forEach(function (b) { bl.push({ h: b[0], pts: toPts(b, 1, P) }); });
     });
+    // buildings are only complete in the finest (z14) tiles, so read those, even when zoomed out to 13
+    if (wantB && vz >= CITY_Z) viewTiles(info, 14, function (d, P) {
+      var minA = (vz < 14 ? 9 : vz < 15 ? 3 : 0) * k * k, o0 = P(0, 0), o1 = P(1, 1), su = Math.abs(o1[0] - o0[0]), sv = Math.abs(o1[1] - o0[1]);
+      (d.buildings || []).forEach(function (b) {
+        if (minA) {   // when zoomed out, skip buildings too small to see
+          var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+          for (var bi = 1; bi < b.length; bi += 2) { var u = b[bi], v = b[bi + 1]; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
+          if ((x1 - x0) * su * (y1 - y0) * sv < minA) return;
+        }
+        bl.push({ h: b[0], pts: toPts(b, 1, P) });
+      });
+    }, 110);
     var red = s.decorRed || "#8e2f1e", roadFill = s.decorRoadFill || red, band = s.decorBorder || red, G = null;
     feats.cg = cg;
-    if (kind === "nolli") {
+    if (kind === "swiss") {        // Swiss national map: green woods, grey rock, blue water, red and yellow roads, black buildings
+      flatWoods(g, wd, s.decorGreen || "#c9dfb1");
+      M.rock = true; G = hachures(g, info, s, "#55585c"); M.rock = false;
+      shoreline(g, cg, k, waterInk, 1.0);
+      riverLines(g, info, feats.rivers, waterInk, vz, 0.8);
+      roadsColored(g, info, rd, "#2a2a2a", { 1: "#d84a38", 2: "#e9673f", 3: "#f3d25a", 4: "#ffffff", 5: "#ffffff" }, vz);
+      if (vz >= 14) flatBuildings(g, info, bl, "#2a2a2a", 0.85);
+      borderLines(g, info, bd, band, vz);
+    } else if (kind === "directory") {   // street directory: coloured roads by class, a lettered grid
+      flatWoods(g, wd, s.decorGreen || "#cfe6b8");
+      shoreline(g, cg, k, waterInk, 1.0);
+      riverLines(g, info, feats.rivers, waterInk, vz, 0.8);
+      roadsColored(g, info, rd, "#6b6b6b", { 1: "#e35a33", 2: "#f29a35", 3: "#f6cf4d", 4: "#fbeeb0", 5: "#ffffff" }, vz, 1.15);
+      directoryGrid(g, info, "#3c3c3c", paperCol);
+    } else if (kind === "ostown") {      // Ordnance Survey: an engraved one-inch sheet, a pink-hatched town plan when zoomed in
+      if (vz >= 14) {
+        roadsColored(g, info, rd, ink, { 1: paperCol, 2: paperCol, 3: paperCol, 4: paperCol, 5: paperCol }, vz);
+        osBuildings(g, info, bl, ink, s.decorTint || "#efc2b6", s.decorRed || "#b04a3a");
+        G = elevGrid(info, 3);
+      } else {
+        G = hachures(g, info, s, ink);
+        woods(g, info, wd, ink, paperCol, null);
+        roads(g, info, rd, ink, paperCol, roadFill, vz, "");
+      }
+      shoreline(g, cg, k, ink, 1.2);
+      riverLines(g, info, feats.rivers, waterInk, vz, 0.8);
+      LAST.sheet = sheetName(info);
+    } else if (kind === "usgs") {        // USGS quadrangle: green woods, red highways, black roads and buildings
+      flatWoods(g, wd, s.decorGreen || "#cfe5c1");
+      shoreline(g, cg, k, waterInk, 1.0);
+      riverLines(g, info, feats.rivers, waterInk, vz, 0.8);
+      roadsColored(g, info, rd, "#1a1a1a", { 1: "#d8432f", 2: "#d8432f", 3: "#ffffff", 4: "#ffffff", 5: "#ffffff" }, vz);
+      if (vz >= 14) { flatBuildings(g, info, bl, "#e7a9a0", 0.55); flatBuildings(g, info, bl.filter(function (b) { return b.h <= 12; }), "#1a1a1a", 0.75); }   // houses in black, the big blocks under a pink urban tint
+      borderLines(g, info, bd, band, vz);
+    } else if (kind === "nolli") {
       if (vz < 14) roads(g, info, rd, ink, paperCol, roadFill, vz, "thin");
       nolliBuildings(g, info, bl, ink, paperCol);
       shoreline(g, cg, k, ink, 1.2);
@@ -1369,22 +1505,30 @@ var RSEngrave = (function () {
       ripples(g, cg, k, waterInk, s.decorLamp ? 0.5 : kind === "admiralty" ? 0.6 : 1);
       shoreline(g, cg, k, kind === "admiralty" ? ink : waterInk, 1.1);
       borderBands(g, info, bd, band, vz);
-      G = s.decorCity === "nolli" && vz >= 14 ? elevGrid(info, 3) : hachures(g, info, s, ink);
+      if (s.decorWoodWash) flatWoods(g, wd, s.decorWoodWash);   // woods washed in green by hand
+      G = s.decorCity && vz >= 14 ? elevGrid(info, 3) : hachures(g, info, s, ink);
       woods(g, info, wd, ink, paperCol, G);
+      if (s.decorWoodWash) riverLines(g, info, feats.rivers, waterInk, vz, 0.9);
       cliffs(g, info, cl, ink);
       if (kind === "frontier") riverLines(g, info, feats.rivers, waterInk, vz);
       roads(g, info, rd, ink, paperCol, roadFill, vz, kind === "frontier" ? "trail" : kind === "admiralty" ? "thin" : "");
       borderLines(g, info, bd, ink, vz);
     }
-    if (s.decorCity === "nolli" && vz >= 13.5 && bl.length) nolliBuildings(g, info, bl, ink, paperCol);   // city plan when zoomed in
+    if (s.decorCity && vz >= CITY_Z && bl.length) {   // the city plan when zoomed in: Nolli's black hatched blocks, or Sanborn's tinted ones
+      if (s.decorCity === "sanborn") sanbornBuildings(g, info, bl, ink); else nolliBuildings(g, info, bl, ink, paperCol);
+    }
     if (opt.beforeLabels) opt.beforeLabels();
     if (s.decorSurvey) { shoreline(g, cg, k, M.red, 1.2); surveyLines(g, info, rd, M.red, vz); }
     var title = M.gl ? centralTitle(info, feats) : lettering(g, info, s, feats, ink, waterInk, paperCol);
     if (kind === "frontier") notes(g, info, G, LAST.boxes || [], wd, ink, vz);
+    if (s.decorStreets && vz >= 13.5) {
+      var sf = s.decorStreets === "fell" ? face("it", 10.5 * k) : (s.decorStreets === "bold" ? "bold " : "") + (9.5 * k).toFixed(1) + "px 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif";
+      streetNames(g, info, feats.streets, sf, ink, s.decorStreets === "fell" ? paperCol : "rgba(255,255,255,0.85)", vz, s.decorStreets !== "fell", LAST.boxes || []);
+    }
     LAST.mPerCss = info.mPerTilePx * info.tilePxPerCss;
     LAST.title = title;
     LAST.de = M.de; LAST.fr = M.fr; LAST.kind = kind; LAST.script = M.script;
-    LAST.key = (LAST.title ? LAST.title.name : "") + "|" + Math.round(Math.log2(LAST.mPerCss) * 4) + "|" + M.fr + M.de;
+    LAST.key = (LAST.title ? LAST.title.name : "") + "|" + Math.round(Math.log2(LAST.mPerCss) * 4) + "|" + M.fr + M.de + "|" + (LAST.page || "") + (LAST.sheet || "");
   }
 
   function setFrakturReady() { FONTS.fraktur = true; }

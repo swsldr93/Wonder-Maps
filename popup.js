@@ -209,11 +209,11 @@
     b.className = "stylecard"; b.dataset.id = st.id;
     b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name + (drawn(st) ? '<span class="pv">Preview</span>' : "");
     b.addEventListener("click", function () {
-      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons, keepLt = state.lettering, keepTb = state.titleBox;
+      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons, keepLt = state.lettering, keepTb = state.titleBox, keepCt = state.customTitle;
       state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
       // paper wear is a personal taste: carry it over unless the style brings its own
       if (!(st.values && "paperWear" in st.values)) state.paperWear = keepWear || 0;
-      state.trails = keepTrails || "on"; state.icons = keepIcons || "on"; state.lettering = keepLt || "period"; state.titleBox = keepTb || "on";
+      state.trails = keepTrails || "on"; state.icons = keepIcons || "on"; state.lettering = keepLt || "period"; state.titleBox = keepTb || "on"; state.customTitle = keepCt || "";
       render(); save();
     });
     styleBox.appendChild(b);
@@ -241,6 +241,12 @@
   segWire("terrainLight", "light", "terrainLight");
   segWire("lettering", "lt", "lettering");
   segWire("titleBox", "tb", "titleBox");
+  (function () {   // your own title: replaces the place name in the title box, and heads posters
+    var ct = document.getElementById("customTitle");
+    if (!ct) return;
+    ct.addEventListener("input", function () { state.customTitle = ct.value.slice(0, 60); changed(); });
+    renderers.push(function () { if (document.activeElement !== ct) ct.value = state.customTitle || ""; });
+  })();
   segWire("layering", "ly", "layering");
   segWire("decor", "dc", "decor");
   segWire("trails", "tr", "trails");
@@ -494,6 +500,26 @@ var wmPaid = WM_PERSONAL;
     im.src = url;
   }
   function send(tabId, msg) { return new Promise(function (res) { chrome.tabs.sendMessage(tabId, msg, function (r) { void chrome.runtime.lastError; res(r); }); }); }
+  var b3 = document.getElementById("view3d");
+  if (b3) b3.addEventListener("click", function () {
+    var label = b3.lastChild;
+    chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var tab = tabs && tabs[0];
+      if (!tab) return;
+      send(tab.id, { type: "rs-clean", on: true, noFrame: true }).then(function (r) {
+        if (!r) { label.textContent = " Open Google Maps first"; return; }
+        chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 92 }, function (url) {
+          var err = chrome.runtime.lastError;
+          send(tab.id, { type: "rs-clean", on: false }).then(function () {
+            if (err || !url) { label.textContent = " Couldn't capture"; return; }
+            send(tab.id, { type: "rs-3d", img: url }).then(function (r2) {
+              if (r2 && r2.ok) window.close(); else label.textContent = " No heights here yet";
+            });
+          });
+        });
+      });
+    });
+  });
   btn.addEventListener("click", function () {
     var label = btn.lastChild;
     chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
@@ -520,3 +546,79 @@ var wmPaid = WM_PERSONAL;
   });
 })();
 
+
+// ---- Poster: the map alone, framed on paper with a title, sized for printing (Pro) ----
+(function () {
+  var btn = document.getElementById("poster");
+  if (!btn) return;
+  function send(tabId, msg) { return new Promise(function (res) { chrome.tabs.sendMessage(tabId, msg, function (r) { void chrome.runtime.lastError; res(r); }); }); }
+  function deg(v, pos, neg) { return Math.abs(v).toFixed(3) + "\u00b0 " + (v >= 0 ? pos : neg); }
+  function spaced(g, text, x, y, track) {   // letter-spaced, centred
+    var w = 0, ch = text.split(""); ch.forEach(function (c) { w += g.measureText(c).width + track; }); w -= track;
+    var cx = x - w / 2; g.textAlign = "left";
+    ch.forEach(function (c) { g.fillText(c, cx, y); cx += g.measureText(c).width + track; });
+    return w;
+  }
+  function build(url, title, sub, done) {
+    var im = new Image();
+    im.onload = function () {
+      var w = im.width, m = Math.round(w * 0.055), W = w + 2 * m, H = Math.round(W / Math.SQRT2), band = Math.round(H * 0.15);
+      var mh = Math.min(im.height, H - 2 * m - band), sy = Math.round((im.height - mh) / 2);
+      if (mh < im.height * 0.75) { H = Math.round(im.height * 0.92 + 2 * m + band); mh = H - 2 * m - band; sy = Math.round((im.height - mh) / 2); }
+      var c = document.createElement("canvas"); c.width = W; c.height = H;
+      var g = c.getContext("2d");
+      g.fillStyle = "#f3ead4"; g.fillRect(0, 0, W, H);
+      // a little paper tooth
+      var n = Math.round(W * H / 900);
+      for (var i = 0; i < n; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(120,90,50,0.05)" : "rgba(255,255,255,0.18)"; g.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5); }
+      g.drawImage(im, 0, sy, w, mh, m, m, w, mh);
+      var u = W / 1000;
+      g.strokeStyle = "#2e3a2c"; g.lineWidth = 2.2 * u; g.strokeRect(m - 4 * u, m - 4 * u, w + 8 * u, mh + 8 * u);
+      g.strokeStyle = "#3f6b4c"; g.lineWidth = 0.8 * u; g.strokeRect(m - 9 * u, m - 9 * u, w + 18 * u, mh + 18 * u);
+      var ty = m + mh + band * 0.52;
+      g.fillStyle = "#b2281f"; g.textBaseline = "alphabetic";
+      var size = 42 * u; g.font = size + 'px "WM Goudy", Georgia, serif';
+      var T = (title || "Wonder Maps").toUpperCase();
+      while (size > 14 * u) { g.font = size + 'px "WM Goudy", Georgia, serif'; var tw = 0; T.split("").forEach(function (ch) { tw += g.measureText(ch).width + size * 0.18; }); if (tw < w * 0.86) break; size -= 2 * u; }
+      spaced(g, T, W / 2, ty, size * 0.18);
+      g.fillStyle = "#3f6b4c"; g.fillRect(W / 2 - 60 * u, ty + 13 * u, 120 * u, 1.4 * u);
+      g.fillStyle = "#3a2f25"; g.font = "italic " + (15 * u) + 'px "WM Goudy", Georgia, serif'; g.textAlign = "center";
+      g.fillText(sub, W / 2, ty + 36 * u);
+      g.font = (7.5 * u) + 'px "WM Goudy", Georgia, serif'; g.fillStyle = "rgba(58,47,37,0.7)";
+      g.textAlign = "left"; g.fillText("Map data \u00a9 Google \u00b7 Elevation: Mapterhorn, AWS Terrain Tiles", m, H - m * 0.45);
+      g.textAlign = "right"; g.fillText("Made with Wonder Maps", m + w, H - m * 0.45);
+      done(c);
+    };
+    im.src = url;
+  }
+  btn.addEventListener("click", function () {
+    var label = btn.lastChild;
+    if (!wmPaid) { label.textContent = " Pro: unlock to save posters"; chrome.runtime.sendMessage({ type: "rs-upgrade" }); return; }
+    chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var tab = tabs && tabs[0];
+      if (!tab) return;
+      label.textContent = " Making\u2026";
+      send(tab.id, { type: "rs-clean", on: true, noFrame: true }).then(function (r) {
+        if (!r) { label.textContent = " Open Google Maps first"; return; }
+        chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }, function (url) {
+          var err = chrome.runtime.lastError;
+          send(tab.id, { type: "rs-clean", on: false });
+          if (err || !url) { label.textContent = " Couldn't capture"; return; }
+          chrome.storage.local.get(["rs_view", "rs_settings"], function (st) {
+            var s = st.rs_settings || {}, v = st.rs_view, sty = (RS_STYLES.find(function (x) { return x.id === s.styleId; }) || {}).name || "Wonder Maps";
+            var title = (s.customTitle || "").trim() || r.place || sty;
+            var sub = (v ? deg(v.lat, "N", "S") + "  \u00b7  " + deg(v.lng, "E", "W") + "  \u00b7  " : "") + sty;
+            document.fonts.load('40px "WM Goudy"').then(function () { return document.fonts.load('italic 40px "WM Goudy"'); }).catch(function () { }).then(function () {
+              build(url, title, sub, function (c) {
+                var a = document.createElement("a"); a.href = c.toDataURL("image/png");
+                a.download = ("Wonder Maps poster - " + title + ".png").replace(/[^A-Za-z0-9 ._-]/g, "");
+                document.body.appendChild(a); a.click(); a.remove();
+                label.textContent = " Saved"; setTimeout(function () { label.textContent = " Poster"; }, 1800);
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+})();

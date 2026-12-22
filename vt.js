@@ -65,12 +65,12 @@ var RSVT = (function () {
     if (cur && cur.length >= 2) parts.push(cur);
     return parts;
   }
-  var LAYERS = { building: 1,  transportation: 1, place: 1, mountain_peak: 1, water_name: 1, waterway: 1, park: 1, landcover: 1, boundary: 1 };
+  var LAYERS = { building: 1, transportation_name: 1,  transportation: 1, place: 1, mountain_peak: 1, water_name: 1, waterway: 1, park: 1, landcover: 1, boundary: 1 };
   // roads for the engraved styles: 1 motorway/trunk, 2 primary, 3 secondary, 4 tertiary, 5 minor, 6 railway
   var ROAD = { motorway: 1, trunk: 1, primary: 2, secondary: 3, tertiary: 4, minor: 5 };
 
   function decode(u8, z) {
-    var r = new Reader(u8), out = { ext: 4096, lines: [], roads: [], borders: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], buildings: [], de: {}, loc: {} };
+    var r = new Reader(u8), out = { ext: 4096, lines: [], roads: [], borders: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], buildings: [], streets: [], de: {}, loc: {} };
     while (r.p < u8.length) {
       var t = r.varint();
       if ((t >> 3) !== 3 || (t & 7) !== 2) { r.skip(t & 7); continue; }
@@ -155,6 +155,10 @@ var RSVT = (function () {
         else if (name === "water_name") out.waters.push([p.class || "", label].concat(type === 1 ? g0.slice(0, 2) : g0));
         else if (name === "waterway" && type === 2 && (p.class === "river" || p.class === "canal" || p.class === "stream")) {
           for (q = 0; q < parts.length; q++) if (parts[q].length > 3) out.rivers.push([p.class, label].concat(parts[q]));
+        }
+        else if (name === "transportation_name" && type === 2) {   // street names, laid along the street
+          var srk = ROAD[p.class] || 0;
+          if (srk) for (q = 0; q < parts.length; q++) if (parts[q].length > 3) out.streets.push([srk, label].concat(parts[q]));
         }
         else if (name === "park" && type === 1) out.parks.push([g0[0], g0[1], p.class || "", label, p.rank || 0]);
       }

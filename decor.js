@@ -600,7 +600,7 @@ var RSDecor = (function () {
       g.fillStyle = "rgba(92,104,98,0.92)"; g.beginPath(); g.rect(0, 0, w, h); g.rect(22, 22, w - 44, h - 44); g.fill("evenodd");
       g.strokeStyle = "rgba(230,222,200,0.9)"; g.lineWidth = 2; g.strokeRect(22, 22, w - 44, h - 44);
       g.strokeStyle = "rgba(40,40,36,0.6)"; g.lineWidth = 0.8; g.strokeRect(6, 6, w - 12, h - 12);
-    } else if (fantasyOn && ["edo", "dufour", "yuji", "genshtab", "portolan", "nolli", "sanborn", "ino", "daedong", "silk", "idrisi"].indexOf(KF) >= 0) {
+    } else if (fantasyOn && ["edo", "yuji", "genshtab", "portolan", "nolli", "sanborn", "ino", "daedong", "silk", "idrisi", "swiss", "usgs", "directory", "ostown"].indexOf(KF) >= 0) {
       g.fillStyle = rgba(paperCol, 0.96);
       g.beginPath(); g.rect(0, 0, w, h); g.rect(14, 14, w - 28, h - 28); g.fill("evenodd");
       g.strokeStyle = ink; g.lineWidth = 2.4; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 0.8; g.strokeRect(19, 19, w - 38, h - 38);
@@ -662,7 +662,7 @@ var RSDecor = (function () {
         chartRose(g, cx, cy, 66, ink, paperCol);
       } else if (kindF === "frontier") {
         northArrow(g, cx, cy, 40, ink, paperCol);
-      } else if (["edo", "dufour", "yuji", "shanshui", "genshtab", "mappa", "nolli", "sanborn", "ino", "daedong", "silk", "idrisi", "cassini"].indexOf(kindF) < 0) {
+      } else if (["edo", "dufour", "yuji", "shanshui", "genshtab", "mappa", "nolli", "sanborn", "ino", "daedong", "silk", "idrisi", "cassini", "swiss", "usgs", "directory", "ostown"].indexOf(kindF) < 0) {
       var porto = kindF === "portolan";
       if (porto) { cx = w * 0.5; cy = h * 0.55; RR = Math.min(w, h) * 0.38; }
       g.save(); g.lineWidth = porto ? 0.8 : 0.55;
@@ -690,7 +690,12 @@ var RSDecor = (function () {
   function cartouche(g, w, h, s, ink, paperCol, red) {
     if (typeof RSEngrave === "undefined") return;
     var last = RSEngrave.last, t = last.title, F = RSEngrave.face;
+    if (s.customTitle) {   // the owner's own title replaces the place name in every title box
+      var own = {}; for (var lk in last) own[lk] = last[lk];
+      own.title = { name: String(s.customTitle).slice(0, 60), kind: "land" }; last = own;
+    }
     var de = !!last.de, fr = !!last.fr, kind = s.decorKind || "";
+    if (kind === "swiss" || kind === "usgs" || kind === "directory" || kind === "ostown") return sheetHeader(g, w, h, s, kind, ink, paperCol, red, last);
     if (kind === "edo" || kind === "shanshui" || kind === "ino" || kind === "daedong") return edoSlip(g, w, h, s, ink, paperCol, red, last, F);
     if (kind === "sanborn") return sanbornHeader(g, w, h, ink, paperCol, last, F);
     if (kind === "silk") return silkHeader(g, w, h, ink, paperCol, red, last);
@@ -875,6 +880,65 @@ var RSDecor = (function () {
     g.restore();
   }
   // Soviet General Staff sheet heading: secrecy, sheet number, name, scale
+  // Modern survey sheets and street plans: a plain title block with a true scale
+  function niceScale(mpc) {
+    var ratio = mpc / 0.0002646, mag = Math.pow(10, Math.floor(Math.log10(ratio)));
+    return [1, 2, 2.5, 5, 10].map(function (v) { return v * mag; }).reduce(function (a, b) { return Math.abs(b - ratio) < Math.abs(a - ratio) ? b : a; });
+  }
+  function sheetHeader(g, w, h, s, kind, ink, paperCol, red, last) {
+    var t = last.title, name = t ? t.name : "", sans = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif";
+    var serif = "'IM Fell English', 'RSFell', Georgia, serif", mpc = last.mPerCss;
+    var bw = 260, bh = 112, x = w - bw - 36, y = 70, imperial = kind === "usgs" || kind === "ostown";
+    g.save(); g.textBaseline = "alphabetic";
+    function fitText(txt, font, cx, cy, maxW) {
+      g.font = font; var f = Math.min(1, maxW / Math.max(1, g.measureText(txt).width));
+      g.save(); g.translate(cx, cy); g.scale(f, 1); g.fillText(txt, 0, 0); g.restore();
+    }
+    function bar(bx, by, unitPx, n, label, two) {
+      var seg = unitPx * n / 4;
+      for (var q = 0; q < 4; q++) { g.fillStyle = q % 2 ? paperCol : ink; g.fillRect(bx + q * seg, by, seg, two ? 5 : 4); }
+      g.strokeStyle = ink; g.lineWidth = 0.7; g.strokeRect(bx, by, unitPx * n, two ? 5 : 4);
+      g.fillStyle = ink; g.font = "9px " + sans; g.textAlign = "center"; g.fillText(label, bx + unitPx * n / 2, by + 16);
+    }
+    function pick(unitPx, maxPx) { var n = 1; [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100].forEach(function (v) { if (v * unitPx <= maxPx) n = v; }); return n; }
+    if (kind === "directory") {
+      bh = 74; g.fillStyle = "#f6cf4d"; g.fillRect(x, y, bw, bh);
+      g.strokeStyle = "#3c3c3c"; g.lineWidth = 2; g.strokeRect(x, y, bw, bh);
+      g.fillStyle = "#3c3c3c"; g.fillRect(x, y, 64, bh);
+      g.fillStyle = "#f6cf4d"; g.textAlign = "center"; g.font = "bold 10px " + sans; g.fillText("MAP", x + 32, y + 22);
+      g.font = "bold 28px " + sans; g.fillText(String(last.page || 1), x + 32, y + 54);
+      g.fillStyle = "#1e1e1e"; g.textAlign = "left";
+      fitText(name.toUpperCase(), "bold 19px " + sans, x + 76, y + 30, bw - 88);
+      if (mpc > 0) { var kmP = 1000 / mpc, nk = pick(kmP, 110); bar(x + 76, y + 44, kmP, nk, nk < 1 ? nk * 1000 + " metres" : nk + " km"); }
+      g.restore(); return;
+    }
+    g.fillStyle = paperCol; g.globalAlpha = 0.97; g.fillRect(x, y, bw, bh); g.globalAlpha = 1;
+    g.strokeStyle = ink; g.lineWidth = 1.2; g.strokeRect(x, y, bw, bh);
+    g.fillStyle = ink; g.textAlign = "center";
+    if (kind === "swiss") {
+      g.fillStyle = red; g.fillRect(x + 10, y + 10, 18, 18); g.fillStyle = "#fff"; g.fillRect(x + 17, y + 13, 4, 12); g.fillRect(x + 13, y + 17, 12, 4);
+      g.fillStyle = ink; g.textAlign = "left"; g.font = "9px " + sans; g.fillText("LANDESKARTE DER SCHWEIZ", x + 36, y + 18); g.fillText("CARTE NATIONALE DE LA SUISSE", x + 36, y + 28);
+      g.textAlign = "center"; fitText(name, "bold 22px " + sans, x + bw / 2, y + 58, bw - 24);
+    } else if (kind === "usgs") {
+      g.textAlign = "center"; g.font = "bold 9px " + sans; g.fillText("UNITED STATES DEPARTMENT OF THE INTERIOR", x + bw / 2, y + 16);
+      g.font = "9px " + sans; g.fillText("GEOLOGICAL SURVEY \u00b7 7.5 MINUTE SERIES (TOPOGRAPHIC)", x + bw / 2, y + 28);
+      g.textAlign = "center"; fitText(name.toUpperCase() + " QUADRANGLE", "bold 17px " + sans, x + bw / 2, y + 56, bw - 20);
+    } else {
+      g.font = "italic 10px " + serif; g.fillText("Ordnance Survey", x + bw / 2, y + 20);
+      fitText(name.toUpperCase(), "22px " + serif, x + bw / 2, y + 50, bw - 24);
+      g.font = "italic 10px " + serif; g.fillText(last.sheet ? "Sheet " + last.sheet : "", x + bw / 2, y + 64);
+    }
+    if (mpc > 0) {
+      g.fillStyle = ink; g.textAlign = "center"; g.font = (kind === "ostown" ? "italic 10px " + serif : "10px " + sans);
+      g.fillText("Scale 1:" + Math.round(niceScale(mpc)).toLocaleString("en-GB"), x + bw / 2, y + 76);
+      if (imperial) {
+        var miP = 1609.34 / mpc, nm = pick(miP, 180); bar(x + bw / 2 - nm * miP / 2, y + 84, miP, nm, nm + (nm === 1 ? " mile" : " miles"));
+      } else {
+        var kP = 1000 / mpc, nk2 = pick(kP, 180); bar(x + bw / 2 - nk2 * kP / 2, y + 84, kP, nk2, nk2 < 1 ? nk2 * 1000 + " m" : nk2 + " km");
+      }
+    }
+    g.restore();
+  }
   function sovHeader(g, w, h, s, ink, paperCol, red, last, F) {
     var t = last.title, name = t ? t.name : "", sans = "'Arial Narrow', 'PT Sans Narrow', 'Liberation Sans Narrow', Arial, 'DejaVu Sans', sans-serif";
     var bw = 250, bh = 118, x = w - bw - 36, y = 70;
