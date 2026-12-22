@@ -20,7 +20,7 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Natural Earth** | Naturalistic greens and tans, after Tom Patterson's maps |
 | **Explorer** | Classic airbrushed atlas relief: khaki plains, olive coast, sage ranges, deep olive shadows |
 | **Survey** | Classic grey shaded relief |
-| **Woodblock** | Japanese survey-style colour relief |
+| **Woodblock** | Japanese woodblock print: indigo shadows, celadon and ochre in flat steps |
 | **Vintage Atlas** | Warm paper, brown shadows, grain |
 | **Wall Map** | Retro physical wall map: rich greens to tan uplands, faded print |
 | **Rainforest** | Deep emerald lowlands, moss ranges, misty valleys |
