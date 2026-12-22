@@ -69,9 +69,12 @@
     keyWhite,
     // keep white only where it is thin (label halos, icon strokes): wide white areas such as
     // glaciers and ice fields are Google's fill, not labels, and must let the relief through
-    el("feMorphology", { in: "mw", operator: "erode", radius: "4", result: "mwE" }),
-    el("feMorphology", { in: "mwE", operator: "dilate", radius: "6", result: "mwB" }),
-    el("feComposite", { in: "mw", in2: "mwB", operator: "out", result: "mwT" }),
+    el("feMorphology", { in: "mw", operator: "erode", radius: "2.5", result: "mwE" }),
+    el("feMorphology", { in: "mwE", operator: "dilate", radius: "4", result: "mwB" }),
+    el("feComposite", { in: "mw", in2: "mwB", operator: "out", result: "mwT0" }),
+    // ...and only next to text, roads or badges (outlines and icon symbols always touch them)
+    el("feMorphology", { in: "ma", operator: "dilate", radius: "3", result: "maN" }),
+    el("feComposite", { in: "mwT0", in2: "maN", operator: "in", result: "mwT" }),
     el("feComposite", { in: "ma", in2: "mwT", operator: "over", result: "m0" }),
     // halo: grow the text mask by a pixel and keep Google's own pixels there, partly. This
     // bridges the mid-grey edge between each letter and its white outline, which no colour
@@ -113,7 +116,7 @@
     // blue above green)   B: orange/pink badges and labels (red far above blue)
     keyMasks.setAttribute("values", [
       -gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85,
-      0, -gC, gC, 0, -gC * 0.008,
+      -20, -gC, gC, 0, -gC * 0.008 + 20 * 0.9,   // ...but not near-white (Google's bluish glacier fill)
       gY, 0, -gY, 0, -gY * 0.2,
       0, 0, 0, 0, 1].map(f4).join(" "));
     // alpha: white label halos and icon symbols (red and blue both near full: no land is that white)
