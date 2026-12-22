@@ -76,10 +76,11 @@ var RSDecor = (function () {
   }
   function paper(g, info, s, strength) {
     if (strength <= 0) return;
-    mottle(g, info, 520, 0.22 * strength, 10, "#8a5f2a");
-    mottle(g, info, 260, 0.30 * strength, 11, "#6e4a22");
-    mottle(g, info, 70, 0.16 * strength, 12, "#7a5328");
-    mottle(g, info, 22, 0.08 * strength, 13, "#6a4520");
+    var mono = !!s.decorMono;
+    mottle(g, info, 520, 0.22 * strength, 10, mono ? "#6f6c66" : "#8a5f2a");
+    mottle(g, info, 260, 0.30 * strength, 11, mono ? "#5e5b55" : "#6e4a22");
+    mottle(g, info, 70, 0.16 * strength, 12, mono ? "#67645e" : "#7a5328");
+    mottle(g, info, 22, 0.08 * strength, 13, mono ? "#585550" : "#6a4520");
     // fibres: a repeating texture anchored to the world so it slides with the map
     var t = fibres(), a0 = info.toWorld(0, 0), k = info.scale;
     var pat = g.createPattern(t, "repeat"), ox = -((a0[0] / info.tilePxPerCss) % 256) * k, oy = -((a0[1] / info.tilePxPerCss) % 256) * k;
@@ -317,7 +318,7 @@ var RSDecor = (function () {
     g.lineCap = "round"; g.lineJoin = "round";
     paper(g, info, s, (s.decorPaperTex == null ? 1 : s.decorPaperTex) * (0.8 + (s.paperWear || 0) * 0.07));
     var cg = coastGrid(info);
-    coastWash(g, info, cg, s.decorCoast || "#7f9a4f", s.decorSea || "#5f9493");
+    if (s.decorCoast !== "none") coastWash(g, info, cg, s.decorCoast || "#7f9a4f", s.decorSea || "#5f9493");
     var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
 
     function peaksAndCreatures() {
@@ -354,7 +355,7 @@ var RSDecor = (function () {
         });
       }
       // ---- sea creatures: few and large, in open water only ----
-      if (spritesReady && SPRITES.length) {
+      if (spritesReady && SPRITES.length && s.decorCreatures !== "off") {
         var big = 950 * info.tilePxPerCss;
         var bx0 = Math.floor(a0[0] / big) - 1, bx1 = Math.ceil(a1[0] / big) + 1, by0 = Math.floor(a0[1] / big) - 1, by1 = Math.ceil(a1[1] / big) + 1;
         for (var by = by0; by <= by1; by++) for (var bx = bx0; bx <= bx1; bx++) {
@@ -481,11 +482,11 @@ var RSDecor = (function () {
     if (!lv && !fantasyOn) return false;
     var r = rng(0.4242), ink = s.decorInk || "#3a2a1c", paperCol = s.decorPaper || s.neutralColor || "#efe2c4";
     // yellowing: the whole sheet warms and dulls with age
-    if (lv) { g.fillStyle = "rgba(196,150,80," + Math.min(0.2, lv * 0.017) + ")"; g.fillRect(0, 0, w, h); }
+    if (lv) { g.fillStyle = (s.decorMono ? "rgba(150,144,132," : "rgba(196,150,80,") + Math.min(0.2, lv * 0.017) + ")"; g.fillRect(0, 0, w, h); }
     // edge darkening, like old paper (more with age)
     var age = fantasyOn ? 0.34 + lv * 0.035 : lv * 0.05;
     if (age > 0) {
-      var lamp = !!s.decorLamp, ec = lamp ? "8,5,2" : "95,60,25", mc = lamp ? "20,12,5" : "120,80,40";
+      var lamp = !!s.decorLamp, mono = !!s.decorMono, ec = lamp ? "8,5,2" : mono ? "30,30,30" : "95,60,25", mc = lamp ? "20,12,5" : mono ? "60,60,60" : "120,80,40";
       var gr = g.createRadialGradient(w * 0.46, h * 0.44, Math.min(w, h) * 0.22, w / 2, h / 2, Math.hypot(w, h) * 0.6);
       gr.addColorStop(0, "rgba(" + mc + ",0)"); gr.addColorStop(0.62, "rgba(" + mc + "," + (age * 0.3) + ")"); gr.addColorStop(1, "rgba(" + ec + "," + Math.min(0.75, age * (lamp ? 1.6 : 1)) + ")");
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -570,13 +571,23 @@ var RSDecor = (function () {
   function cartouche(g, w, h, s, ink, paperCol, red) {
     if (typeof RSEngrave === "undefined") return;
     var last = RSEngrave.last, t = last.title, F = RSEngrave.face;
-    var name = t ? t.name : "Terra Incognita", sea = t && t.kind === "sea";
-    var line1 = sea ? "A New Chart of" : !t ? "A Chart of the Unknown Country" : t.kind === "island" ? "A New Map of the Isle of" :
-      (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "A New Map of the Country about" : "A New Map of";
-    if (t && t.kind === "island") name = name.replace(/^(Isle of|Island of)\s+/i, "");
-    var big = name.toUpperCase(), line3 = "Drawn from the latest Surveys \u00b7 " + roman(new Date().getFullYear());
+    var de = !!last.de, fr = !!last.fr;
+    var name = t ? t.name : (de ? "Unbekanntes Land" : "Terra Incognita"), sea = t && t.kind === "sea";
+    var line1, line3, big;
+    if (de) {
+      line1 = sea ? "Karte des" : !t ? "Karte vom" : t.kind === "island" ? "Karte der Insel" :
+        (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "Karte der Umgebung von" : "Neueste Karte von";
+      line3 = "Nach den neuesten Vermessungen entworfen \u00b7 " + new Date().getFullYear();
+    } else {
+      line1 = sea ? "A New Chart of" : !t ? "A Chart of the Unknown Country" : t.kind === "island" ? "A New Map of the Isle of" :
+        (t.kind === "city" || t.kind === "town" || t.kind === "village") ? "A New Map of the Country about" : "A New Map of";
+      line3 = "Drawn from the latest Surveys \u00b7 " + roman(new Date().getFullYear());
+    }
+    if (t && t.kind === "island") name = name.replace(/^(Isle of|Island of|Insel)\s+/i, "");
+    big = fr ? name : name.toUpperCase();
+    var TF = fr ? F("title", 30) : F("sc", 22), TS = fr ? "1px" : "3px";
     g.save();
-    g.font = F("sc", 22); g.letterSpacing = "3px";
+    g.font = TF; g.letterSpacing = TS;
     var bw = Math.max(g.measureText(big).width, 150) + 70;
     g.letterSpacing = "0px"; g.font = F("it", 11.5); bw = Math.max(bw, g.measureText(line1).width + 60, g.measureText(line3).width + 60);
     bw = Math.min(bw, w * 0.42);
@@ -593,7 +604,7 @@ var RSDecor = (function () {
     });
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = ink;
     g.font = F("it", 11.5); g.fillText(line1, x + bw / 2, y + 28);
-    g.font = F("sc", 22); g.letterSpacing = "3px"; g.fillStyle = red;
+    g.font = TF; g.letterSpacing = TS; g.fillStyle = red;
     var fit = Math.min(1, (bw - 30) / Math.max(1, g.measureText(big).width));
     g.save(); g.translate(x + bw / 2, y + 56); g.scale(fit, 1); g.fillText(big, 0, 0); g.restore();
     g.letterSpacing = "0px"; g.fillStyle = ink;
@@ -603,7 +614,7 @@ var RSDecor = (function () {
     // scale bar
     var mpc = last.mPerCss;
     if (mpc > 0) {
-      var units = [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
+      var units = de ? [["Deutsche Meilen", 7532.5], ["Kilometer", 1000], ["Ruthen", 3.766 * 10]] : [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
       for (var u = 0; u < units.length && !pick; u++) {
         var px1 = units[u][1] / mpc;
         if (px1 <= (bw - 90) / 2) { var n = [1, 2, 3, 4, 5, 10, 20, 50, 100].filter(function (v) { return v * px1 <= bw - 90; }).pop(); if (n && n * px1 > 50) pick = [units[u][0], n, px1]; }
@@ -614,7 +625,7 @@ var RSDecor = (function () {
       g.strokeStyle = ink; g.lineWidth = 0.8; g.strokeRect(sx, sy, sbw, 4);
       g.fillStyle = ink; g.font = F("rm", 9.5); g.textAlign = "center";
       g.fillText("0", sx, sy + 15); g.fillText(String(pick[1]), sx + sbw, sy + 15);
-      g.font = F("it", 9.5); g.fillText(pick[0], sx + sbw / 2, sy + 16);
+      g.font = F("it", 9.5); g.fillText(pick[0] === "Ruthen" ? "Zehn Ruthen" : pick[0], sx + sbw / 2, sy + 16);
     }
     g.restore();
   }

@@ -7,10 +7,16 @@ var RSEngrave = (function () {
   function init(helpers) { H = helpers; }
 
   // ---------- fonts (IM Fell English, SIL Open Font License) ----------
-  var FONTS = { ready: false };
+  var FONTS = { ready: false, fraktur: false };
   function setFontsReady() { FONTS.ready = true; }
-  function face(kind, px) {
-    var fam = kind === "sc" ? "RSFellSC" : "RSFell";
+  // M: the current style's engraving settings (Munster: Fraktur, German, dense)
+  var M = { fr: false, de: false, dense: 1 };
+  function face(kind, px, fraktur) {
+    if (fraktur == null ? M.fr : fraktur) {
+      var famF = kind === "title" ? "RSFrakturCook" : "RSFraktur";
+      return px.toFixed(1) + "px " + famF + ", 'Old English Text MT', 'UnifrakturMaguntia', serif";
+    }
+    var fam = kind === "sc" || kind === "title" ? "RSFellSC" : "RSFell";
     var it = kind === "it" ? "italic " : "";
     return it + px.toFixed(1) + "px " + fam + ", 'Iowan Old Style', Georgia, 'Times New Roman', serif";
   }
@@ -70,9 +76,10 @@ var RSEngrave = (function () {
     if (gs.length < 30) return G;
     gs.sort(function (a, b) { return a - b; });
     var p70 = gs[Math.floor(gs.length * 0.7)];
-    var I = nice(Math.max(2, p70 * 7 * mPerCss));
-    var d = 3.0 * info.tilePxPerCss;           // seed spacing, in world px (stable while panning)
-    var stepPx = 1.0 * k, maxSteps = Math.round(15 * k / stepPx), gMin = Math.max(0.035, p70 * 0.28);
+    var dn = M.dense;
+    var I = nice(Math.max(2, p70 * 7 / dn * mPerCss));
+    var d = 3.0 / Math.sqrt(M.dense) * info.tilePxPerCss;   // seed spacing, in world px (stable while panning)
+    var stepPx = 1.0 * k, maxSteps = Math.round(15 * k / stepPx), gMin = Math.max(0.025, p70 * 0.28 / dn);
     var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
     var x0 = Math.floor(a0[0] / d), x1 = Math.ceil(a1[0] / d), y0 = Math.floor(a0[1] / d), y1 = Math.ceil(a1[1] / d);
     if ((x1 - x0) * (y1 - y0) > 1.6e6) return;
@@ -126,8 +133,9 @@ var RSEngrave = (function () {
     g.save(); g.strokeStyle = ink; g.lineCap = "round"; g.lineJoin = "round";
     for (b = 0; b < NB; b++) {
       var f = (b + 0.5) / NB;
-      g.globalAlpha = 0.55 + 0.4 * f; g.lineWidth = (0.32 + 1.0 * f) * k; g.stroke(paths[b]);
-      g.globalAlpha = 0.35 + 0.3 * f; g.lineWidth = (0.22 + 0.45 * f) * k; g.stroke(lit[b]);
+      var wm = dn > 1 ? 1.3 : 1;
+      g.globalAlpha = Math.min(1, (0.55 + 0.4 * f) * wm); g.lineWidth = (0.32 + 1.0 * f) * k * wm; g.stroke(paths[b]);
+      g.globalAlpha = Math.min(1, (0.35 + 0.3 * f) * wm); g.lineWidth = (0.22 + 0.45 * f) * k * wm; g.stroke(lit[b]);
     }
     g.restore();
     G.gMax = p70 * 0.9;
@@ -191,7 +199,7 @@ var RSEngrave = (function () {
     rings.forEach(function (p) { mg.moveTo(p[0] / cs, p[1] / cs); for (var i = 2; i < p.length; i += 2) mg.lineTo(p[i] / cs, p[i + 1] / cs); mg.closePath(); });
     mg.fill("evenodd");
     var mask = mg.getImageData(0, 0, mw, mh).data;
-    var d = 12 * info.tilePxPerCss, a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
+    var d = 12 / Math.sqrt(M.dense) * info.tilePxPerCss, a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
     var mPerPx = info.mPerTilePx * info.tilePxPerCss / k;
     var x0 = Math.floor(a0[0] / d), x1 = Math.ceil(a1[0] / d), y0 = Math.floor(a0[1] / d), y1 = Math.ceil(a1[1] / d);
     if ((x1 - x0) * (y1 - y0) > 60000) return;
@@ -279,7 +287,12 @@ var RSEngrave = (function () {
   };
   function lettering(g, info, s, feats, ink, waterInk, paperCol) {
     if (!FONTS.ready) return null;
-    var k = info.scale, vz = info.vz || 0, boxes = [], cand = [];
+    var k = info.scale, vz = (info.vz || 0) + (M.dense > 1 ? 1.5 : 0), boxes = [], cand = [];
+    var DE = feats.de || {};
+    function nameOf(n) { return M.de && DE[n] ? DE[n] : n; }
+    // capitals don't work in blackletter: Fraktur maps letter-space instead (Sperrsatz)
+    function up(t) { return M.fr ? t : t.toUpperCase(); }
+    function spx(sp, upper) { return M.fr && upper ? sp * 0.6 + 1.2 : sp; }
     var title = null, titles = [];
     function central(x, y) { return x > info.W * 0.22 && x < info.W * 0.78 && y > info.H * 0.22 && y < info.H * 0.78; }
     function free(b) {
@@ -291,7 +304,7 @@ var RSEngrave = (function () {
     function drawStraight(text, x, y, font, sp, col, align) {
       g.font = font; g.textBaseline = "middle"; g.letterSpacing = (sp * k).toFixed(1) + "px";
       g.textAlign = align || "center";
-      g.lineJoin = "round"; g.strokeStyle = paperCol; g.globalAlpha = 0.82; g.lineWidth = 3.4 * k; g.strokeText(text, x, y);
+      g.lineJoin = "round"; g.strokeStyle = paperCol; g.globalAlpha = M.fr ? 0.94 : 0.82; g.lineWidth = (M.fr ? 4.6 : 3.4) * k; g.strokeText(text, x, y);
       g.globalAlpha = 1; g.fillStyle = col; g.fillText(text, x, y);
       g.letterSpacing = "0px";
     }
@@ -325,7 +338,7 @@ var RSEngrave = (function () {
       g.textAlign = "center"; g.textBaseline = "middle";
       glyphs.forEach(function (q) {
         g.save(); g.translate(q[1], q[2]); g.rotate(q[3]);
-        g.lineJoin = "round"; g.strokeStyle = paperCol; g.globalAlpha = 0.8; g.lineWidth = 3 * k; g.strokeText(q[0], 0, 0);
+        g.lineJoin = "round"; g.strokeStyle = paperCol; g.globalAlpha = M.fr ? 0.92 : 0.8; g.lineWidth = (M.fr ? 4.2 : 3) * k; g.strokeText(q[0], 0, 0);
         g.globalAlpha = 1; g.fillStyle = col; g.fillText(q[0], 0, 0);
         g.restore();
       });
@@ -335,25 +348,24 @@ var RSEngrave = (function () {
     // gather
     var seen = {};
     feats.places.forEach(function (p) {
-      var st = PLACE[p.cls]; if (!st || vz < st.min || vz > st.max) return;
-      var big = p.cls === "city" || p.cls === "town";
-      cand.push({ pr: st.pr + p.rank * 0.01, kind: "place", st: st, x: p.x, y: p.y, name: p.name, upper: st.f === "sc", sym: st.sym, cls: p.cls, cap: p.capital });
+      var st = PLACE[p.cls]; if (!st || vz < st.min || vz > st.max + (M.dense > 1 ? 1.5 : 0)) return;
+      cand.push({ pr: st.pr + p.rank * 0.01, kind: "place", st: st, x: p.x, y: p.y, name: nameOf(p.name), upper: st.f === "sc", sym: st.sym, cls: p.cls, cap: p.capital });
     });
     feats.waters.forEach(function (w) {
       var sea = w.cls === "ocean" || w.cls === "sea";
       if (!sea && vz < 9) return;
-      cand.push({ pr: sea ? 2 : (w.cls === "bay" || w.cls === "strait" ? 5 : 6), kind: "water", sea: sea, cls: w.cls, pts: w.pts, name: w.name });
+      cand.push({ pr: sea ? 2 : (w.cls === "bay" || w.cls === "strait" ? 5 : 6), kind: "water", sea: sea, cls: w.cls, pts: w.pts, name: nameOf(w.name) });
     });
-    feats.peaks.forEach(function (p) { if (vz >= 9) cand.push({ pr: 5.5 - Math.min(1, (p.ele || 0) / 9000), kind: "peak", x: p.x, y: p.y, name: p.name, ele: p.ele }); });
-    feats.ridges.forEach(function (r) { if (vz >= 10) cand.push({ pr: 6.5, kind: "ridge", pts: r.pts, name: r.name }); });
+    feats.peaks.forEach(function (p) { if (vz >= 9) cand.push({ pr: 5.5 - Math.min(1, (p.ele || 0) / 9000), kind: "peak", x: p.x, y: p.y, name: nameOf(p.name), ele: p.ele }); });
+    feats.ridges.forEach(function (r) { if (vz >= 10) cand.push({ pr: 6.5, kind: "ridge", pts: r.pts, name: nameOf(r.name) }); });
     feats.rivers.forEach(function (r) {
       if (r.cls === "stream" ? vz < 13.5 : vz < 9.5) return;
-      cand.push({ pr: r.cls === "stream" ? 8.5 : 7, kind: "river", pts: r.pts, name: r.name });
+      cand.push({ pr: r.cls === "stream" ? 8.5 : 7, kind: "river", pts: r.pts, name: nameOf(r.name) });
     });
     feats.parks.forEach(function (p) {
       var np = p.cls === "national_park";
       if (vz < (np ? 9 : 13)) return;
-      cand.push({ pr: np ? 6.8 : 9.2, kind: "park", x: p.x, y: p.y, name: p.name });
+      cand.push({ pr: np ? 6.8 : 9.2, kind: "park", x: p.x, y: p.y, name: nameOf(p.name) });
     });
     cand.sort(function (a, b) { return a.pr - b.pr || (a.name < b.name ? -1 : 1); });
 
@@ -366,8 +378,8 @@ var RSEngrave = (function () {
       } else if (seen[key]) return;
       var ok = false;
       if (c.kind === "place") {
-        var st = c.st, text = c.upper ? c.name.toUpperCase() : c.name, font = face(st.f, st.px * k);
-        var w = measure(text, font, st.sp), hgt = st.px * k, sym = c.sym ? c.sym * k : 0;
+        var st = c.st, text = c.upper ? up(c.name) : c.name, font = face(st.f, st.px * k * (M.fr ? 1.12 : 1)), stsp = spx(st.sp, c.upper);
+        var w = measure(text, font, stsp), hgt = st.px * k, sym = c.sym ? c.sym * k : 0;
         var tries = sym ? [[1, 0], [-1, 0], [0, -1], [0, 1]] : [[0, 0]];
         for (var t = 0; t < tries.length && !ok; t++) {
           var dx = tries[t][0], dy = tries[t][1], gap = sym + 3 * k;
@@ -383,7 +395,7 @@ var RSEngrave = (function () {
             g.fillStyle = ink; g.beginPath(); g.arc(c.x, c.y, sym * 0.38, 0, 6.2832); g.fill();
           }
           if (st.faint) g.globalAlpha = 0.75;
-          drawStraight(text, cx, cy, font, st.sp, st.faint ? H.rgba(ink, 0.72) : ink);
+          drawStraight(text, cx, cy, font, stsp, st.faint ? H.rgba(ink, 0.72) : ink);
           ok = true;
           if (central(c.x, c.y)) titles.push({ name: c.name, kind: c.cls, s: (c.cls === "island" ? -2 : 0) + c.pr + Math.hypot(c.x - info.W / 2, c.y - info.H / 2) / Math.max(info.W, info.H) });
         }
@@ -398,17 +410,17 @@ var RSEngrave = (function () {
           seen[key] = [c.x, c.y];
         }
       } else if (c.kind === "park") {
-        var fp = face("sc", 9.5 * k), tp = c.name.toUpperCase(), wpk = measure(tp, fp, 2);
+        var fp = face("sc", 9.5 * k * (M.fr ? 1.15 : 1)), tp = up(c.name), wpk = measure(tp, fp, spx(2, true));
         var bp = [c.x - wpk / 2, c.y - 6 * k, c.x + wpk / 2, c.y + 6 * k];
-        if (free(bp)) { boxes.push(bp); g.globalAlpha = 0.85; drawStraight(tp, c.x, c.y, fp, 2, ink); seen[key] = [c.x, c.y]; }
+        if (free(bp)) { boxes.push(bp); g.globalAlpha = 0.85; drawStraight(tp, c.x, c.y, fp, spx(2, true), ink); seen[key] = [c.x, c.y]; }
       } else if (c.kind === "water") {
         var pts = c.pts;
         if (pts.length >= 4) {
-          var fw = c.sea ? face("it", 17 * k) : face("it", 11 * k), tw = c.sea ? c.name.toUpperCase() : c.name;
-          ok = drawAlong(tw, pts.slice(), fw, c.sea ? 6 : 1, waterInk, 0.35);
+          var fw = c.sea ? face("it", 17 * k) : face("it", 11 * k), tw = c.sea ? up(c.name) : c.name;
+          ok = drawAlong(tw, pts.slice(), fw, c.sea ? spx(6, true) : 1, waterInk, 0.35);
         }
         if (!ok) {
-          var px = pts[0], py = pts[1], fs = c.sea ? 16 : 11, f2 = face("it", fs * k), t2 = c.sea ? c.name.toUpperCase() : c.name, sp2 = c.sea ? 5 : 1;
+          var px = pts[0], py = pts[1], fs = c.sea ? 16 : 11, f2 = face("it", fs * k), t2 = c.sea ? up(c.name) : c.name, sp2 = c.sea ? spx(5, true) : 1;
           var ww = measure(t2, f2, sp2), bw = [px - ww / 2, py - fs * k * 0.6, px + ww / 2, py + fs * k * 0.6];
           if (free(bw)) { boxes.push(bw); drawStraight(t2, px, py, f2, sp2, waterInk); ok = true; }
         }
@@ -416,7 +428,7 @@ var RSEngrave = (function () {
       } else if (c.kind === "river") {
         if (drawAlong(c.name, c.pts.slice(), face("it", (c.pr > 8 ? 8.5 : 9.8) * k), 0.8, waterInk, 0.45)) seen[key] = 1;
       } else if (c.kind === "ridge") {
-        if (drawAlong(c.name.toUpperCase(), c.pts.slice(), face("sc", 9.5 * k), 2.5, ink, 0.4)) seen[key] = 1;
+        if (drawAlong(up(c.name), c.pts.slice(), face("sc", 9.5 * k * (M.fr ? 1.15 : 1)), spx(2.5, true), ink, 0.4)) seen[key] = 1;
       }
     });
     g.restore();
@@ -427,12 +439,14 @@ var RSEngrave = (function () {
   // ---------- the engraved fantasy layer ----------
   var LAST = { title: null, mPerCss: 0, key: "" };
   function draw(g, info, s, cg, opt) {
+    M.fr = s.decorScript === "fraktur" && FONTS.fraktur; M.de = s.decorLang === "de"; M.dense = s.decorDense || 1;
     var ink = opt.ink, paperCol = opt.paper, waterInk = s.decorWaterInk || "#2c4650";
     var k = info.scale, vz = info.vz || 0;
     // features from the coarser tiles
     var zl = Math.max(0, Math.min(14, Math.floor(vz) - 1));
-    var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [] }, cl = [], wd = [];
+    var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [], de: {} }, cl = [], wd = [];
     viewTiles(info, zl, function (d, P) {
+      if (d.de) for (var dk in d.de) feats.de[dk] = d.de[dk];
       (d.places || []).forEach(function (p) { var q = P(p[0], p[1]); feats.places.push({ x: q[0], y: q[1], cls: p[2], rank: p[3], name: p[4], capital: p[5] }); });
       (d.peaks || []).forEach(function (p) { var q = P(p[0], p[1]); feats.peaks.push({ x: q[0], y: q[1], name: p[2], ele: p[3] }); });
       (d.waters || []).forEach(function (w) { feats.waters.push({ cls: w[0], name: w[1], pts: toPts(w, 2, P) }); });
@@ -451,8 +465,10 @@ var RSEngrave = (function () {
     var title = lettering(g, info, s, feats, ink, waterInk, paperCol);
     LAST.mPerCss = info.mPerTilePx * info.tilePxPerCss;
     LAST.title = title;
-    LAST.key = (LAST.title ? LAST.title.name : "") + "|" + Math.round(Math.log2(LAST.mPerCss) * 4);
+    LAST.de = M.de; LAST.fr = M.fr;
+    LAST.key = (LAST.title ? LAST.title.name : "") + "|" + Math.round(Math.log2(LAST.mPerCss) * 4) + "|" + M.fr + M.de;
   }
 
-  return { init: init, draw: draw, setFontsReady: setFontsReady, face: face, last: LAST };
+  function setFrakturReady() { FONTS.fraktur = true; }
+  return { init: init, draw: draw, setFontsReady: setFontsReady, setFrakturReady: setFrakturReady, face: face, last: LAST, mode: M };
 })();

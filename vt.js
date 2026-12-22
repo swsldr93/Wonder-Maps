@@ -47,6 +47,7 @@ var RSVT = (function () {
   }
 
   function nm(p) { return p["name:en"] || p["name_en"] || p["name:latin"] || p.name || ""; }
+  function nmDe(p) { return p["name:de"] || ""; }
   // geometry -> rings/lines of [x,y,...] in tile units, thinned (drop points closer than 6 units)
   function geomParts(geom) {
     var parts = [], x = 0, y = 0, j = 0, cur = null, lx = 0, ly = 0;
@@ -67,7 +68,7 @@ var RSVT = (function () {
   var LAYERS = { transportation: 1, place: 1, mountain_peak: 1, water_name: 1, waterway: 1, park: 1, landcover: 1 };
 
   function decode(u8, z) {
-    var r = new Reader(u8), out = { ext: 4096, lines: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [] };
+    var r = new Reader(u8), out = { ext: 4096, lines: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], de: {} };
     while (r.p < u8.length) {
       var t = r.varint();
       if ((t >> 3) !== 3 || (t & 7) !== 2) { r.skip(t & 7); continue; }
@@ -118,6 +119,8 @@ var RSVT = (function () {
           continue;
         }
         if (!label) continue;
+        var de = nmDe(p);
+        if (de && de !== label) out.de[label] = de;
         parts = geomParts(geom);
         if (!parts.length) continue;
         var g0 = parts[0];

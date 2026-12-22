@@ -120,8 +120,8 @@
     var S = [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]], tm = [];
     for (var ri = 0; ri < 3; ri++) { for (var ci = 0; ci < 3; ci++) tm.push(f4((ri === ci ? 1 - t : 0) + t * S[ri][ci])); tm.push("0", "0"); }
     tm.push("0", "0", "0", "1", "0");
-    if (s.decorLamp) { // Lamplight: roads become dim gold lines on the dark paper
-      var gold = [0.62, 0.48, 0.27]; tm = [];
+    if (s.decorLamp || s.decorMono) { // Lamplight: dim gold roads; Munster: dark grey roads
+      var gold = s.decorMono ? [0.5, 0.5, 0.5] : [0.62, 0.48, 0.27]; tm = [];
       for (var gi = 0; gi < 3; gi++) tm.push(f4(0.2126 * gold[gi]), f4(0.7152 * gold[gi]), f4(0.0722 * gold[gi]), "0", "0");
       tm.push("0", "0", "0", "1", "0");
     }
@@ -1522,6 +1522,15 @@
       fontsReady = true;
       if (typeof RSEngrave !== "undefined") RSEngrave.setFontsReady();
       if (state && state.decor === "fantasy") Height.refresh();
+    }, function (e) { console.warn("Wonder Maps fonts:", e); });
+    // Fraktur for the Munster style (UnifrakturMaguntia and UnifrakturCook, SIL Open Font License)
+    Promise.all([["RSFraktur", "fonts/fraktur.woff2"], ["RSFrakturCook", "fonts/fraktur-cook.woff2"]].map(function (f) {
+      return fetch(chrome.runtime.getURL(f[1])).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+        var ff = new FontFace(f[0], buf); document.fonts.add(ff); return ff.load();
+      });
+    })).then(function () {
+      if (typeof RSEngrave !== "undefined") RSEngrave.setFrakturReady();
+      if (state && state.decorScript === "fraktur") Height.refresh();
     }, function (e) { console.warn("Wonder Maps fonts:", e); });
   })();
 
