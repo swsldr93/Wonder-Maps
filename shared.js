@@ -48,6 +48,9 @@ var RS_DEFAULTS = {
   paperWear: 0,           // 0-11: foxing, stains, coffee rings, splatters, folds, tears, burns
   decorInk: "#3a2a1c",
   decorPaper: "#e8d7b2",
+  labelBlend: "normal",
+  inkSepia: 0,            // ink styles: sepia-tone Google's roads and labels (not its water)
+  waterTint: "",          // ink styles: wash Google's water in this colour    // "multiply": labels look printed into the paper
   keepWater: 0,           // %, keep Google's blue lakes and rivers when washing out its colours
   seaColor: "#abcde3",
   seaStrength: 0,         // 0-100, colour the sea inside the relief layer (cheap)
@@ -288,7 +291,7 @@ var RS_STYLES = [
     swatch: "radial-gradient(circle at 30% 70%,#3a2a1c 0 2px,transparent 3px),linear-gradient(135deg,#d6bf94,#eadbb9 60%,#c9ad7c)",
     values: { heightRamp: "parchment", terrainRelief: 30, terrainColour: 60, terrainHaze: 0, terrainSoftness: 220, terrainDepth: 120,
       contours: "off", shadowTint: "#6b4f33", highlightTint: "#f7ecd2", hazeColor: "#e9d9b5", neutralColor: "#e9d9b5",
-      seaColor: "#dccaa2", seaStrength: 100, decor: "fantasy", paperWear: 4, keepWater: 30, sepia: 80, labelContrast: 150,
+      seaColor: "#dccaa2", seaStrength: 100, decor: "fantasy", paperWear: 4, keepWater: 55, inkSepia: 85, waterTint: "#6f9893", labelContrast: 150, labelBlend: "multiply",
       decorInk: "#3a2a1c", decorPaper: "#e7d5ae", vignette: 22 } },
   { id: "moonlit", name: "Moonlit", note: "Night relief with glowing ridges",
     swatch: "linear-gradient(135deg,#050b14,#12304a 50%,#5fa3a6 85%,#bff0ea)",

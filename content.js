@@ -17,7 +17,7 @@
     ".rs-target{filter:var(--rs-filter,none)!important;}" +
     // "On top" layering: while the relief is showing, Google's map gets the keyed filter
     // (background colours see-through), so its roads, text, icons and water sit over the relief.
-    ":root.rs-keyed:has(.rs-height.rs-show) .rs-target{filter:var(--rs-filter-k,none)!important;}" +
+    ":root.rs-keyed:has(.rs-height.rs-show) .rs-target{filter:var(--rs-filter-k,none)!important;mix-blend-mode:var(--rs-k-blend,normal);}" +
     ":root.rs-keyed .rs-height{transition:none;}" +
     ":root.rs-keyed:has(.rs-height.rs-show) .rs-paper{background:var(--rs-paper)!important;}" +
     ".rs-layer{position:absolute;pointer-events:none!important;z-index:0;}" +
@@ -56,6 +56,10 @@
   // water on its own, so a style can fade Google's blue sea (to show its own) without losing roads
   var keyWater = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "mwW", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" });
   var keyWaterA = el("feFuncA", { type: "linear", slope: "1", intercept: "0" });
+  var keyTone = el("feColorMatrix", { in: "fg", type: "matrix", result: "fgt", values: "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" });
+  var keyWaterFlood = el("feFlood", { "flood-color": "#6f9a96", "flood-opacity": "1", result: "wflood" });
+  // pick Google's water (in=wsrc) or the tint (in=wtint): a pass-through with the chosen input
+  var keyWaterPick = el("feComponentTransfer", { in: "wsrc", result: "wpick" });
   var keyFilter = el("filter", { id: "rs-key", "color-interpolation-filters": "sRGB", x: "0", y: "0", width: "1", height: "1" }, [
     keyMasks,
     el("feColorMatrix", { in: "m3", type: "matrix", result: "ma", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0" }),
@@ -71,8 +75,15 @@
     keyWater,
     el("feComposite", { in: "m1", in2: "mwW", operator: "out", result: "m2" }),       // everything except water...
     el("feComponentTransfer", { in: "mwW", result: "mwa" }, [keyWaterA]),           // ...then water at its own strength
-    el("feComposite", { in: "m2", in2: "mwa", operator: "over", result: "mask" }),
-    el("feComposite", { in: "SourceGraphic", in2: "mask", operator: "in" })
+    // everything but water: Google's own pixels, optionally toned (ink styles)
+    el("feComposite", { in: "SourceGraphic", in2: "m2", operator: "in", result: "fg" }),
+    keyTone,
+    // water: Google's own colour, or a flat tint (ink styles), at its own strength
+    el("feComposite", { in: "SourceGraphic", in2: "mwa", operator: "in", result: "wsrc" }),
+    keyWaterFlood,
+    el("feComposite", { in: "wflood", in2: "mwa", operator: "in", result: "wtint" }),
+    keyWaterPick,
+    el("feMerge", {}, [el("feMergeNode", { in: "wpick" }), el("feMergeNode", { in: "fgt" })])
   ]);
   svg.appendChild(keyFilter);
   // Tuned on Google's exact colours (2026 style): land 246,245,245 / 245,240,229 / greens like
@@ -82,6 +93,14 @@
     // water: blue well above red (lakes, sea, rivers), faded by "Keep lakes & rivers blue"
     keyWater.setAttribute("values", ["0 0 0 0 0", "0 0 0 0 0", "0 0 0 0 0", [-10, 0, 10, 0, -10 * 0.25 + 0.4].map(f4).join(" ")].join(" "));
     keyWaterA.setAttribute("slope", f4(Math.max(0, Math.min(1, (s.keepWater == null ? 100 : s.keepWater) / 100))));
+    // ink styles: sepia-tone everything but the water, and wash the water in one flat tint
+    var t = Math.max(0, Math.min(1, (s.inkSepia || 0) / 100));
+    var S = [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]], tm = [];
+    for (var ri = 0; ri < 3; ri++) { for (var ci = 0; ci < 3; ci++) tm.push(f4((ri === ci ? 1 - t : 0) + t * S[ri][ci])); tm.push("0", "0"); }
+    tm.push("0", "0", "0", "1", "0");
+    keyTone.setAttribute("values", tm.join(" "));
+    keyWaterFlood.setAttribute("flood-color", s.waterTint || "#6f9a96");
+    keyWaterPick.setAttribute("in", s.waterTint ? "wtint" : "wsrc");
     // R: text and dark icons (darker than any land)   G: roads and water (the only colours with
     // blue above green)   B: orange/pink badges and labels (red far above blue)
     keyMasks.setAttribute("values", [
@@ -378,6 +397,8 @@
     var k = keyed(s) && !(moving && s.moveMode === "off");
     document.documentElement.classList.toggle("rs-keyed", k);
     if (k) { setKey(s); root.setProperty("--rs-filter-k", keyedFilterString(s)); root.setProperty("--rs-paper", s.neutralColor || "#efe9da"); }
+    // "ink" labels: printed into the paper (multiplied) rather than sitting on it
+    root.setProperty("--rs-k-blend", k && s.labelBlend === "multiply" ? "multiply" : "normal");
     root.setProperty("--rs-tint-color", s.tintColor);
     root.setProperty("--rs-tint-blend", s.tintBlend);
     root.setProperty("--rs-tint-op", on ? String(s.tintStrength / 100) : "0");
