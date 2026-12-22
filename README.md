@@ -52,6 +52,14 @@ A Chrome extension that turns Google Maps into a shaded relief map. It draws its
 | **Portolan Chart** | A Catalan sailing chart: a web of red, green and black rhumb lines from a ring of wind roses, coast names at right angles in red and black, islands painted red, gold, green and blue, ships. |
 | **General Staff** | A Soviet General Staff topographic sheet: brown contours, flat green woods, Cyrillic names, a kilometre grid, the real international sheet number for the place, and a "secret" heading. |
 | **Mappa Mundi** | A medieval world map on vellum: a green sea, thick blue rivers, towns as little red-and-gold castles, curled mountain ranges, gothic lettering in red and black, a gilded red border. |
+| **Imhof** | A Swiss school-atlas relief painting after Eduard Imhof: blue-violet shadows, sunlit yellow slopes, valleys fading into blue air. Keeps Google's labels. |
+| **Nolli Plan** | After Nolli's plan of Rome (1748): building footprints from OpenStreetMap drawn dark and hatched, streets and squares left white. Best zoomed into a city. |
+| **Sanborn** | A fire insurance map: every building outlined and tinted, with storeys written in. Tinted by OpenStreetMap height, not by material, and the key says so. |
+| **Daedong** | After Kim Jeong-ho's woodblock map of Korea (1861): mountains as continuous ridgelines traced along the crests, double-line rivers. Google Maps doesn't allow the extension to draw inside South Korea itself. |
+| **Inō Survey** | After Inō Tadataka's survey of Japan (1821): red survey lines along coasts and main roads with station marks, soft painted hills. |
+| **Cassini** | A sheet of the Cassini map of France (1750s): fine hatched hills, little trees, churches with crosses, scale in lieues and toises. |
+| **Silk Escape Map** | A WWII escape map printed on silk: layer colours by height, the weave showing through, Google's names kept. |
+| **Al-Idrisi** | In the manner of al-Idrisi's map for King Roger (1154): a deep blue sea of white waves, banded mountains, green rivers, Arabic names where the map has them. North stays at the top. |
 | **Moonlit** | Night map with glowing ridges |
 
 Each style can be adjusted with a few simple controls: **Contours** (Off, Auto, Always), **Relief**, **Colour**, **Haze**, **Light** (Soft, Midday, Golden, Dusk), a **Sun from** dial for the light direction, and **Labels** (Crisp, Soft, Hidden). Everything else is in the **Advanced** drawer, including **Softness** (broader, airbrushed landforms) and **Depth** (height exaggeration); both ease off automatically as you zoom in.

@@ -65,12 +65,12 @@ var RSVT = (function () {
     if (cur && cur.length >= 2) parts.push(cur);
     return parts;
   }
-  var LAYERS = { transportation: 1, place: 1, mountain_peak: 1, water_name: 1, waterway: 1, park: 1, landcover: 1, boundary: 1 };
+  var LAYERS = { building: 1,  transportation: 1, place: 1, mountain_peak: 1, water_name: 1, waterway: 1, park: 1, landcover: 1, boundary: 1 };
   // roads for the engraved styles: 1 motorway/trunk, 2 primary, 3 secondary, 4 tertiary, 5 minor, 6 railway
   var ROAD = { motorway: 1, trunk: 1, primary: 2, secondary: 3, tertiary: 4, minor: 5 };
 
   function decode(u8, z) {
-    var r = new Reader(u8), out = { ext: 4096, lines: [], roads: [], borders: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], de: {}, loc: {} };
+    var r = new Reader(u8), out = { ext: 4096, lines: [], roads: [], borders: [], places: [], peaks: [], ridges: [], cliffs: [], waters: [], rivers: [], parks: [], woods: [], buildings: [], de: {}, loc: {} };
     while (r.p < u8.length) {
       var t = r.varint();
       if ((t >> 3) !== 3 || (t & 7) !== 2) { r.skip(t & 7); continue; }
@@ -123,6 +123,13 @@ var RSVT = (function () {
         if (name === "mountain_peak" && type === 2 && p.class === "cliff") {
           parts = geomParts(geom);
           for (q = 0; q < parts.length; q++) if (parts[q].length > 3) out.cliffs.push(parts[q]);
+          continue;
+        }
+        if (name === "building") {   // footprints with their height in metres (OpenMapTiles render_height)
+          if (type !== 3) continue;
+          parts = geomParts(geom);
+          var bh = +p.render_height || 0;
+          for (q = 0; q < parts.length; q++) if (parts[q].length >= 6) out.buildings.push([bh].concat(parts[q]));
           continue;
         }
         if (name === "landcover") {

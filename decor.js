@@ -370,6 +370,19 @@ var RSDecor = (function () {
     g.restore();
   }
 
+  // printed silk: warp and weft threads, slightly uneven, fixed to the map
+  var WEAVE = null;
+  function weave(g, info) {
+    if (!WEAVE) {
+      WEAVE = new OffscreenCanvas(64, 64); var w = WEAVE.getContext("2d"), r = rng(0.31);
+      for (var y = 0; y < 64; y += 2) { w.fillStyle = "rgba(255,255,255," + (0.10 + r() * 0.12) + ")"; w.fillRect(0, y, 64, 1); w.fillStyle = "rgba(60,40,30," + (0.05 + r() * 0.06) + ")"; w.fillRect(0, y + 1, 64, 1); }
+      for (var x = 0; x < 64; x += 2) { w.fillStyle = "rgba(60,40,30," + (0.04 + r() * 0.05) + ")"; w.fillRect(x, 0, 1, 64); }
+    }
+    var k = info.scale, a0 = info.toWorld(0, 0), pat = g.createPattern(WEAVE, "repeat");
+    if (pat.setTransform) pat.setTransform(new DOMMatrix([k * 0.75, 0, 0, k * 0.75, -((a0[0] / info.tilePxPerCss) % 64) * k * 0.75, -((a0[1] / info.tilePxPerCss) % 64) * k * 0.75]));
+    g.save(); g.fillStyle = pat; g.fillRect(0, 0, info.W, info.H); g.restore();
+  }
+
   function fantasy(g, info, s) {
     var k = info.scale, ink = s.decorInk || "#2b1d12", paperCol = s.decorPaper || s.neutralColor || "#efe2c4";
     var wash = rgba(s.decorWash || "#8a6234", 0.22);
@@ -377,6 +390,7 @@ var RSDecor = (function () {
     g.save();
     g.lineCap = "round"; g.lineJoin = "round";
     paper(g, info, s, (s.decorPaperTex == null ? 1 : s.decorPaperTex) * (0.8 + (s.paperWear || 0) * 0.07));
+    if (s.decorKind === "silk") weave(g, info);
     var cg = coastGrid(info);
     if (s.decorCoast !== "none") coastWash(g, info, cg, s.decorCoast || "#7f9a4f", s.decorSea || "#5f9493");
     var a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
@@ -586,7 +600,7 @@ var RSDecor = (function () {
       g.fillStyle = "rgba(92,104,98,0.92)"; g.beginPath(); g.rect(0, 0, w, h); g.rect(22, 22, w - 44, h - 44); g.fill("evenodd");
       g.strokeStyle = "rgba(230,222,200,0.9)"; g.lineWidth = 2; g.strokeRect(22, 22, w - 44, h - 44);
       g.strokeStyle = "rgba(40,40,36,0.6)"; g.lineWidth = 0.8; g.strokeRect(6, 6, w - 12, h - 12);
-    } else if (fantasyOn && (KF === "edo" || KF === "dufour" || KF === "yuji" || KF === "genshtab" || KF === "portolan")) {
+    } else if (fantasyOn && ["edo", "dufour", "yuji", "genshtab", "portolan", "nolli", "sanborn", "ino", "daedong", "silk", "idrisi"].indexOf(KF) >= 0) {
       g.fillStyle = rgba(paperCol, 0.96);
       g.beginPath(); g.rect(0, 0, w, h); g.rect(14, 14, w - 28, h - 28); g.fill("evenodd");
       g.strokeStyle = ink; g.lineWidth = 2.4; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 0.8; g.strokeRect(19, 19, w - 38, h - 38);
@@ -647,7 +661,7 @@ var RSDecor = (function () {
         chartRose(g, cx, cy, 66, ink, paperCol);
       } else if (kindF === "frontier") {
         northArrow(g, cx, cy, 40, ink, paperCol);
-      } else if (["edo", "dufour", "yuji", "shanshui", "genshtab", "mappa"].indexOf(kindF) < 0) {
+      } else if (["edo", "dufour", "yuji", "shanshui", "genshtab", "mappa", "nolli", "sanborn", "ino", "daedong", "silk", "idrisi", "cassini"].indexOf(kindF) < 0) {
       var porto = kindF === "portolan";
       if (porto) { cx = w * 0.5; cy = h * 0.55; RR = Math.min(w, h) * 0.38; }
       g.save(); g.lineWidth = porto ? 0.8 : 0.55;
@@ -676,7 +690,9 @@ var RSDecor = (function () {
     if (typeof RSEngrave === "undefined") return;
     var last = RSEngrave.last, t = last.title, F = RSEngrave.face;
     var de = !!last.de, fr = !!last.fr, kind = s.decorKind || "";
-    if (kind === "edo" || kind === "shanshui") return edoSlip(g, w, h, s, ink, paperCol, red, last, F);
+    if (kind === "edo" || kind === "shanshui" || kind === "ino" || kind === "daedong") return edoSlip(g, w, h, s, ink, paperCol, red, last, F);
+    if (kind === "sanborn") return sanbornHeader(g, w, h, ink, paperCol, last, F);
+    if (kind === "silk") return silkHeader(g, w, h, ink, paperCol, red, last);
     if (kind === "yuji") return yujiTitle(g, w, h, ink, red, last);
     if (kind === "genshtab") return sovHeader(g, w, h, s, ink, paperCol, red, last, F);
     var name = t ? t.name : (de ? "Unbekanntes Land" : "Terra Incognita"), sea = t && t.kind === "sea";
@@ -688,6 +704,15 @@ var RSDecor = (function () {
     } else if (kind === "admiralty") {
       line1 = sea ? "Chart of" : t && t.kind === "island" ? "Chart of the Island of" : "Chart of the Coast about";
       line3 = "Soundings in Fathoms \u00b7 Surveyed by the Officers of H.M. Ships \u00b7 " + new Date().getFullYear();
+    } else if (kind === "nolli") {
+      line1 = "Nuova Pianta di";
+      line3 = "Alla maniera del Nolli \u00b7 " + roman(new Date().getFullYear());
+    } else if (kind === "cassini") {
+      line1 = "Carte G\u00e9n\u00e9rale de la France \u00b7";
+      line3 = "Lev\u00e9e par ordre du Roi \u00b7 " + roman(new Date().getFullYear());
+    } else if (kind === "idrisi") {
+      line1 = "Nuzhat al-Musht\u0101q \u00b7 The Book of Roger";
+      line3 = "In the manner of al-Idr\u012bs\u012b \u00b7 Palermo, 1154";
     } else if (kind === "portolan") {
       line1 = "Carta de navegar";
       line3 = "Feta en Mallorca \u00b7 any " + roman(new Date().getFullYear());
@@ -748,6 +773,9 @@ var RSDecor = (function () {
         kind === "admiralty" ? [["Nautical Miles", 1852], ["Cables", 185.2]] :
         kind === "golden" ? [["Milliaria Germanica", 7408], ["Milliaria Italica", 1480], ["Stadia", 185]] :
         kind === "portolan" ? [["Leguas", 5920], ["Millas", 1480]] :
+        kind === "nolli" ? [["Miglia Romane", 1489], ["Cento Canne", 223.4], ["Dieci Canne", 22.34]] :
+        kind === "cassini" ? [["Lieues", 4444], ["Mille Toises", 1949], ["Cent Toises", 194.9]] :
+        kind === "idrisi" ? [["Farsakh", 5985], ["M\u012bl", 1995]] :
         kind === "mappa" ? [["Leucae", 2222], ["Stadia", 185]] :
         kind === "frontier" ? [["Miles", 1609.344], ["Rods", 5.0292 * 10]] :
         [["Leagues", 5556], ["Miles", 1609.344], ["Furlongs", 201.168], ["Chains", 20.1168]], pick = null;
@@ -811,8 +839,9 @@ var RSDecor = (function () {
     g.fillStyle = red; g.globalAlpha = 0.85; g.fillRect(sx, sy, 38, 38); g.globalAlpha = 1;
     g.strokeStyle = "#fbf6e8"; g.lineWidth = 1.5; g.strokeRect(sx + 3, sy + 3, 32, 32);
     g.fillStyle = "#fbf6e8"; g.font = "15px 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif";
-    var cn = s.decorKind === "shanshui";
-    g.fillText(cn ? "\u8f3f" : "\u5730", sx + 19, sy + 11); g.fillText(cn ? "\u5716" : "\u56f3", sx + 19, sy + 28);
+    var sk = s.decorKind, cn = sk === "shanshui" || sk === "daedong";
+    var seal = sk === "shanshui" ? ["\u8f3f", "\u5716"] : sk === "daedong" ? ["\u5927", "\u6771"] : sk === "ino" ? ["\u8f3f", "\u5730"] : ["\u5730", "\u56f3"];
+    g.fillText(seal[0], sx + 19, sy + 11); g.fillText(seal[1], sx + 19, sy + 28);
     // scale in ri (and cho)
     var mpc = last.mPerCss;
     if (mpc > 0) {
@@ -870,6 +899,43 @@ var RSDecor = (function () {
       g.strokeStyle = ink; g.lineWidth = 0.7; g.strokeRect(bx, by, n * km, 4);
       g.fillStyle = ink; g.font = "9px " + sans; g.fillText(n + " \u043a\u043c", x + bw / 2, by + 15);
     }
+    g.restore();
+  }
+  // Sanborn: title block with the colour key (tinted by height, not material, and it says so)
+  function sanbornHeader(g, w, h, ink, paperCol, last, F) {
+    var t = last.title, name = (t ? t.name : "This District").toUpperCase(), bw = 270, bh = 150, x = w - bw - 36, y = 70;
+    g.save(); g.fillStyle = paperCol; g.globalAlpha = 0.97; g.fillRect(x, y, bw, bh); g.globalAlpha = 1;
+    g.strokeStyle = ink; g.lineWidth = 1.4; g.strokeRect(x, y, bw, bh); g.lineWidth = 0.6; g.strokeRect(x + 4, y + 4, bw - 8, bh - 8);
+    g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    g.font = "bold 10px Georgia, serif"; g.fillText("INSURANCE MAPS OF", x + bw / 2, y + 24);
+    g.font = "bold 20px Georgia, serif";
+    var fit = Math.min(1, (bw - 24) / Math.max(1, g.measureText(name).width));
+    g.save(); g.translate(x + bw / 2, y + 48); g.scale(fit, 1); g.fillText(name, 0, 0); g.restore();
+    var keys = [["#f1d36b", "Low: up to 8 m"], ["#e79a9a", "Middle: 8 to 25 m"], ["#8fb0d6", "Tall: over 25 m"]];
+    g.textAlign = "left"; g.font = "10px Georgia, serif";
+    keys.forEach(function (kv, i) {
+      var yy = y + 66 + i * 17; g.fillStyle = kv[0]; g.fillRect(x + 22, yy, 22, 11); g.strokeStyle = ink; g.lineWidth = 0.7; g.strokeRect(x + 22, yy, 22, 11);
+      g.fillStyle = ink; g.fillText(kv[1], x + 52, yy + 9.5);
+    });
+    g.font = "italic 9px Georgia, serif"; g.fillText("Tinted by building height from OpenStreetMap,", x + 22, y + 128); g.fillText("not by material. Figures give storeys.", x + 22, y + 140);
+    g.restore();
+  }
+  // WWII silk escape map: a plain printed sheet heading
+  function silkHeader(g, w, h, ink, paperCol, red, last) {
+    var t = last.title, name = (t ? t.name : "").toUpperCase(), bw = 230, bh = 84, x = w - bw - 36, y = 70;
+    g.save(); g.fillStyle = paperCol; g.globalAlpha = 0.9; g.fillRect(x, y, bw, bh); g.globalAlpha = 1;
+    g.strokeStyle = ink; g.lineWidth = 1; g.strokeRect(x, y, bw, bh);
+    g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    g.font = "bold 10px Arial, sans-serif"; g.fillText("SHEET " + (last.sheet ? last.sheet.split("-")[0] : "A"), x + bw / 2, y + 18);
+    g.font = "bold 18px Arial, sans-serif";
+    var fit = Math.min(1, (bw - 20) / Math.max(1, g.measureText(name).width));
+    g.save(); g.translate(x + bw / 2, y + 42); g.scale(fit, 1); g.fillText(name, 0, 0); g.restore();
+    var mpc = last.mPerCss;
+    if (mpc > 0) {
+      var ratio = mpc / 0.0002646, mag = Math.pow(10, Math.floor(Math.log10(ratio))), nice = [1, 2, 2.5, 5, 10].map(function (v) { return v * mag; }).reduce(function (a, b) { return Math.abs(b - ratio) < Math.abs(a - ratio) ? b : a; });
+      g.font = "10px Arial, sans-serif"; g.fillText("Scale 1:" + Math.round(nice).toLocaleString("en-GB") + "  \u00b7  Heights in metres", x + bw / 2, y + 62);
+    }
+    g.fillStyle = red; g.font = "bold 8px Arial, sans-serif"; g.fillText("PRINTED ON SILK", x + bw / 2, y + 76);
     g.restore();
   }
   function chartRose(g, x, y, R, ink, paperCol) {

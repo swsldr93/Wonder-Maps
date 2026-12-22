@@ -10,7 +10,7 @@ var RSEngrave = (function () {
   var FONTS = { ready: false, fraktur: false };
   function setFontsReady() { FONTS.ready = true; }
   // M: the current style's engraving settings (Munster: Fraktur, German, dense)
-  var M = { fr: false, de: false, dense: 1, script: "", local: false, boxed: false, cyr: false, kind: "", red: "#8e2f1e" };
+  var M = { gl: false, fr: false, de: false, dense: 1, script: "", local: false, boxed: false, cyr: false, kind: "", red: "#8e2f1e" };
   // Latin to Cyrillic, roughly as a Soviet cartographer would have transcribed a foreign name
   var CYR2 = [["shch", "\u0449"], ["sch", "\u0448"], ["tsch", "\u0447"], ["sh", "\u0448"], ["ch", "\u0447"], ["zh", "\u0436"], ["kh", "\u0445"], ["ts", "\u0446"], ["tz", "\u0446"],
     ["ya", "\u044f"], ["yu", "\u044e"], ["yo", "\u0451"], ["ph", "\u0444"], ["th", "\u0442"], ["qu", "\u043a\u0432"], ["ck", "\u043a"], ["ee", "\u0438"], ["oo", "\u0443"], ["ou", "\u0443"], ["ie", "\u0438"]];
@@ -290,6 +290,7 @@ var RSEngrave = (function () {
     g.restore();
   }
   function borderLines(g, info, borders, ink, vz, dotted) {
+    if (M.gl) return;
     var k = info.scale, c2 = [], c4 = [];
     if (dotted) {
       borders.forEach(function (b) { (b.lv === 2 ? c2 : c4).push(b.pts); });
@@ -307,7 +308,7 @@ var RSEngrave = (function () {
   // roads as on engraved maps: main roads double-ruled (inked edges, coloured or paper centre),
   // lesser roads single lines, railways the black-and-white chequered line
   function roads(g, info, list, ink, paperCol, fill, vz, mode) {
-    if (!list.length) return;
+    if (!list.length || M.gl) return;
     if (mode === "red" || mode === "trail" || mode === "thin") {
       var k2 = info.scale, zf2 = Math.max(0.6, Math.min(1.15, (vz - 5) / 8)), mr = vz < 8 ? 2 : vz < 10 ? 3 : vz < 12 ? 4 : 5;
       if (mode === "red") mr = vz < 10 ? 2 : vz < 12 ? 3 : 4;
@@ -684,6 +685,191 @@ var RSEngrave = (function () {
     return "ABCDEFGHIJKLMNOPQRSTUV"[row] + "-" + col + "-" + (r * 12 + c + 1) + (south ? " (\u042e)" : "");
   }
 
+  // ---------- buildings, for the city plans ----------
+  function buildingPaths(list, test) {
+    var P = new Path2D(), n = 0;
+    list.forEach(function (b) {
+      if (test && !test(b)) return;
+      var p = b.pts; if (p.length < 6) return;
+      P.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); P.closePath(); n++;
+    });
+    return n ? P : null;
+  }
+  // Nolli: buildings dark and finely hatched, streets and open ground left white
+  function nolliBuildings(g, info, list, ink, paperCol) {
+    var P = buildingPaths(list); if (!P) return;
+    var k = info.scale;
+    g.save(); g.fillStyle = H.rgba(ink, 0.82); g.fill(P, "nonzero");
+    g.clip(P, "nonzero"); g.strokeStyle = H.rgba(paperCol, 0.35); g.lineWidth = 0.5 * k; g.beginPath();
+    var sp = 2.2 * k, a0 = info.toWorld(0, 0), off = ((a0[0] + a0[1]) / info.tilePxPerCss * k) % sp;
+    for (var t = -info.H - off; t < info.W; t += sp) { g.moveTo(t, info.H); g.lineTo(t + info.H, 0); }
+    g.stroke(); g.restore();
+    g.save(); g.strokeStyle = ink; g.lineWidth = 0.8 * k; g.stroke(P); g.restore();
+  }
+  // Sanborn: footprints tinted by height class, outlined, storeys written in the bigger ones
+  var SANBORN = [[8, "#f1d36b"], [25, "#e79a9a"], [1e9, "#8fb0d6"]];
+  function sanbornBuildings(g, info, list, ink) {
+    var k = info.scale;
+    g.save(); g.lineJoin = "miter";
+    SANBORN.forEach(function (cls, i) {
+      var lo = i ? SANBORN[i - 1][0] : -1, P = buildingPaths(list, function (b) { return b.h > lo && b.h <= cls[0]; });
+      if (!P) return;
+      g.fillStyle = cls[1]; g.globalAlpha = 0.92; g.fill(P, "nonzero");
+      g.globalAlpha = 1; g.strokeStyle = ink; g.lineWidth = 0.7 * k; g.stroke(P);
+    });
+    if ((info.vz || 0) >= 16.5) {
+      g.fillStyle = ink; g.font = (8 * k).toFixed(1) + "px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      list.forEach(function (b) {
+        var p = b.pts, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (var i = 0; i < p.length; i += 2) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1]; }
+        if (x1 - x0 < 16 * k || y1 - y0 < 14 * k || !b.h) return;
+        g.fillText(String(Math.max(1, Math.round(b.h / 3.3))), (x0 + x1) / 2, (y0 + y1) / 2);
+      });
+    }
+    g.restore();
+  }
+  // Kim Jeong-ho: the mountains as one continuous web of ridgelines
+  function ridgeWeb(g, info, G, ink) {
+    if (!G) return;
+    var k = info.scale, cs = G.cs, gw = G.gw, gh = G.gh, mPerPx = info.mPerTilePx * info.tilePxPerCss / k;
+    // how much a point stands above the ground on either side of it, at a set distance
+    var D = 5 * cs;
+    function crest(x, y) {
+      var c = sampleE(G, x, y); if (!(c > 2)) return 0;
+      var best = 0;
+      for (var t = 0; t < 4; t++) { var a = t * 0.785, dx = Math.cos(a) * D, dy = Math.sin(a) * D, u = sampleE(G, x + dx, y + dy), v = sampleE(G, x - dx, y - dy); if (u === u && v === v) best = Math.max(best, c - Math.max(u, v)); }
+      return best;
+    }
+    var sp = 4, seeds = [], vals = [];
+    for (var j = 2; j < gh - 2; j += sp) for (var i = 2; i < gw - 2; i += sp) {
+      var x = i * cs, y = j * cs, v = crest(x, y);
+      if (v > 0) { vals.push(v); seeds.push([x, y, v, sampleE(G, x, y)]); }
+    }
+    if (vals.length < 20) return;
+    vals.sort(function (a, b) { return a - b; });
+    var thr = Math.max(vals[Math.floor(vals.length * 0.72)], 0.03 * D * mPerPx);
+    seeds = seeds.filter(function (s0) { return s0[2] >= thr; }).sort(function (a, b) { return b[3] - a[3]; });
+    var oc = 3 * cs, ow = Math.ceil(info.W / oc) + 1, occ = new Uint8Array(ow * (Math.ceil(info.H / oc) + 1));
+    function taken(x, y) { var q = Math.floor(y / oc) * ow + Math.floor(x / oc); return occ[q]; }
+    function take(x, y) { var q = Math.floor(y / oc) * ow + Math.floor(x / oc); if (q >= 0 && q < occ.length) occ[q] = 1; }
+    var lines = [], step = 2 * cs;
+    seeds.forEach(function (s0) {
+      if (taken(s0[0], s0[1])) return;
+      var halves = [];
+      [1, -1].forEach(function (sgn) {
+        var x = s0[0], y = s0[1], hx = 0, hy = 0, pts = [];
+        for (var n = 0; n < 160; n++) {
+          // the crest runs along the direction of least bending (the ground curves most sharply across it)
+          var hh = 3 * cs, c0 = sampleE(G, x, y);
+          var hxx = sampleE(G, x + hh, y) + sampleE(G, x - hh, y) - 2 * c0, hyy = sampleE(G, x, y + hh) + sampleE(G, x, y - hh) - 2 * c0;
+          var hxy = (sampleE(G, x + hh, y + hh) - sampleE(G, x + hh, y - hh) - sampleE(G, x - hh, y + hh) + sampleE(G, x - hh, y - hh)) / 4;
+          var th = 0.5 * Math.atan2(2 * hxy, hxx - hyy), tx = Math.cos(th), ty = Math.sin(th);
+          if (n === 0) { tx *= sgn; ty *= sgn; } else if (tx * hx + ty * hy < 0) { tx = -tx; ty = -ty; }
+          if (n) { tx = (tx + hx * 2) / 3; ty = (ty + hy * 2) / 3; var tl = Math.hypot(tx, ty); tx /= tl; ty /= tl; }
+          var nx = x + tx * step, ny = y + ty * step;
+          // settle onto the crest: the highest of a few points across it
+          var bx = nx, by = ny, be = sampleE(G, nx, ny);
+          for (var o = -2; o <= 2; o++) { if (!o) continue; var px = nx - ty * o * cs * 0.7, py = ny + tx * o * cs * 0.7, pe = sampleE(G, px, py); if (pe > be) { be = pe; bx = px; by = py; } }
+          if (!(be > 2) || bx < 0 || by < 0 || bx > info.W || by > info.H) break;
+          if (crest(bx, by) < thr * 0.55) break;
+          if (n > 1 && taken(bx, by)) { pts.push(bx, by); break; }
+          hx = (bx - x) / step; hy = (by - y) / step; var hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
+          x = bx; y = by; pts.push(x, y);
+        }
+        halves.push(pts);
+      });
+      var a = halves[0], b = halves[1], line = [];
+      for (var q = b.length - 2; q >= 0; q -= 2) line.push(b[q], b[q + 1]);
+      line.push(s0[0], s0[1]); line = line.concat(a);
+      if (line.length < 16) return;
+      for (var m = 0; m < line.length; m += 2) take(line[m], line[m + 1]);
+      lines.push([line, s0[2]]);
+    });
+    g.save(); g.strokeStyle = ink; g.lineCap = "round"; g.lineJoin = "round";
+    lines.forEach(function (L) {
+      var p = L[0]; g.beginPath(); g.moveTo(p[0], p[1]);
+      for (var m = 2; m + 2 < p.length; m += 2) g.quadraticCurveTo(p[m], p[m + 1], (p[m] + p[m + 2]) / 2, (p[m + 1] + p[m + 3]) / 2);
+      g.lineTo(p[p.length - 2], p[p.length - 1]);
+      g.globalAlpha = 0.92; g.lineWidth = Math.min(3.4, 1.4 + 1.2 * Math.log2(L[1] / thr + 1)) * k; g.stroke();
+    });
+    g.restore();
+  }
+  // rivers as a double line, the woodblock way
+  function doubleRivers(g, info, rivers, ink, paperCol, vz) {
+    if (!rivers.length) return;
+    var k = info.scale, big = [];
+    rivers.forEach(function (r) { if (r.cls === "river" || vz >= 11) big.push(r.pts); });
+    if (!big.length) return;
+    var P = polyPath2(big);
+    g.save(); g.lineCap = "round"; g.lineJoin = "round";
+    g.strokeStyle = ink; g.lineWidth = 3.4 * k; g.stroke(P);
+    g.strokeStyle = paperCol; g.lineWidth = 1.6 * k; g.stroke(P);
+    g.restore();
+  }
+  // Ino: survey traverses in red along the main roads, with a station mark every so often
+  function surveyLines(g, info, list, red, vz) {
+    var k = info.scale, mr = vz < 9 ? 1 : vz < 11 ? 2 : 3, lines = [];
+    list.forEach(function (r) { if (r.rk <= mr) lines.push(r.pts); });
+    if (!lines.length) return;
+    g.save(); g.strokeStyle = red; g.fillStyle = red; g.lineCap = "round"; g.lineJoin = "round"; g.globalAlpha = 0.85; g.lineWidth = 1.1 * k;
+    g.stroke(polyPath2(lines));
+    var gap = 34 * k;
+    lines.forEach(function (p) {
+      var acc = 0;
+      for (var i = 2; i < p.length; i += 2) {
+        acc += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+        if (acc >= gap) { acc = 0; star(g, p[i], p[i + 1], 2.4 * k); }
+      }
+    });
+    g.restore();
+  }
+  function star(g, x, y, r) {
+    g.beginPath();
+    for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; if (i) g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    g.closePath(); g.fill();
+  }
+  // Al-Idrisi: white wave lines across a deep blue sea
+  function idrisiWaves(g, info, cg, col) {
+    if (!cg.anySea) return;
+    var k = info.scale, row = 9 * info.tilePxPerCss, a0 = info.toWorld(0, 0), a1 = info.toWorld(info.W, info.H);
+    var r0 = Math.floor(a0[1] / row), r1 = Math.ceil(a1[1] / row), o = info.fromWorld(0, 0), q = info.fromWorld(row, row), dy = q[1] - o[1];
+    if (r1 - r0 > 600) return;
+    g.save(); g.strokeStyle = col; g.lineWidth = 0.9 * k; g.globalAlpha = 0.7; g.beginPath();
+    var gw = cg.gw, cs = cg.cs, wl = dy * 1.4;
+    for (var r = r0; r <= r1; r++) {
+      var y = o[1] + r * dy, j = Math.round(y / cs); if (j < 0 || j >= cg.gh) continue;
+      var x0 = (o[0] + (r % 2) * wl * 0.5) % wl - wl;
+      for (var x = x0; x < info.W; x += wl) {
+        var i = Math.round((x + wl / 2) / cs); if (i < 0 || i >= gw || !cg.sea[j * gw + i] || (cg.Dsea && cg.Dsea[j * gw + i] < 2)) continue;
+        g.moveTo(x, y); g.quadraticCurveTo(x + wl * 0.25, y - dy * 0.28, x + wl * 0.5, y); g.quadraticCurveTo(x + wl * 0.75, y + dy * 0.28, x + wl, y);
+      }
+    }
+    g.stroke(); g.restore();
+  }
+  // Al-Idrisi: ranges as banded, rounded forms in red, ochre and violet
+  function bandedRange(palette, ink) {
+    return function (g, x, y, f, rnd, k) {
+      var w = (22 + 10 * rnd) * k * f, ht = w * 0.5, col = palette[Math.floor(rnd * palette.length)];
+      g.save(); var P = new Path2D();
+      P.moveTo(x - w / 2, y); P.bezierCurveTo(x - w / 2, y - ht * 1.3, x + w / 2, y - ht * 1.3, x + w / 2, y); P.closePath();
+      g.fillStyle = col; g.globalAlpha = 0.9; g.fill(P);
+      g.clip(P); g.strokeStyle = "rgba(255,248,230,0.55)"; g.lineWidth = 1.1 * k; g.beginPath();
+      for (var b = 1; b < 4; b++) { var yy = y - ht * b * 0.3; g.moveTo(x - w / 2, yy); g.bezierCurveTo(x - w * 0.3, yy - ht * 0.25, x + w * 0.3, yy - ht * 0.25, x + w / 2, yy); }
+      g.stroke(); g.restore();
+      g.save(); g.strokeStyle = ink; g.lineWidth = 0.8 * k; g.globalAlpha = 0.8; g.stroke(P); g.restore();
+    };
+  }
+  // the most important place near the middle, for styles that keep Google's own labels
+  function centralTitle(info, feats) {
+    var best = null, bs = 1e9;
+    feats.places.forEach(function (p) {
+      var st = PLACE[p.cls]; if (!st || p.cls === "country") return;
+      var d = Math.hypot(p.x - info.W / 2, p.y - info.H / 2) / Math.max(info.W, info.H), sc = st.pr + d * 6;
+      if (d < 0.35 && sc < bs) { bs = sc; best = { name: p.name, kind: p.cls, s: sc }; }
+    });
+    return best;
+  }
+
   // ---------- Frontier: rivers traced heavily, explorer's notes in empty country ----------
   function riverLines(g, info, rivers, ink, vz, wf) {
     if (!rivers.length) return;
@@ -865,6 +1051,15 @@ var RSEngrave = (function () {
       g.fillStyle = "#d9a93a"; g.beginPath(); g.arc(x, y - s * 0.9, s * 0.42, Math.PI, 0); g.closePath(); g.fill(); g.stroke();   // gilded dome
       g.beginPath(); g.moveTo(x, y - s * 1.32); g.lineTo(x, y - s * 1.65); g.stroke();
       g.fillStyle = ink; g.beginPath(); g.arc(x, y - s * 0.28, s * 0.2, Math.PI, 0); g.lineTo(x + s * 0.2, y); g.lineTo(x - s * 0.2, y); g.closePath(); g.fill();
+    } else if (M.kind === "cassini") {   // a church: a ring with a cross on top
+      g.fillStyle = paperCol; g.strokeStyle = ink; g.lineWidth = 0.9 * k;
+      g.beginPath(); g.arc(c.x, c.y, sym * 0.75, 0, 6.2832); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(c.x, c.y - sym * 0.75); g.lineTo(c.x, c.y - sym * 1.9); g.moveTo(c.x - sym * 0.45, c.y - sym * 1.45); g.lineTo(c.x + sym * 0.45, c.y - sym * 1.45); g.stroke();
+    } else if (M.kind === "daedong") {
+      g.fillStyle = paperCol; g.strokeStyle = ink; g.lineWidth = 1.1 * k;
+      g.beginPath(); g.arc(c.x, c.y, sym * 1.1, 0, 6.2832); g.fill(); g.stroke();
+    } else if (M.kind === "ino") {   // a red survey station
+      g.fillStyle = M.red; g.beginPath(); g.arc(c.x, c.y, sym * 0.7, 0, 6.2832); g.fill();
     } else if (M.kind === "yuji" || M.kind === "shanshui") {
       g.strokeStyle = ink; g.lineWidth = 0.9 * k; g.strokeRect(c.x - sym * 0.8, c.y - sym * 0.8, sym * 1.6, sym * 1.6);
     } else {
@@ -887,7 +1082,8 @@ var RSEngrave = (function () {
     var k = info.scale, vz = (info.vz || 0) + (M.dense > 1 ? 1.5 : 0), boxes = [], cand = [];
     var DE = feats.de || {}, LOC = feats.loc || {};
     function nameOf(n) {
-      if (M.local && LOC[n] && /[\u3040-\u30ff\u3400-\u9fff]/.test(LOC[n])) return LOC[n].split(" / ")[0];
+      if (M.kind === "idrisi") { var ar = LOC[n] && LOC[n].match(/[\u0600-\u06ff][\u0600-\u06ff ]*/); return ar ? ar[0].trim() : n; }
+      if (M.local && LOC[n] && /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(LOC[n])) return LOC[n].split(" / ")[0];
       if (M.cyr) return LOC[n] && /[\u0400-\u04ff]/.test(LOC[n]) ? LOC[n] : cyr(n);
       return M.de && DE[n] ? DE[n] : n;
     }
@@ -917,6 +1113,7 @@ var RSEngrave = (function () {
     }
     // text along a line: centred on its middle, kept upright, skipped if the line bends too sharply
     function drawAlong(text, pts, font, sp, col, maxBend) {
+      if (/[\u0600-\u06ff]/.test(text)) return false;
       g.font = font;
       var ws = [], total = 0;
       for (var c = 0; c < text.length; c++) { var w = g.measureText(text[c]).width + sp * k; ws.push(w); total += w; }
@@ -1052,12 +1249,15 @@ var RSEngrave = (function () {
     M.fr = s.decorScript === "fraktur" && FONTS.fraktur; M.de = s.decorLang === "de"; M.dense = s.decorDense || 1;
     M.script = s.decorScript || ""; M.local = s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
     M.coastal = s.decorKind === "hollandia" || s.decorKind === "portolan";
+    // "Blended" (or a style that keeps Google's labels): Google's own roads and names show, so ours are left out
+    M.gl = s.decorLabels === "google" || s.layering === "blend";
     M.cyr = s.decorLang === "cyr"; M.kind = s.decorKind || ""; M.red = s.decorRed || "#8e2f1e";
     var ink = opt.ink, paperCol = opt.paper, waterInk = s.decorWaterInk || "#2c4650";
     var k = info.scale, vz = info.vz || 0, kind = s.decorKind || "engraved";
     // features from the coarser tiles
     var zl = Math.max(0, Math.min(14, Math.floor(vz) - 1));
-    var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [], de: {}, loc: {} }, cl = [], wd = [], rd = [], bd = [];
+    var feats = { places: [], waters: [], peaks: [], ridges: [], rivers: [], parks: [], de: {}, loc: {} }, cl = [], wd = [], rd = [], bd = [], bl = [];
+    var wantB = kind === "nolli" || kind === "sanborn";
     viewTiles(info, zl, function (d, P) {
       if (d.de) for (var dk in d.de) feats.de[dk] = d.de[dk];
       if (d.loc) for (var lk in d.loc) feats.loc[lk] = d.loc[lk];
@@ -1071,10 +1271,41 @@ var RSEngrave = (function () {
       (d.roads || []).forEach(function (r) { rd.push({ rk: r[0], pts: toPts(r, 1, P) }); });
       (d.borders || []).forEach(function (b) { bd.push({ lv: b[0], pts: toPts(b, 1, P) }); });
       if (vz >= 10.5) (d.woods || []).forEach(function (w) { wd.push(toPts(w, 0, P)); });
+      if (wantB && vz >= 13.5) (d.buildings || []).forEach(function (b) { bl.push({ h: b[0], pts: toPts(b, 1, P) }); });
     });
     var red = s.decorRed || "#8e2f1e", roadFill = s.decorRoadFill || red, band = s.decorBorder || red, G = null;
     feats.cg = cg;
-    if (kind === "yuji") {
+    if (kind === "nolli") {
+      if (vz < 14) roads(g, info, rd, ink, paperCol, roadFill, vz, "thin");
+      nolliBuildings(g, info, bl, ink, paperCol);
+      shoreline(g, cg, k, ink, 1.2);
+      ripples(g, cg, k, waterInk, 0.5);
+    } else if (kind === "sanborn") {
+      if (vz < 14) roads(g, info, rd, ink, paperCol, roadFill, vz, "thin");
+      sanbornBuildings(g, info, bl, ink);
+    } else if (kind === "daedong") {
+      G = elevGrid(info, 3);
+      ridgeWeb(g, info, G, ink);
+      shoreline(g, cg, k, ink, 1.4);
+      doubleRivers(g, info, feats.rivers, ink, paperCol, vz);
+      roads(g, info, rd, ink, paperCol, roadFill, vz, "thin");
+    } else if (kind === "ino") {
+      ripples(g, cg, k, waterInk, 0.45);
+      shoreline(g, cg, k, M.red, 1.3);
+      G = elevGrid(info, 3);
+      molehills(g, info, G, ink, paperCol, inkPeaks(s.decorMount || "#5d7a5a"), 40);
+      riverLines(g, info, feats.rivers, waterInk, vz, 0.7);
+      surveyLines(g, info, rd, M.red, vz);
+    } else if (kind === "idrisi") {
+      idrisiWaves(g, info, cg, "#f3ead2");
+      shoreline(g, cg, k, ink, 1.4);
+      riverLines(g, info, feats.rivers, s.decorRiver || "#4f8f6a", vz, 1.8);
+      G = elevGrid(info, 3);
+      molehills(g, info, G, ink, paperCol, bandedRange(["#b5452f", "#c98f2e", "#7a4f8a", "#a8643a"], ink), 36);
+    } else if (kind === "silk") {
+      shoreline(g, cg, k, waterInk, 0.9);
+      LAST.sheet = sheetName(info);
+    } else if (kind === "yuji") {
       rubbing(g, info, "#cfcabd");
       var gy = groundGrid(info, 556, [1, 5, 10, 50, 100, 500, 1000], 55);   // the stone's grid: each square so many li
       gridLines(g, info, gy.step, ink, 0.5, 0.8);
@@ -1151,7 +1382,7 @@ var RSEngrave = (function () {
       borderLines(g, info, bd, ink, vz);
     }
     if (opt.beforeLabels) opt.beforeLabels();
-    var title = lettering(g, info, s, feats, ink, waterInk, paperCol);
+    var title = M.gl ? centralTitle(info, feats) : lettering(g, info, s, feats, ink, waterInk, paperCol);
     if (kind === "frontier") notes(g, info, G, LAST.boxes || [], wd, ink, vz);
     LAST.mPerCss = info.mPerTilePx * info.tilePxPerCss;
     LAST.title = title;
