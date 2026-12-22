@@ -180,7 +180,7 @@
     keyWaterPick.setAttribute("in", s.waterTint ? "wtint" : "wsrc");
     // R: text and dark icons (darker than any land)   G: roads and water (the only colours with
     // blue above green)   B: orange/pink badges and labels (red far above blue)
-    var own = s.decor === "fantasy" && s.decorLabels !== "google"; // Fantasy letters its own names
+    var own = s.decor === "fantasy" && s.decorLabels !== "google" && s.lettering !== "google"; // figurative maps letter their own names
     keyMasks.setAttribute("values", (own ? [0, 0, 0, 0, 0] : [-gT * L[0], -gT * L[1], -gT * L[2], 0, gT * 0.85]).concat(own ? [0, 0, 0, 0, 0] : [0, -gC, gC, 0, -gC * 0.008]).concat(own ? [0, 0, 0, 0, 0] : [gY, 0, -gY, 0, -gY * 0.2]).concat([
       0, 0, 0, 0, 1]).map(f4).join(" "));
     var icons = own && s.icons !== "off";
@@ -531,7 +531,7 @@
   // Folds, torn edges and the compass rose: fixed to the screen, like the edges of the sheet.
   function drawFrame(cv, w, h) {
     var s = state, on = s.enabled && !comparing && isMapView() && s.heightStrength > 0 && RSDecor.wanted(s);
-    var key = [w, h, on, s.decor, s.decorKind, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, s.decorLamp, window.devicePixelRatio,
+    var key = [w, h, on, s.titleBox, s.decor, s.decorKind, s.paperWear, s.decorInk, s.decorPaper, s.neutralColor, s.decorLamp, window.devicePixelRatio,
       s.decor === "fantasy" && typeof RSEngrave !== "undefined" ? RSEngrave.last.key + "|" + fontsReady : ""].join("|");
     cv.__w = w; cv.__h = h;
     if (cv.__key === key) return;
@@ -923,7 +923,7 @@
         s.terrainRelief, s.terrainColour, s.terrainHaze, s.terrainLight, s.sunAngle, s.shadowTint,
         s.highlightTint, s.hazeColor, s.neutralColor, s.contours, s.contourStrength, s.contourColor,
         s.seaColor, s.seaStrength, s.terrainSoftness, s.terrainDepth, s.renderQuality, s.layering, s.keepWater,
-        s.decor, s.paperWear, s.decorInk, s.decorPaper, s.trails, s.styleId].join("|");
+        s.decor, s.paperWear, s.decorInk, s.decorPaper, s.trails, s.styleId, s.lettering, s.layering].join("|");
     }
 
     var gpu = undefined, MARGIN = 256;

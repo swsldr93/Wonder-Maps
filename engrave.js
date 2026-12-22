@@ -1251,7 +1251,7 @@ var RSEngrave = (function () {
     M.script = german ? "" : (s.decorScript || ""); M.local = !german && s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
     M.coastal = s.decorKind === "hollandia" || s.decorKind === "portolan";
     // "Blended" (or a style that keeps Google's labels): Google's own roads and names show, so ours are left out
-    M.gl = s.decorLabels === "google" || s.layering === "blend";
+    M.gl = s.decorLabels === "google" || s.layering === "blend" || s.lettering === "google";
     M.cyr = s.decorLang === "cyr"; M.kind = s.decorKind || ""; M.red = s.decorRed || "#8e2f1e";
     var ink = opt.ink, paperCol = opt.paper, waterInk = s.decorWaterInk || "#2c4650";
     var k = info.scale, vz = info.vz || 0, kind = s.decorKind || "engraved";

@@ -653,7 +653,8 @@ var RSDecor = (function () {
     if (fantasyOn) {
       var red = s.decorRed || "#8e2f1e", green = s.decorGreen || "#3f6b4c", kindF = s.decorKind || "";
       var cx = w - 105, cy = h - 260, L = Math.hypot(w, h), RR = Math.min(w, h) * 0.42;
-      if (kindF === "admiralty") {
+      if (s.titleBox === "off") { /* no title box or compass */ }
+      else if (kindF === "admiralty") {
         // chart rose: true ring graduated in degrees, magnetic ring within, offset by a variation
         g.save(); g.lineWidth = 0.6; g.strokeStyle = ink; g.globalAlpha = 0.16;
         for (var ri2 = 0; ri2 < 8; ri2++) { var an2 = ri2 / 8 * 6.2832; g.beginPath(); g.moveTo(cx + Math.cos(an2) * 70, cy + Math.sin(an2) * 70); g.lineTo(cx + Math.cos(an2) * L, cy + Math.sin(an2) * L); g.stroke(); }
@@ -679,7 +680,7 @@ var RSDecor = (function () {
       if (porto) [2, 6, 10, 14].forEach(function (ni) { compass(g, nodes[ni + 1][0], nodes[ni + 1][1], 20, ink, paperCol, red, false); });
       compass(g, cx, cy, porto ? 44 : 52, ink, paperCol, red, true);
       }
-      cartouche(g, w, h, s, ink, paperCol, red);
+      if (s.titleBox !== "off") cartouche(g, w, h, s, ink, paperCol, red);
     }
     return true;
   }

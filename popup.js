@@ -209,11 +209,11 @@
     b.className = "stylecard"; b.dataset.id = st.id;
     b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name + (drawn(st) ? '<span class="pv">Preview</span>' : "");
     b.addEventListener("click", function () {
-      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons;
+      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons, keepLt = state.lettering, keepTb = state.titleBox;
       state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
       // paper wear is a personal taste: carry it over unless the style brings its own
       if (!(st.values && "paperWear" in st.values)) state.paperWear = keepWear || 0;
-      state.trails = keepTrails || "on"; state.icons = keepIcons || "on";
+      state.trails = keepTrails || "on"; state.icons = keepIcons || "on"; state.lettering = keepLt || "period"; state.titleBox = keepTb || "on";
       render(); save();
     });
     styleBox.appendChild(b);
@@ -239,7 +239,8 @@
     renderers.push(paint);
   }
   segWire("terrainLight", "light", "terrainLight");
-  segWire("labelMode", "lm", "labelMode");
+  segWire("lettering", "lt", "lettering");
+  segWire("titleBox", "tb", "titleBox");
   segWire("layering", "ly", "layering");
   segWire("decor", "dc", "decor");
   segWire("trails", "tr", "trails");
@@ -457,6 +458,9 @@ var wmPaid = WM_PERSONAL;
 (function () {
   var btn = document.getElementById("snap");
   if (!btn) return;
+  var trailsOn = false;
+  chrome.storage.local.get("rs_settings", function (r) { trailsOn = !!(r.rs_settings && r.rs_settings.trails === "on"); });
+  chrome.storage.onChanged.addListener(function (ch, area) { if (area === "local" && ch.rs_settings && ch.rs_settings.newValue) trailsOn = ch.rs_settings.newValue.trails === "on"; });
   // credit line in the corner: map data belongs to Google, elevation to its open-data sources
   function stamp(url, done) {
     var im = new Image();
@@ -464,7 +468,7 @@ var wmPaid = WM_PERSONAL;
       var c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
       var g = c.getContext("2d"); g.drawImage(im, 0, 0);
       var k = Math.max(1, im.width / 1400), text = "Map data \u00a9 Google \u00b7 Elevation: Mapterhorn, AWS Terrain Tiles" +
-        (state.trails === "on" ? " \u00b7 Trails: OpenFreeMap \u00a9 OpenMapTiles, OpenStreetMap" : "") + " \u00b7 Wonder Maps";
+        (trailsOn ? " \u00b7 Trails: OpenFreeMap \u00a9 OpenMapTiles, OpenStreetMap" : "") + " \u00b7 Wonder Maps";
       g.font = Math.round(11 * k) + "px system-ui, sans-serif";
       var tw = g.measureText(text).width, pad = 6 * k, h = 18 * k;
       g.fillStyle = "rgba(255,255,255,0.72)"; g.fillRect(im.width - tw - pad * 2, im.height - h, tw + pad * 2, h);

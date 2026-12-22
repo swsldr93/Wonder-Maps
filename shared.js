@@ -45,6 +45,8 @@ var RS_DEFAULTS = {
   labelContrast: 100,     // %, how much darker labels are drawn under relief styles
   layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   decor: "off",           // "fantasy": sketched mountains, coast ripples, sea creatures, compass
+  lettering: "period",    // figurative maps: "period" lettering of their own, or "google" (Google's names, clickable)
+  titleBox: "on",         // figurative maps: the title box (cartouche) and compass rose
   icons: "on",            // "on": Google's place icons stay visible (inked) on styles with their own lettering
   moveModeV2: true,       // set once effects-while-moving became the default
   trails: "on",           // "on": hiking trails from OpenStreetMap (OpenFreeMap tiles) from zoom 13
