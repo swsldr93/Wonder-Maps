@@ -44,3 +44,7 @@ Google Maps is a trademark of Google LLC. Wonder Maps is not made, endorsed or s
 ## Payments
 
 The figurative maps and watermark-free pictures are a one-time purchase, handled by ExtensionPay (extensionpay.com) with Stripe. When you choose to buy or restore a purchase, a page from ExtensionPay opens where you enter your email address and payment details. Wonder Maps itself never sees your card details. The extension asks ExtensionPay whether this browser has paid and stores only that yes/no answer on your computer. ExtensionPay's own privacy policy covers the data it holds.
+
+## Printed posters
+
+If you order a printed poster, the poster picture is uploaded to the Wonder Maps print service (a Cloudflare Worker run by the developer) and kept for up to 60 days so it can be printed. You pay on a Stripe checkout page, where you enter your name, email, phone number, delivery address and card. Stripe passes your name, email, phone number and delivery address to the print service, which sends them with the picture to Gelato, who print and post it. Wonder Maps never sees your card details. Stripe's and Gelato's privacy policies cover the data they hold. Nothing is uploaded unless you click "Order a printed poster".
