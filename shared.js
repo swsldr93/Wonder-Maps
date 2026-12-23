@@ -427,6 +427,6 @@ function wmPosterFrame(im, title, sub) {
   g.textAlign = "right"; g.fillText("Made with Wonder Maps", m + w, H - m * 0.45);
   return c;
 }
-var WM_PRINT_URL = "";   // the print service (print-service/), once deployed; empty hides "Order a print"
+var WM_PRINT_URL = "https://wondermaps-prints.wondermaps-prints.workers.dev";   // the print service (print-service/), once deployed; empty hides "Order a print"
 var WM_POSTER_SIZES = { screen: null, A3: 4961, A2: 7016 };   // poster widths in pixels: 300 dpi, landscape
 function wmDeg(v, pos, neg) { return Math.abs(v).toFixed(3) + "\u00b0 " + (v >= 0 ? pos : neg); }
