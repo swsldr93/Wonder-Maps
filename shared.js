@@ -46,6 +46,7 @@ var RS_DEFAULTS = {
   layering: "top",        // "top": relief under Google's map, its roads/labels/water on top; "blend": multiplied over it
   decor: "off",           // "fantasy": sketched mountains, coast ripples, sea creatures, compass
   lettering: "period",    // figurative maps: "period" lettering of their own, or "google" (Google's names, clickable)
+  posterSize: "screen",   // Screen, A3 or A2: what the Poster button makes
   customTitle: "",       // your own title in the title box and on posters (blank: the place name)
   titleBox: "on",         // figurative maps: the title box (cartouche) and compass rose
   icons: "on",            // "on": Google's place icons stay visible (inked) on styles with their own lettering
@@ -386,3 +387,46 @@ function rsStyleSettings(style) {
   if (!style.values) return Object.assign({}, RS_DEFAULTS, { enabled: true });
   return Object.assign({}, RS_DEFAULTS, RS_STYLE_BASE, style.values, { enabled: true });
 }
+
+// ---- Posters: the map framed on cream paper, a red title and a line beneath, A-series proportions ----
+// Used by the panel (screen-size posters), the page (print-size posters) and the 3D view.
+// A map image exactly WM_POSTER_MAP(W) in size fills the frame with nothing cropped.
+function wmPosterMap(W) {   // the map area for a poster W pixels wide (landscape, A-series)
+  var w = Math.round(W / 1.11), m = Math.round(w * 0.055), H = Math.round((w + 2 * m) / Math.SQRT2), band = Math.round(H * 0.15);
+  return { w: w, h: H - 2 * m - band };
+}
+function wmPosterFrame(im, title, sub) {
+  function spaced(g, text, x, y, track) {
+    var w = 0, ch = text.split(""); ch.forEach(function (c) { w += g.measureText(c).width + track; }); w -= track;
+    var cx = x - w / 2; g.textAlign = "left";
+    ch.forEach(function (c) { g.fillText(c, cx, y); cx += g.measureText(c).width + track; });
+  }
+  var w = im.width, m = Math.round(w * 0.055), W = w + 2 * m, H = Math.round(W / Math.SQRT2), band = Math.round(H * 0.15);
+  var mh = Math.min(im.height, H - 2 * m - band), sy = Math.round((im.height - mh) / 2);
+  if (mh < im.height * 0.75) { H = Math.round(im.height * 0.92 + 2 * m + band); mh = H - 2 * m - band; sy = Math.round((im.height - mh) / 2); }
+  var c = document.createElement("canvas"); c.width = W; c.height = H;
+  var g = c.getContext("2d");
+  g.fillStyle = "#f3ead4"; g.fillRect(0, 0, W, H);
+  var n = Math.min(400000, Math.round(W * H / 900)), dot = Math.max(1.5, W / 2000);   // a little paper tooth
+  for (var i = 0; i < n; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(120,90,50,0.05)" : "rgba(255,255,255,0.18)"; g.fillRect(Math.random() * W, Math.random() * H, dot, dot); }
+  g.drawImage(im, 0, sy, w, mh, m, m, w, mh);
+  var u = W / 1000;
+  g.strokeStyle = "#2e3a2c"; g.lineWidth = 2.2 * u; g.strokeRect(m - 4 * u, m - 4 * u, w + 8 * u, mh + 8 * u);
+  g.strokeStyle = "#3f6b4c"; g.lineWidth = 0.8 * u; g.strokeRect(m - 9 * u, m - 9 * u, w + 18 * u, mh + 18 * u);
+  var ty = m + mh + band * 0.52;
+  g.fillStyle = "#b2281f"; g.textBaseline = "alphabetic";
+  var size = 42 * u, T = (title || "Wonder Maps").toUpperCase();
+  while (size > 14 * u) { g.font = size + 'px "WM Goudy", Georgia, serif'; var tw = 0; T.split("").forEach(function (ch) { tw += g.measureText(ch).width + size * 0.18; }); if (tw < w * 0.86) break; size -= 2 * u; }
+  g.font = size + 'px "WM Goudy", Georgia, serif';
+  spaced(g, T, W / 2, ty, size * 0.18);
+  g.fillStyle = "#3f6b4c"; g.fillRect(W / 2 - 60 * u, ty + 13 * u, 120 * u, 1.4 * u);
+  g.fillStyle = "#3a2f25"; g.font = "italic " + (15 * u) + 'px "WM Goudy", Georgia, serif'; g.textAlign = "center";
+  g.fillText(sub || "", W / 2, ty + 36 * u);
+  g.font = (7.5 * u) + 'px "WM Goudy", Georgia, serif'; g.fillStyle = "rgba(58,47,37,0.7)";
+  g.textAlign = "left"; g.fillText("Map data \u00a9 Google, OpenStreetMap contributors \u00b7 Elevation: Mapterhorn, AWS Terrain Tiles", m, H - m * 0.45);
+  g.textAlign = "right"; g.fillText("Made with Wonder Maps", m + w, H - m * 0.45);
+  return c;
+}
+var WM_PRINT_URL = "";   // the print service (print-service/), once deployed; empty hides "Order a print"
+var WM_POSTER_SIZES = { screen: null, A3: 4961, A2: 7016 };   // poster widths in pixels: 300 dpi, landscape
+function wmDeg(v, pos, neg) { return Math.abs(v).toFixed(3) + "\u00b0 " + (v >= 0 ? pos : neg); }

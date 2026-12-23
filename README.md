@@ -151,6 +151,16 @@ Zoom into a city (from about zoom 13) on Frontier Survey, Golden Age Atlas or Mu
 
 **3D** in the panel lifts the current view into a landscape you can turn and tilt, draped with the map as styled (a prototype). **Poster** (Pro) saves the view framed on paper with a title: your own title from "Your own title", or the place name.
 
+## Period names you can click
+
+On the figurative maps, click any name in the period lettering (a town, a peak, a river, a street) and Google Maps opens that place, as if you'd clicked Google's own label.
+
+## Posters, prints and 3D
+
+- **Posters** (Pro) come at screen size, or drawn again at 300 dpi for **A3** (4961 × 3508) or **A2** (7016 × 4961). Print sizes are made from Wonder Maps' own layers (relief, drawings, lettering, lakes), so Google's roads and names aren't in them.
+- **Order a printed poster** sends the A3 or A2 poster to the print service in `print-service/` (Stripe Checkout, printed and posted by Prodigi). It appears once `WM_PRINT_URL` is set; see `print-service/README.md`.
+- **3D** lifts the view into a model with full-resolution heights, on a paper backdrop; save it as a picture or as a framed poster.
+
 ## Free and paid
 
 The relief maps, trails and offline areas are free. The ten figurative maps, posters and your own title are a one-time unlock (US$9.99), handled by [ExtensionPay](https://extensionpay.com) and Stripe. Free users can preview every figurative map, with a small "Preview" sticker on the map, and saved pictures carry a "Made with Wonder Maps" label until the unlock. The paid check runs in the extension, so it is honest-user protection, not DRM. The personal build (`tools/make_personal.py`) is always unlocked. `WM_PAY_ID` in `shared.js` must match the extension's id at extensionpay.com.

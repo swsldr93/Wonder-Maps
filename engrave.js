@@ -953,6 +953,7 @@ var RSEngrave = (function () {
       var bx = [Math.min(a[0], b[0], mid[0]) - 6 * k, Math.min(a[1], b[1], mid[1]) - 7 * k, Math.max(a[0], b[0], mid[0]) + 6 * k, Math.max(a[1], b[1], mid[1]) + 7 * k];
       for (var q = 0; q < boxes.length; q++) { var o = boxes[q]; if (bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1]) return; }
       boxes.push(bx); done.push([text, mid[0], mid[1]]);
+      if (LAST.hits) LAST.hits.push([Math.round(bx[0]), Math.round(bx[1]), Math.round(bx[2]), Math.round(bx[3]), r.name, "street"]);
       var chars = flip ? text.split("").reverse() : text.split(""), pos = s0;
       chars.forEach(function (c) {
         var cw = g.measureText(c).width, sp = 0.6 * k, m = pos + cw / 2, pt = at(m), pa = at(Math.max(0, m - 2)), pb = at(Math.min(L, m + 2));
@@ -1061,6 +1062,7 @@ var RSEngrave = (function () {
       var b = [Math.min(c.x, ex) - hgt / 2, Math.min(c.y, ey) - hgt / 2, Math.max(c.x, ex) + hgt / 2, Math.max(c.y, ey) + hgt / 2];
       if (!free(b)) return;
       boxes.push(b); seen[c.name] = 1;
+      if (LAST.hits) LAST.hits.push([Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), c.name, c.cls]);
       g.fillStyle = ink; g.globalAlpha = 1; g.beginPath(); g.arc(c.x, c.y, 1.6 * k, 0, 6.2832); g.fill();
       g.save(); g.translate(c.x + c.ux * 4 * k, c.y + c.uy * 4 * k); g.rotate(flip ? ang + Math.PI : ang);
       g.font = font; g.textBaseline = "middle"; g.textAlign = flip ? "right" : "left"; g.letterSpacing = (0.3 * k).toFixed(1) + "px";
@@ -1195,6 +1197,7 @@ var RSEngrave = (function () {
   function lettering(g, info, s, feats, ink, waterInk, paperCol) {
     if (!FONTS.ready) return null;
     var k = info.scale, vz = (info.vz || 0) + (M.dense > 1 ? 1.5 : 0), boxes = [], cand = [];
+    var hits = LAST.hits = [];   // where each name was written, so a click on it can find the place
     var DE = feats.de || {}, LOC = feats.loc || {};
     function nameOf(n) {
       if (M.kind === "idrisi") { var ar = LOC[n] && LOC[n].match(/[\u0600-\u06ff][\u0600-\u06ff ]*/); return ar ? ar[0].trim() : n; }
@@ -1227,6 +1230,8 @@ var RSEngrave = (function () {
       g.letterSpacing = "0px";
     }
     // text along a line: centred on its middle, kept upright, skipped if the line bends too sharply
+    var alongBox = null;
+    function hit(b, name, kind) { if (b && name) hits.push([Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), name, kind]); }
     function drawAlong(text, pts, font, sp, col, maxBend) {
       if (/[\u0600-\u06ff]/.test(text)) return false;
       g.font = font;
@@ -1254,6 +1259,8 @@ var RSEngrave = (function () {
       }
       for (i = 0; i < bs.length; i++) if (!free(bs[i])) return false;
       bs.forEach(function (b) { boxes.push(b); });
+      var ub = [1e9, 1e9, -1e9, -1e9]; bs.forEach(function (b) { ub[0] = Math.min(ub[0], b[0]); ub[1] = Math.min(ub[1], b[1]); ub[2] = Math.max(ub[2], b[2]); ub[3] = Math.max(ub[3], b[3]); });
+      alongBox = ub;
       g.textAlign = "center"; g.textBaseline = "middle";
       glyphs.forEach(function (q) {
         g.save(); g.translate(q[1], q[2]); g.rotate(q[3]);
@@ -1317,7 +1324,7 @@ var RSEngrave = (function () {
           var pcol = st.faint ? H.rgba(ink, 0.72) : ink;
           if (M.kind === "mappa" && !st.faint && (c.cls === "city" || c.cls === "country" || jit(c.name.length, c.name.charCodeAt(0), 6) < 0.35)) pcol = M.red;
           drawStraight(text, cx, cy, font, stsp, pcol, null, M.boxed && !st.faint && c.cls !== "island");
-          ok = true;
+          ok = true; hit(b, c.name, c.cls);
           if (central(c.x, c.y)) titles.push({ name: c.name, kind: c.cls, s: (c.cls === "island" ? -2 : 0) + c.pr + Math.hypot(c.x - info.W / 2, c.y - info.H / 2) / Math.max(info.W, info.H) });
         }
         if (ok) seen[key] = [c.x, c.y];
@@ -1328,28 +1335,29 @@ var RSEngrave = (function () {
           boxes.push(bx);
           g.globalAlpha = 1; g.fillStyle = ink; g.beginPath(); g.moveTo(c.x, c.y - tri); g.lineTo(c.x + tri * 0.9, c.y + tri * 0.6); g.lineTo(c.x - tri * 0.9, c.y + tri * 0.6); g.closePath(); g.fill();
           drawStraight(c.name, c.x + tri + 3 * k, c.y, fpk, 0.2, ink, "left");
-          seen[key] = [c.x, c.y];
+          seen[key] = [c.x, c.y]; hit(bx, c.name, "peak");
         }
       } else if (c.kind === "park") {
         var fp = face("sc", 9.5 * k * (M.fr ? 1.15 : 1)), tp = up(c.name), wpk = measure(tp, fp, spx(2, true));
         var bp = [c.x - wpk / 2, c.y - 6 * k, c.x + wpk / 2, c.y + 6 * k];
-        if (free(bp)) { boxes.push(bp); g.globalAlpha = 0.85; drawStraight(tp, c.x, c.y, fp, spx(2, true), ink); seen[key] = [c.x, c.y]; }
+        if (free(bp)) { boxes.push(bp); g.globalAlpha = 0.85; drawStraight(tp, c.x, c.y, fp, spx(2, true), ink); seen[key] = [c.x, c.y]; hit(bp, c.name, "park"); }
       } else if (c.kind === "water") {
         var pts = c.pts;
         if (pts.length >= 4) {
           var fw = c.sea ? face("it", 17 * k) : face("it", 11 * k), tw = c.sea ? up(c.name) : c.name;
           ok = drawAlong(tw, pts.slice(), fw, c.sea ? spx(6, true) : 1, waterInk, 0.35);
+          if (ok) hit(alongBox, c.name, c.cls);
         }
         if (!ok) {
           var px = pts[0], py = pts[1], fs = c.sea ? 16 : 11, f2 = face("it", fs * k), t2 = c.sea ? up(c.name) : c.name, sp2 = c.sea ? spx(5, true) : 1;
           var ww = measure(t2, f2, sp2), bw = [px - ww / 2, py - fs * k * 0.6, px + ww / 2, py + fs * k * 0.6];
-          if (free(bw)) { boxes.push(bw); drawStraight(t2, px, py, f2, sp2, waterInk); ok = true; }
+          if (free(bw)) { boxes.push(bw); drawStraight(t2, px, py, f2, sp2, waterInk); ok = true; hit(bw, c.name, c.cls); }
         }
         if (ok) { seen[key] = 1; if (c.sea && vz < 7.5 && central(pts[0], pts[1])) titles.push({ name: c.name, kind: "sea", s: c.pr - 1 }); }
       } else if (c.kind === "river") {
-        if (drawAlong(c.name, c.pts.slice(), face("it", (c.pr > 8 ? 8.5 : 9.8) * k), 0.8, waterInk, 0.45)) seen[key] = 1;
+        if (drawAlong(c.name, c.pts.slice(), face("it", (c.pr > 8 ? 8.5 : 9.8) * k), 0.8, waterInk, 0.45)) { seen[key] = 1; hit(alongBox, c.name, "river"); }
       } else if (c.kind === "ridge") {
-        if (drawAlong(up(c.name), c.pts.slice(), face("sc", 9.5 * k * (M.fr ? 1.15 : 1)), spx(2.5, true), ink, 0.4)) seen[key] = 1;
+        if (drawAlong(up(c.name), c.pts.slice(), face("sc", 9.5 * k * (M.fr ? 1.15 : 1)), spx(2.5, true), ink, 0.4)) { seen[key] = 1; hit(alongBox, c.name, "ridge"); }
       }
     });
     g.restore();
@@ -1361,7 +1369,7 @@ var RSEngrave = (function () {
   // ---------- the engraved fantasy layer ----------
   var LAST = { title: null, mPerCss: 0, key: "" };
   function draw(g, info, s, cg, opt) {
-    LAST.msHach = 0; var T0 = performance.now();
+    LAST.msHach = 0; LAST.hits = []; var T0 = performance.now();
     var german = false;
     M.fr = (s.decorScript === "fraktur" || german) && FONTS.fraktur; M.de = s.decorLang === "de" || german; M.dense = s.decorDense || 1;
     M.script = german ? "" : (s.decorScript || ""); M.local = !german && s.decorLang === "local"; M.boxed = !!s.decorBoxed; M.boxFill = s.decorBoxFill;
@@ -1564,7 +1572,27 @@ var RSEngrave = (function () {
     LAST.key = (LAST.title ? LAST.title.name : "") + "|" + Math.round(Math.log2(LAST.mPerCss) * 4) + "|" + M.fr + M.de + "|" + (LAST.page || "") + (LAST.sheet || "");
   }
 
+  // the place a view is centred on, for a poster's title (when no drawings name it)
+  function titleAt(info) {
+    var vz = info.vz || 0, zl = Math.max(0, Math.min(14, Math.floor(vz) - 1)), feats = { places: [] };
+    viewTiles(info, zl, function (d, P) {
+      (d.places || []).forEach(function (p) { var q = P(p[0], p[1]); feats.places.push({ x: q[0], y: q[1], cls: p[2], rank: p[3], name: p[4] }); });
+    });
+    return centralTitle(info, feats);
+  }
+  // Posters: Google's own water isn't in a poster, so lakes and wide rivers are filled from the map data
+  function posterWater(g, info, col) {
+    var vz = info.vz || 0, zl = Math.max(0, Math.min(14, Math.floor(vz) - 1)), P = new Path2D(), n = 0;
+    viewTiles(info, Math.max(6, zl), function (d, Pf) {
+      (d.lakes || []).forEach(function (r) {
+        var p = toPts(r, 0, Pf); if (p.length < 6) return;
+        P.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); P.closePath(); n++;
+      });
+    }, 160);
+    if (!n) return;
+    g.save(); g.fillStyle = col; g.fill(P, "nonzero"); g.restore();
+  }
   function setFrakturReady() { FONTS.fraktur = true; }
   function setScriptReady(name) { FONTS[name] = true; }
-  return { init: init, draw: draw, setFontsReady: setFontsReady, setFrakturReady: setFrakturReady, setScriptReady: setScriptReady, face: face, last: LAST, mode: M };
+  return { init: init, draw: draw, posterWater: posterWater, titleAt: titleAt, setFontsReady: setFontsReady, setFrakturReady: setFrakturReady, setScriptReady: setScriptReady, face: face, last: LAST, mode: M };
 })();

@@ -209,11 +209,11 @@
     b.className = "stylecard"; b.dataset.id = st.id;
     b.innerHTML = '<span class="art" style="background:' + st.swatch + '"></span>' + st.name + (drawn(st) ? '<span class="pv">Preview</span>' : "");
     b.addEventListener("click", function () {
-      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons, keepLt = state.lettering, keepTb = state.titleBox, keepCt = state.customTitle;
+      var keepMove = state.moveMode, keepWear = state.paperWear, keepTrails = state.trails, keepIcons = state.icons, keepLt = state.lettering, keepTb = state.titleBox, keepCt = state.customTitle, keepPs = state.posterSize;
       state = rsStyleSettings(st); state.styleId = st.id; state.moveMode = keepMove;
       // paper wear is a personal taste: carry it over unless the style brings its own
       if (!(st.values && "paperWear" in st.values)) state.paperWear = keepWear || 0;
-      state.trails = keepTrails || "on"; state.icons = keepIcons || "on"; state.lettering = keepLt || "period"; state.titleBox = keepTb || "on"; state.customTitle = keepCt || "";
+      state.trails = keepTrails || "on"; state.icons = keepIcons || "on"; state.lettering = keepLt || "period"; state.titleBox = keepTb || "on"; state.customTitle = keepCt || ""; state.posterSize = keepPs || "screen";
       render(); save();
     });
     styleBox.appendChild(b);
@@ -241,6 +241,7 @@
   segWire("terrainLight", "light", "terrainLight");
   segWire("lettering", "lt", "lettering");
   segWire("titleBox", "tb", "titleBox");
+  segWire("posterSize", "ps", "posterSize");
   (function () {   // your own title: replaces the place name in the title box, and heads posters
     var ct = document.getElementById("customTitle");
     if (!ct) return;
@@ -565,47 +566,42 @@ var wmPaid = WM_PERSONAL, wmWall = null;
   if (!btn) return;
   function send(tabId, msg) { return new Promise(function (res) { chrome.tabs.sendMessage(tabId, msg, function (r) { void chrome.runtime.lastError; res(r); }); }); }
   function deg(v, pos, neg) { return Math.abs(v).toFixed(3) + "\u00b0 " + (v >= 0 ? pos : neg); }
-  function spaced(g, text, x, y, track) {   // letter-spaced, centred
-    var w = 0, ch = text.split(""); ch.forEach(function (c) { w += g.measureText(c).width + track; }); w -= track;
-    var cx = x - w / 2; g.textAlign = "left";
-    ch.forEach(function (c) { g.fillText(c, cx, y); cx += g.measureText(c).width + track; });
-    return w;
-  }
   function build(url, title, sub, done) {
     var im = new Image();
-    im.onload = function () {
-      var w = im.width, m = Math.round(w * 0.055), W = w + 2 * m, H = Math.round(W / Math.SQRT2), band = Math.round(H * 0.15);
-      var mh = Math.min(im.height, H - 2 * m - band), sy = Math.round((im.height - mh) / 2);
-      if (mh < im.height * 0.75) { H = Math.round(im.height * 0.92 + 2 * m + band); mh = H - 2 * m - band; sy = Math.round((im.height - mh) / 2); }
-      var c = document.createElement("canvas"); c.width = W; c.height = H;
-      var g = c.getContext("2d");
-      g.fillStyle = "#f3ead4"; g.fillRect(0, 0, W, H);
-      // a little paper tooth
-      var n = Math.round(W * H / 900);
-      for (var i = 0; i < n; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(120,90,50,0.05)" : "rgba(255,255,255,0.18)"; g.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5); }
-      g.drawImage(im, 0, sy, w, mh, m, m, w, mh);
-      var u = W / 1000;
-      g.strokeStyle = "#2e3a2c"; g.lineWidth = 2.2 * u; g.strokeRect(m - 4 * u, m - 4 * u, w + 8 * u, mh + 8 * u);
-      g.strokeStyle = "#3f6b4c"; g.lineWidth = 0.8 * u; g.strokeRect(m - 9 * u, m - 9 * u, w + 18 * u, mh + 18 * u);
-      var ty = m + mh + band * 0.52;
-      g.fillStyle = "#b2281f"; g.textBaseline = "alphabetic";
-      var size = 42 * u; g.font = size + 'px "WM Goudy", Georgia, serif';
-      var T = (title || "Wonder Maps").toUpperCase();
-      while (size > 14 * u) { g.font = size + 'px "WM Goudy", Georgia, serif'; var tw = 0; T.split("").forEach(function (ch) { tw += g.measureText(ch).width + size * 0.18; }); if (tw < w * 0.86) break; size -= 2 * u; }
-      spaced(g, T, W / 2, ty, size * 0.18);
-      g.fillStyle = "#3f6b4c"; g.fillRect(W / 2 - 60 * u, ty + 13 * u, 120 * u, 1.4 * u);
-      g.fillStyle = "#3a2f25"; g.font = "italic " + (15 * u) + 'px "WM Goudy", Georgia, serif'; g.textAlign = "center";
-      g.fillText(sub, W / 2, ty + 36 * u);
-      g.font = (7.5 * u) + 'px "WM Goudy", Georgia, serif'; g.fillStyle = "rgba(58,47,37,0.7)";
-      g.textAlign = "left"; g.fillText("Map data \u00a9 Google \u00b7 Elevation: Mapterhorn, AWS Terrain Tiles", m, H - m * 0.45);
-      g.textAlign = "right"; g.fillText("Made with Wonder Maps", m + w, H - m * 0.45);
-      done(c);
-    };
+    im.onload = function () { done(wmPosterFrame(im, title, sub)); };
     im.src = url;
+  }
+  // print sizes are made in the page (it can take a minute); the label follows its progress
+  function printSize(size, order) {
+    var label = btn.lastChild;
+    chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var tab = tabs && tabs[0]; if (!tab) return;
+      send(tab.id, { type: "rs-poster", size: size, order: !!order }).then(function (r) {
+        if (!r) { label.textContent = " Open Google Maps first"; return; }
+        if (!r.ok && r.why === "pro") { if (wmWall) wmWall("Posters are a Pro feature"); return; }
+        label.textContent = " Making\u2026";
+      });
+    });
+  }
+  chrome.storage.onChanged.addListener(function (ch, area) {
+    if (area !== "local" || !ch.rs_poster || !ch.rs_poster.newValue) return;
+    var t = ch.rs_poster.newValue, label = btn.lastChild;
+    label.textContent = t.done ? " Poster" : " Making\u2026";
+    var hint = document.getElementById("posterHint"); if (hint) hint.textContent = t.text;
+  });
+  var op = document.getElementById("orderPrint");
+  if (op) {
+    op.hidden = !WM_PRINT_URL;
+    op.addEventListener("click", function () {
+      if (!wmPaid) { if (wmWall) wmWall("Printed posters come with Pro"); return; }
+      chrome.storage.local.get("rs_settings", function (r) { var sz = r.rs_settings && r.rs_settings.posterSize; printSize(sz === "A2" ? "A2" : "A3", true); });
+    });
   }
   btn.addEventListener("click", function () {
     var label = btn.lastChild;
     if (!wmPaid) { if (wmWall) wmWall("Posters are a Pro feature"); return; }
+    var ps = (document.querySelector("#posterSize button.on") || {}).dataset;
+    if (ps && ps.ps && ps.ps !== "screen") { printSize(ps.ps, false); return; }
     chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
       var tab = tabs && tabs[0];
       if (!tab) return;

@@ -35,9 +35,10 @@ Zoom into a city and several of them become building-by-building plans: Nolli-st
 Every figurative map can be previewed free, with a small Preview sticker.
 
 ALSO
-• 3D view: lift any view into a landscape you can turn and tilt, draped with your chosen style
+• 3D view: lift any view into a landscape you can turn and tilt, draped with your chosen style; save it as a picture or a framed poster
 • Save a picture of the map without Google's buttons and panels
-• Posters (Pro): the view framed on paper with a title, ready to print
+• Posters (Pro): the view framed on paper with a title, at screen size or drawn again at 300 dpi for A3 and A2 prints
+• Click any name in the period lettering to open that place in Google Maps
 • Your own title (Pro): put a name of your choosing in the title box and on posters, like "The Smith Family, Cremorne"
 • Save areas for offline relief, hiking trails, place icons on or off, Google's own clickable names inked to match, saved presets
 

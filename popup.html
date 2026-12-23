@@ -220,6 +220,17 @@
       <select id="tintBlend"><option value="soft-light">Soft light</option></select>
     </div>
     </details>
+    <section class="posters">
+      <h2>Posters &amp; prints</h2>
+      <span class="minilabel">Poster size</span>
+      <div class="seg seg3" id="posterSize">
+        <button data-ps="screen" title="The view as you see it, at your screen's resolution">Screen</button>
+        <button data-ps="A3" title="Drawn again at 300 dpi for an A3 print (about 5000 pixels wide)">A3 print</button>
+        <button data-ps="A2" title="Drawn again at 300 dpi for an A2 print (about 7000 pixels wide)">A2 print</button>
+      </div>
+      <p class="hint" id="posterHint">Print sizes are drawn from the map's own layers, so Google's roads and names aren't in them; figurative maps letter their own.</p>
+      <button type="button" class="ghost wide" id="orderPrint" hidden>Order a printed poster</button>
+    </section>
   </main>
 
   <footer>

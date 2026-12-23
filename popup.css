@@ -370,3 +370,8 @@ footer { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding
 footer > button { grid-column: span 2; }
 footer > #snap, footer > #reset, footer > button:last-child { grid-column: span 3; }
 footer button.ghost { padding-left: 8px; padding-right: 8px; }
+
+.posters { margin-top: 14px; }
+.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.posters .hint { font-size: 11px; color: var(--muted); margin: 6px 0 8px; line-height: 1.35; }
+button.wide { width: 100%; justify-content: center; }

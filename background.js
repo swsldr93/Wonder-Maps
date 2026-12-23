@@ -21,6 +21,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (!msg) return;
   if (msg.type === "rs-upgrade") { ExtPay(WM_PAY_ID).openPaymentPage(); reply({ ok: true }); return; }
   if (msg.type === "rs-restore") { ExtPay(WM_PAY_ID).openLoginPage(); reply({ ok: true }); return; }
+  if (msg.type === "rs-open" && /^https:\/\//.test(msg.url || "") && WM_PRINT_URL && msg.url.indexOf(WM_PRINT_URL + "/") === 0) { chrome.tabs.create({ url: msg.url }); reply({ ok: true }); return; }
   if (msg.type === "rs-checkpaid") { refreshPaid().then(function (p) { reply({ paid: p }); }); return true; }
 });
 

@@ -75,7 +75,7 @@
       return (f[y0 * 256 + x0] * (1 - ax) + f[y0 * 256 + x1] * ax) * (1 - ay) + (f[y1 * 256 + x0] * (1 - ax) + f[y1 * 256 + x1] * ax) * ay;
     }
     return {
-      W: m.W, H: m.H, scale: m.scale, tz: P.z, vz: m.vz, lo: m.lo, hi: m.hi, elevHi: elevHi, elevPx: elevPx,
+      W: m.W, H: m.H, scale: m.scale, tz: P.z, poster: !!m.poster, vz: m.vz, lo: m.lo, hi: m.hi, elevHi: elevHi, elevPx: elevPx,
       tilePxPerCss: step * m.scale, mPerTilePx: 40075016.686 * Math.cos(m.lat * Math.PI / 180) / (256 * Math.pow(2, P.z)),
       toWorld: function (px, py) { return [P.x0 + (px + 1.5) * step + offx, P.y0 + (py + 1.5) * step]; },
       fromWorld: function (wx, wy) { return [(wx - offx - P.x0) / step - 1.5, (wy - P.y0) / step - 1.5]; }
@@ -90,8 +90,26 @@
     o.__mode = mo;
     return o;
   }
+  // A poster is drawn once, in full, and never skipped for a newer view of the map
+  var posters = [];
+  function runPoster(m) {
+    var t0 = performance.now(), info = infoFor(m), water = null;
+    try {
+      if (m.waterCol) {
+        var wc = new OffscreenCanvas(m.W, m.H);
+        RSEngrave.posterWater(wc.getContext("2d"), info, m.waterCol);
+        water = wc.transferToImageBitmap();
+      }
+      var cv = new OffscreenCanvas(m.W, m.H), g = cv.getContext("2d");
+      if (m.decor) RSDecor.draw(g, info, m.s);
+      if (m.s.decor !== "fantasy") RSEngrave.last.title = RSEngrave.titleAt(info);
+      var bmp = cv.transferToImageBitmap(), tr = [bmp]; if (water) tr.push(water);
+      postMessage({ type: "done", id: m.id, bmp: bmp, water: water, last: lastSnapshot(), pending: pending.size, ms: Math.round(performance.now() - t0) }, tr);
+    } catch (e) { postMessage({ type: "error", id: m.id, error: String(e && e.stack || e) }); }
+  }
   function run() {
     busy = false;
+    if (posters.length) { runPoster(posters.shift()); if (posters.length || job) { busy = true; setTimeout(run, 0); } return; }
     var m = job; job = null;
     if (!m) return;
     var t0 = performance.now(), cv = new OffscreenCanvas(m.W, m.H), g = cv.getContext("2d");
@@ -121,6 +139,9 @@
     } else if (m.type === "prefetch") {
       low = true;
       try { (m.vt || []).forEach(function (t) { RSDecor.vtTile(t[0], t[1], t[2]); }); } finally { low = false; }
+    } else if (m.type === "poster") {
+      posters.push(m);
+      if (!busy) { busy = true; setTimeout(run, 0); }
     } else if (m.type === "draw") {
       job = m;   // only the newest view is drawn; older ones still waiting are skipped
       if (!busy) { busy = true; setTimeout(run, 0); }
