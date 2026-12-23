@@ -1,21 +1,25 @@
 # Wonder Maps print service: a Cloudflare Worker.
-# Posters are uploaded here, paid for with Stripe Checkout, and sent to Prodigi to be printed and posted.
+# Posters are uploaded here, paid for with Stripe Checkout, and sent to Gelato to be printed and posted.
 name = "wondermaps-prints"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
-# Poster images (kept so Prodigi can fetch them; add a 60-day lifecycle rule to the bucket)
+# Poster images (kept so Gelato can fetch them; add a 60-day lifecycle rule to the bucket)
 [[r2_buckets]]
 binding = "POSTERS"
 bucket_name = "wondermaps-posters"
 
 [vars]
-# Prodigi: "https://api.sandbox.prodigi.com" while testing, "https://api.prodigi.com" when live
-PRODIGI_BASE = "https://api.sandbox.prodigi.com"
-# Prodigi product codes for each size: copy them from the Prodigi dashboard's product catalogue
-SKU_A3 = "REPLACE-WITH-PRODIGI-SKU-FOR-A3"
-SKU_A2 = "REPLACE-WITH-PRODIGI-SKU-FOR-A2"
-SHIPPING_METHOD = "Standard"
+# Gelato product UIDs for each size: from the Gelato dashboard's product catalog (Wall art > Posters),
+# landscape ("hor") versions, e.g. A3 and A2 posters on your chosen paper
+UID_A3 = "REPLACE-WITH-GELATO-PRODUCT-UID-FOR-A3-LANDSCAPE"
+UID_A2 = "REPLACE-WITH-GELATO-PRODUCT-UID-FOR-A2-LANDSCAPE"
+# "draft" while testing (orders wait in Gelato for you to approve); "order" to print straight away
+ORDER_TYPE = "draft"
+# leave empty for Gelato's cheapest postage, or e.g. "normal" / "express"
+SHIPMENT_METHOD = ""
+# the currency Gelato bills you in
+GELATO_CURRENCY = "AUD"
 # What customers pay, in the smallest unit of CURRENCY (cents)
 CURRENCY = "aud"
 PRICE_A3 = "4900"
@@ -25,4 +29,4 @@ SHIP_TO = "AU,NZ,US,CA,GB,IE,DE,FR,NL,BE,AT,CH,SE,NO,DK,FI,ES,IT,PT,JP,SG"
 # Secrets, set with `wrangler secret put NAME` (never in this file):
 #   STRIPE_SECRET_KEY       sk_test_... / sk_live_...
 #   STRIPE_WEBHOOK_SECRET   whsec_...
-#   PRODIGI_API_KEY         from the Prodigi dashboard (sandbox and live keys differ)
+#   GELATO_API_KEY          from the Gelato dashboard (Developer > API keys)

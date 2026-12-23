@@ -1,12 +1,12 @@
-// Wonder Maps print service (Cloudflare Worker)
+// Wonder Maps print service (Cloudflare Worker): Stripe Checkout, then Gelato prints and posts
 //
 //   POST /upload?size=A3&title=...   the poster (JPEG) from the extension  -> { id }
 //   GET  /order/:id?size=A3          sends the buyer to Stripe Checkout for that print
-//   GET  /img/:id.jpg                the poster file, for Prodigi to fetch
-//   POST /stripe-webhook             on a completed payment, places the order with Prodigi
+//   GET  /img/:id.jpg                the poster file, for Gelato to fetch
+//   POST /stripe-webhook             on a completed payment, places the order with Gelato
 //   GET  /thanks, /cancelled         where Stripe sends the buyer back
 //
-// Nothing secret lives in the extension: the Stripe and Prodigi keys are Worker secrets.
+// Nothing secret lives in the extension: the Stripe and Gelato keys are Worker secrets.
 
 const SIZES = { A3: "A3 (297 × 420 mm)", A2: "A2 (420 × 594 mm)" };
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -109,23 +109,28 @@ async function webhook(req, env) {
   if (await env.POSTERS.head(mark)) return new Response("already ordered");
   const ship = (s.collected_information && s.collected_information.shipping_details) || s.shipping_details || {};
   const a = ship.address || (s.customer_details && s.customer_details.address) || {};
+  const full = (ship.name || (s.customer_details && s.customer_details.name) || "Customer").trim().split(/\s+/);
+  const email = s.customer_details && s.customer_details.email || "";
   const body = {
-    merchantReference: s.id,
-    shippingMethod: env.SHIPPING_METHOD,
-    recipient: {
-      name: ship.name || (s.customer_details && s.customer_details.name) || "Customer",
-      email: s.customer_details && s.customer_details.email || undefined,
-      phoneNumber: s.customer_details && s.customer_details.phone || undefined,
-      address: { line1: a.line1, line2: a.line2 || undefined, postalOrZipCode: a.postal_code, countryCode: a.country, townOrCity: a.city, stateOrCounty: a.state || undefined }
+    orderType: env.ORDER_TYPE || "draft",   // "draft" while testing: nothing is printed until you approve it in Gelato
+    orderReferenceId: s.id,
+    customerReferenceId: email || s.id,
+    currency: (env.GELATO_CURRENCY || "USD").toUpperCase(),
+    items: [{ itemReferenceId: id, productUid: env["UID_" + size], quantity: 1, files: [{ type: "default", url: new URL(req.url).origin + "/img/" + id + ".jpg" }] }],
+    shippingAddress: {
+      firstName: full.length > 1 ? full.slice(0, -1).join(" ") : full[0], lastName: full.length > 1 ? full[full.length - 1] : "-",
+      addressLine1: a.line1, addressLine2: a.line2 || "", city: a.city, postCode: a.postal_code, state: a.state || "", country: a.country,
+      email: email, phone: s.customer_details && s.customer_details.phone || ""
     },
-    items: [{ sku: env["SKU_" + size], copies: 1, sizing: "fillPrintArea", assets: [{ printArea: "default", url: new URL(req.url).origin + "/img/" + id + ".jpg" }] }]
+    metadata: [{ key: "stripeSession", value: s.id.slice(0, 100) }, { key: "size", value: size }]
   };
-  const r = await fetch(env.PRODIGI_BASE + "/v4.0/orders", {
+  if (env.SHIPMENT_METHOD) body.shipmentMethodUid = env.SHIPMENT_METHOD;
+  const r = await fetch("https://order.gelatoapis.com/v4/orders", {
     method: "POST", body: JSON.stringify(body),
-    headers: { "X-API-Key": env.PRODIGI_API_KEY, "Content-Type": "application/json" }
+    headers: { "X-API-KEY": env.GELATO_API_KEY, "Content-Type": "application/json" }
   });
   const out = await r.text();
-  if (!r.ok) return new Response("Prodigi refused the order: " + out, { status: 502 });   // Stripe will retry
+  if (!r.ok) return new Response("Gelato refused the order: " + out, { status: 502 });   // Stripe will retry
   await env.POSTERS.put(mark, out, { httpMetadata: { contentType: "application/json" } });
   return new Response("ordered");
 }

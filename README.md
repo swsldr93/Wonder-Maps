@@ -158,7 +158,7 @@ On the figurative maps, click any name in the period lettering (a town, a peak, 
 ## Posters, prints and 3D
 
 - **Posters** (Pro) come at screen size, or drawn again at 300 dpi for **A3** (4961 × 3508) or **A2** (7016 × 4961). Print sizes are made from Wonder Maps' own layers (relief, drawings, lettering, lakes), so Google's roads and names aren't in them.
-- **Order a printed poster** sends the A3 or A2 poster to the print service in `print-service/` (Stripe Checkout, printed and posted by Prodigi). It appears once `WM_PRINT_URL` is set; see `print-service/README.md`.
+- **Order a printed poster** sends the A3 or A2 poster to the print service in `print-service/` (Stripe Checkout, printed near the buyer and posted by Gelato). It appears once `WM_PRINT_URL` is set; see `print-service/README.md`.
 - **3D** lifts the view into a model with full-resolution heights, on a paper backdrop; save it as a picture or as a framed poster.
 
 ## Free and paid
