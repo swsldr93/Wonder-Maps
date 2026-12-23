@@ -12,8 +12,8 @@ bucket_name = "wondermaps-posters"
 [vars]
 # Gelato product UIDs for each size: from the Gelato dashboard's product catalog (Wall art > Posters),
 # landscape ("hor") versions, e.g. A3 and A2 posters on your chosen paper
-UID_A3 = "REPLACE-WITH-GELATO-PRODUCT-UID-FOR-A3-LANDSCAPE"
-UID_A2 = "REPLACE-WITH-GELATO-PRODUCT-UID-FOR-A2-LANDSCAPE"
+UID_A3 = "fine_arts_poster_geo_simplified_product_12-0_hor_a3_200-gsm-80lb-enhanced-uncoated"
+UID_A2 = "fine_arts_poster_geo_simplified_product_12-0_hor_a2_200-gsm-80lb-enhanced-uncoated"
 # "draft" while testing (orders wait in Gelato for you to approve); "order" to print straight away
 ORDER_TYPE = "draft"
 # leave empty for Gelato's cheapest postage, or e.g. "normal" / "express"
